@@ -124,31 +124,31 @@ export default function StrategyDetail() {
       <div className="flex border-b border-slate-200/80 dark:border-white/[0.08] overflow-x-auto">
         <button 
           onClick={() => setActiveTab('performance')}
-          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0", activeTab === 'performance' ? "border-blue-500 text-blue-500 dark:text-blue-400 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
+          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer", activeTab === 'performance' ? "border-[var(--accent)] text-[var(--accent)] font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
         >
           <div className="flex items-center gap-2"><Activity className="w-4 h-4" /> Performance</div>
         </button>
         <button 
           onClick={() => setActiveTab('rules')}
-          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0", activeTab === 'rules' ? "border-blue-500 text-blue-500 dark:text-blue-400 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
+          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer", activeTab === 'rules' ? "border-[var(--accent)] text-[var(--accent)] font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
         >
           <div className="flex items-center gap-2"><List className="w-4 h-4" /> Rules & Playbook</div>
         </button>
         <button 
           onClick={() => setActiveTab('robustness')}
-          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0", activeTab === 'robustness' ? "border-blue-500 text-blue-500 dark:text-blue-400 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
+          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer", activeTab === 'robustness' ? "border-[var(--accent)] text-[var(--accent)] font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
         >
           <div className="flex items-center gap-2"><BarChart2 className="w-4 h-4" /> Robustness</div>
         </button>
         <button 
           onClick={() => setActiveTab('versions')}
-          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0", activeTab === 'versions' ? "border-blue-500 text-blue-500 dark:text-blue-400 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
+          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer", activeTab === 'versions' ? "border-[var(--accent)] text-[var(--accent)] font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
         >
           <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4" /> Versions</div>
         </button>
         <button 
           onClick={() => setActiveTab('history')}
-          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0", activeTab === 'history' ? "border-blue-500 text-blue-500 dark:text-blue-400 font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
+          className={cn("px-5 py-3 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer", activeTab === 'history' ? "border-[var(--accent)] text-[var(--accent)] font-semibold" : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200")}
         >
           <div className="flex items-center gap-2"><History className="w-4 h-4" /> Trade History</div>
         </button>

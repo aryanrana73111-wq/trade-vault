@@ -89,7 +89,7 @@ export function StrategyAndMarketCenterCard({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-900/60">
+          <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
             <Target className="w-5 h-5" />
           </div>
           <div>
@@ -108,7 +108,7 @@ export function StrategyAndMarketCenterCard({
             type="button"
             onClick={() => setActiveSubTab('strategies')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeSubTab === 'strategies' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeSubTab === 'strategies' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Playbooks
@@ -117,7 +117,7 @@ export function StrategyAndMarketCenterCard({
             type="button"
             onClick={() => setActiveSubTab('sessions')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeSubTab === 'sessions' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeSubTab === 'sessions' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Sessions
@@ -126,7 +126,7 @@ export function StrategyAndMarketCenterCard({
             type="button"
             onClick={() => setActiveSubTab('dayOfWeek')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeSubTab === 'dayOfWeek' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeSubTab === 'dayOfWeek' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Days
@@ -135,7 +135,7 @@ export function StrategyAndMarketCenterCard({
             type="button"
             onClick={() => setActiveSubTab('markets')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeSubTab === 'markets' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeSubTab === 'markets' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Markets
@@ -183,7 +183,7 @@ export function StrategyAndMarketCenterCard({
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 block uppercase">Avg R</span>
-                      <span className="text-xs font-black font-mono text-blue-600 dark:text-blue-400 mt-0.5 block">
+                      <span className="text-xs font-black font-mono text-[var(--accent)] mt-0.5 block">
                         {avgR.toFixed(2)}R
                       </span>
                     </div>
@@ -235,7 +235,7 @@ export function StrategyAndMarketCenterCard({
               <div key={d} className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">{d}</span>
                 <span className="text-[10px] text-slate-400 block mt-0.5">{data.total} trades</span>
-                <span className="text-xs font-black text-blue-600 dark:text-blue-400 mt-2 block">{wr.toFixed(0)}%</span>
+                <span className="text-xs font-black text-[var(--accent)] mt-2 block">{wr.toFixed(0)}%</span>
                 <span className={`text-[11px] font-bold mt-0.5 block ${data.pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                   {formatCurrency(data.pnl)}
                 </span>

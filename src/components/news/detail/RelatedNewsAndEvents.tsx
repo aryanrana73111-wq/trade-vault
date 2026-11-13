@@ -21,7 +21,7 @@ export function RelatedNewsAndEvents({
       {/* 1. RELATED RELEASE EVENTS TIMELINE */}
       <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
             <CalendarDays className="w-4 h-4" />
           </div>
           <div>
@@ -46,7 +46,7 @@ export function RelatedNewsAndEvents({
                 onClick={() => onSelectRelatedEvent && onSelectRelatedEvent(rel.id)}
                 className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex flex-col justify-between ${
                   isCurrent
-                    ? 'bg-blue-50/70 dark:bg-blue-950/50 border-blue-300 dark:border-blue-700 ring-1 ring-blue-500/30'
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] ring-1 ring-[var(--accent-ring)]'
                     : 'bg-slate-50 dark:bg-slate-850/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
@@ -54,7 +54,7 @@ export function RelatedNewsAndEvents({
                   <div className="flex items-center justify-between mb-1">
                     <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
                       isCurrent
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                         : isNext
                         ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300'
                         : isSister
@@ -130,7 +130,7 @@ export function RelatedNewsAndEvents({
                 )}
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
-                    <span className="font-bold uppercase text-blue-600 dark:text-blue-400">
+                    <span className="font-bold uppercase text-[var(--accent)]">
                       {art.source}
                     </span>
                     <span className="flex items-center gap-1 font-mono">
@@ -139,7 +139,7 @@ export function RelatedNewsAndEvents({
                     </span>
                   </div>
 
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 group-hover:text-[var(--accent)] transition-colors">
                     {art.headline}
                   </h3>
 
@@ -147,7 +147,7 @@ export function RelatedNewsAndEvents({
                     {art.summary}
                   </p>
 
-                  <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
+                  <div className="pt-1 flex items-center gap-1 text-[11px] font-semibold text-[var(--accent)]">
                     <span>Read Article</span>
                     <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                   </div>

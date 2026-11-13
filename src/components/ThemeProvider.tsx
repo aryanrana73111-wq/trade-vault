@@ -1,64 +1,247 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { getSettings, UserSettings } from '@/lib/settings';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
+import { getSettings, saveSettings, UserSettings, normalizeAccent, NormalizedAccent } from '@/lib/settings';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type ContrastMode = 'system' | 'medium' | 'increased';
+export type AccentColor = NormalizedAccent;
+export type InterfaceDensity = 'comfortable' | 'compact';
 
 interface ThemeContextType {
   settings: UserSettings;
   updateSettings: () => void;
+  theme: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
+  contrast: ContrastMode;
+  accent: AccentColor;
+  density: InterfaceDensity;
+  setTheme: (theme: ThemeMode) => void;
+  setContrast: (contrast: ContrastMode) => void;
+  setAccent: (accent: AccentColor) => void;
+  setDensity: (density: InterfaceDensity) => void;
+  resetAppearance: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+function applyAppearanceToDom(
+  themeMode: ThemeMode,
+  resolvedTheme: 'light' | 'dark',
+  contrastMode: ContrastMode,
+  accentColor: AccentColor,
+  interfaceDensity: InterfaceDensity
+) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const body = document.body;
+
+  root.classList.remove('light', 'dark');
+  if (body) body.classList.remove('light', 'dark');
+
+  root.classList.add(resolvedTheme);
+  root.style.colorScheme = resolvedTheme;
+
+  root.setAttribute('data-theme', themeMode);
+  root.setAttribute('data-resolved-theme', resolvedTheme);
+  root.setAttribute('data-contrast', contrastMode);
+  root.setAttribute('data-accent', accentColor);
+  root.setAttribute('data-density', interfaceDensity);
+
+  const bgHex = resolvedTheme === 'light' ? '#ffffff' : '#212121';
+  const fgHex = resolvedTheme === 'light' ? '#171717' : '#f5f5f5';
+  root.style.backgroundColor = bgHex;
+
+  if (body) {
+    body.style.backgroundColor = bgHex;
+    body.style.color = fgHex;
+  }
+
+  const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', bgHex);
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<UserSettings>(getSettings());
+  const [settings, setSettings] = useState<UserSettings>(() => getSettings());
+  const [systemIsDark, setSystemIsDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+  const currentUidRef = useRef<string | null>(null);
 
-  const updateSettings = () => {
-    setSettings(getSettings());
-  };
-
-  useEffect(() => {
-    const handleSettingsUpdate = () => updateSettings();
-    window.addEventListener('tradevault_settings_updated', handleSettingsUpdate);
-    return () => window.removeEventListener('tradevault_settings_updated', handleSettingsUpdate);
+  const persistRemoteAppearance = useCallback((appearance: UserSettings['appearance']) => {
+    const uid = currentUidRef.current || auth.currentUser?.uid;
+    if (!uid) return;
+    const payload = {
+      theme: appearance.theme || 'system',
+      contrast: appearance.contrast || 'system',
+      accent: normalizeAccent(appearance.accent),
+      density: appearance.density || 'comfortable',
+      updatedAt: appearance.updatedAt || Date.now(),
+    };
+    setDoc(doc(db, 'users', uid, 'settings', 'appearance'), payload, { merge: true }).catch(() => {
+      // Offline / rule fallback silently preserves localStorage state
+    });
   }, []);
 
+  const updateSettings = useCallback(() => {
+    setSettings(getSettings());
+  }, []);
+
+  // Listen for custom settings update events across tabs/components & cross-tab storage
   useEffect(() => {
-    const root = window.document.documentElement;
-    const body = window.document.body;
-    root.classList.remove('light', 'dark');
-    if (body) body.classList.remove('light', 'dark');
+    const handleSettingsUpdate = () => updateSettings();
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'tradevault_settings') updateSettings();
+    };
+    window.addEventListener('tradevault_settings_updated', handleSettingsUpdate);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('tradevault_settings_updated', handleSettingsUpdate);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [updateSettings]);
 
-    let theme = settings.appearance?.theme || 'dark';
-    
-    if (theme === 'system') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      theme = prefersDark ? 'dark' : 'light';
-    }
+  // Synchronize appearance preferences with Firestore when user signs in
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      currentUidRef.current = firebaseUser?.uid || null;
+      if (!firebaseUser) return;
 
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+      try {
+        const ref = doc(db, 'users', firebaseUser.uid, 'settings', 'appearance');
+        const snap = await getDoc(ref);
+        const local = getSettings();
+        const localUpdatedAt = local.appearance?.updatedAt || 0;
 
-    if (theme === 'light') {
-      root.classList.add('light');
-      root.style.colorScheme = 'light';
-      if (body) {
-        body.classList.add('light');
-        body.style.backgroundColor = '#f8fafc';
-        body.style.color = '#0f172a';
+        if (snap.exists()) {
+          const remote = snap.data() as Partial<UserSettings['appearance']>;
+          const remoteUpdatedAt = typeof remote.updatedAt === 'number' ? remote.updatedAt : 0;
+
+          if (localUpdatedAt === 0 || remoteUpdatedAt > localUpdatedAt) {
+            const merged: UserSettings = {
+              ...local,
+              appearance: {
+                theme: remote.theme || local.appearance?.theme || 'system',
+                contrast: remote.contrast || local.appearance?.contrast || 'system',
+                accent: normalizeAccent(remote.accent || local.appearance?.accent),
+                density: remote.density || local.appearance?.density || 'comfortable',
+                updatedAt: remoteUpdatedAt || Date.now(),
+              },
+            };
+            saveSettings(merged, { skipEvent: true });
+            setSettings(merged);
+          } else if (localUpdatedAt > remoteUpdatedAt) {
+            persistRemoteAppearance(local.appearance);
+          }
+        } else if (localUpdatedAt > 0) {
+          persistRemoteAppearance(local.appearance);
+        }
+      } catch {
+        // Non-blocking: localStorage preferences still apply immediately
       }
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#ffffff');
-    } else {
-      root.classList.add('dark');
-      root.style.colorScheme = 'dark';
-      if (body) {
-        body.classList.add('dark');
-        body.style.backgroundColor = '#000000';
-        body.style.color = '#f8fafc';
-      }
-      if (metaThemeColor) metaThemeColor.setAttribute('content', '#000000');
+    });
+
+    return () => unsubscribe();
+  }, [persistRemoteAppearance]);
+
+  // Listen for operating system theme changes in real time
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemIsDark(e.matches);
+    };
+
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    } else if ((mediaQuery as any).addListener) {
+      (mediaQuery as any).addListener(handleChange);
+      return () => (mediaQuery as any).removeListener(handleChange);
     }
-  }, [settings?.appearance?.theme]);
+  }, []);
+
+  const themeMode: ThemeMode = settings.appearance?.theme || 'system';
+  const contrastMode: ContrastMode = settings.appearance?.contrast || 'system';
+  const accentColor: AccentColor = normalizeAccent(settings.appearance?.accent);
+  const interfaceDensity: InterfaceDensity = settings.appearance?.density || 'comfortable';
+
+  // Compute resolved theme (Light or Dark)
+  const resolvedTheme: 'light' | 'dark' =
+    themeMode === 'system' ? (systemIsDark ? 'dark' : 'light') : themeMode;
+
+  // Apply appearance attributes to DOM immediately when preferences or OS theme change
+  useEffect(() => {
+    applyAppearanceToDom(themeMode, resolvedTheme, contrastMode, accentColor, interfaceDensity);
+  }, [resolvedTheme, themeMode, contrastMode, accentColor, interfaceDensity]);
+
+  const commitAppearancePatch = useCallback(
+    (patch: Partial<UserSettings['appearance']>) => {
+      const current = getSettings();
+      const nextAppearance: UserSettings['appearance'] = {
+        ...current.appearance,
+        ...patch,
+        accent: normalizeAccent(patch.accent !== undefined ? patch.accent : current.appearance?.accent),
+        updatedAt: Date.now(),
+      };
+      const updated: UserSettings = {
+        ...current,
+        appearance: nextAppearance,
+      };
+      saveSettings(updated);
+      setSettings(updated);
+      persistRemoteAppearance(nextAppearance);
+    },
+    [persistRemoteAppearance]
+  );
+
+  const setTheme = useCallback((newTheme: ThemeMode) => {
+    commitAppearancePatch({ theme: newTheme });
+  }, [commitAppearancePatch]);
+
+  const setContrast = useCallback((newContrast: ContrastMode) => {
+    commitAppearancePatch({ contrast: newContrast });
+  }, [commitAppearancePatch]);
+
+  const setAccent = useCallback((newAccent: AccentColor) => {
+    commitAppearancePatch({ accent: normalizeAccent(newAccent) });
+  }, [commitAppearancePatch]);
+
+  const setDensity = useCallback((newDensity: InterfaceDensity) => {
+    commitAppearancePatch({ density: newDensity });
+  }, [commitAppearancePatch]);
+
+  const resetAppearance = useCallback(() => {
+    commitAppearancePatch({
+      theme: 'system',
+      contrast: 'system',
+      accent: 'blue',
+      density: 'comfortable',
+    });
+  }, [commitAppearancePatch]);
 
   return (
-    <ThemeContext.Provider value={{ settings, updateSettings }}>
+    <ThemeContext.Provider
+      value={{
+        settings,
+        updateSettings,
+        theme: themeMode,
+        resolvedTheme,
+        contrast: contrastMode,
+        accent: accentColor,
+        density: interfaceDensity,
+        setTheme,
+        setContrast,
+        setAccent,
+        setDensity,
+        resetAppearance,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

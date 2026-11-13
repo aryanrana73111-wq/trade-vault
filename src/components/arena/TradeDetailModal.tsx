@@ -41,6 +41,7 @@ export function TradeDetailModal({
   const [disputeReason, setDisputeReason] = useState('');
   const [isSubmittingDispute, setIsSubmittingDispute] = useState(false);
   const [disputeSuccess, setDisputeSuccess] = useState(false);
+  const [disputeError, setDisputeError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
 
   if (!isOpen || !trade) return null;
@@ -50,6 +51,7 @@ export function TradeDetailModal({
     if (!user || !disputeReason.trim()) return;
 
     setIsSubmittingDispute(true);
+    setDisputeError(null);
     try {
       const member = arena.members[user.uid];
       await disputeCompetitionTrade(
@@ -64,7 +66,7 @@ export function TradeDetailModal({
       if (onDisputeRaised) onDisputeRaised();
     } catch (err: any) {
       console.error(err);
-      alert(err.message || 'Failed to raise dispute.');
+      setDisputeError(err.message || 'Failed to raise dispute.');
     } finally {
       setIsSubmittingDispute(false);
     }
@@ -111,7 +113,7 @@ export function TradeDetailModal({
                   </span>
                 )}
                 {(trade.editsCount || 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 flex-shrink-0">
+                  <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex-shrink-0">
                     Edited ({trade.editsCount})
                   </span>
                 )}
@@ -195,7 +197,7 @@ export function TradeDetailModal({
             </div>
             <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold text-slate-400 block truncate">Rule Adherence</span>
-              <p className="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400 truncate">
+              <p className="text-base sm:text-lg font-bold text-[var(--accent)] truncate">
                 {trade.ruleAdherence ? `${trade.ruleAdherence}%` : '100%'}
               </p>
             </div>
@@ -246,11 +248,11 @@ export function TradeDetailModal({
           {/* Post-Trade Learning */}
           {(trade.learning || (trade.sharedNotes && trade.sharedNotes.startsWith('Learning: '))) && (
             <div className="space-y-1.5 min-w-0">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Post-Trade Learning</span>
               </h3>
-              <p className="text-xs p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-900/60 text-indigo-950 dark:text-indigo-100 leading-relaxed whitespace-pre-wrap break-words">
+              <p className="text-xs p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-wrap break-words">
                 {trade.learning || trade.sharedNotes?.replace('Learning: ', '')}
               </p>
             </div>
@@ -279,7 +281,7 @@ export function TradeDetailModal({
                   <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Camera className="w-3.5 h-3.5 text-indigo-500" />
+                        <Camera className="w-3.5 h-3.5 text-[var(--accent)]" />
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                           1. Trade Execution / Entry Chart
                         </span>
@@ -290,7 +292,7 @@ export function TradeDetailModal({
                           url: (trade.entryScreenshot || trade.screenshot)!, 
                           title: 'Trade Execution / Entry Chart' 
                         })}
-                        className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-semibold"
+                        className="text-[11px] text-[var(--accent)] hover:underline flex items-center gap-1 font-semibold"
                       >
                         <Eye className="w-3 h-3" /> Full View
                       </button>
@@ -378,12 +380,21 @@ export function TradeDetailModal({
                 className="w-full text-xs p-2.5 rounded-lg border border-purple-300 dark:border-purple-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
                 required
               />
+              {disputeError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{disputeError}</span>
+                </div>
+              )}
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowDisputeForm(false)}
+                  onClick={() => {
+                    setShowDisputeForm(false);
+                    setDisputeError(null);
+                  }}
                 >
                   Cancel
                 </Button>
@@ -410,8 +421,11 @@ export function TradeDetailModal({
               {user && user.uid !== trade.userId && (
                 <button
                   type="button"
-                  onClick={() => setShowDisputeForm(true)}
-                  className="text-xs text-slate-500 hover:text-purple-600 flex items-center gap-1 font-medium transition-colors"
+                  onClick={() => {
+                    setDisputeError(null);
+                    setShowDisputeForm(true);
+                  }}
+                  className="text-xs text-slate-500 hover:text-[var(--accent)] flex items-center gap-1 font-medium transition-colors"
                 >
                   <Flag className="w-3.5 h-3.5" /> Flag / Dispute
                 </button>
@@ -430,7 +444,7 @@ export function TradeDetailModal({
                   onClose();
                   onEditTrade(trade);
                 }}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold gap-1.5"
+                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold gap-1.5"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit Trade</span>
@@ -455,7 +469,7 @@ export function TradeDetailModal({
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-white flex items-center gap-2">
-                <Camera className="w-4 h-4 text-indigo-400" />
+                <Camera className="w-4 h-4 text-[var(--accent)]" />
                 {previewImage.title}
               </span>
               <button

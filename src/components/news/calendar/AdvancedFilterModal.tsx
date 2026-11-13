@@ -128,14 +128,14 @@ export function AdvancedFilterModal({
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60">
+            <div className="p-2.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <span>Advanced Calendar Filters</span>
                 {activeCount > 0 && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
                     {activeCount} Active
                   </span>
                 )}
@@ -168,7 +168,7 @@ export function AdvancedFilterModal({
                 <button
                   type="button"
                   onClick={() => setLocalFilters(p => ({ ...p, currencies: [...availableCurrencies] }))}
-                  className="text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                  className="text-[var(--accent)] hover:underline font-semibold"
                 >
                   Select All
                 </button>
@@ -192,8 +192,8 @@ export function AdvancedFilterModal({
                     onClick={() => toggleCurrency(c)}
                     className={`flex items-center gap-2 p-2 rounded-xl border text-left font-semibold transition-all ${
                       isChecked
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 shadow-2xs'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] shadow-2xs'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
                     <span>{CURRENCY_FLAGS[c] || '🌐'}</span>
@@ -219,8 +219,8 @@ export function AdvancedFilterModal({
                     onClick={() => toggleImpact(item.key)}
                     className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
                       isChecked
-                        ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
                     <span className={`w-3.5 h-3.5 rounded mt-0.5 shrink-0 ${item.color}`} />
@@ -260,8 +260,8 @@ export function AdvancedFilterModal({
                     onClick={() => toggleCategory(cat)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
                       isSelected
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                        : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-2xs'
+                        : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
                     {cat}
@@ -283,7 +283,7 @@ export function AdvancedFilterModal({
                   type="date"
                   value={localFilters.startDate || ''}
                   onChange={(e) => setLocalFilters(p => ({ ...p, startDate: e.target.value }))}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white text-xs font-mono"
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                 />
               </div>
               <div>
@@ -292,7 +292,7 @@ export function AdvancedFilterModal({
                   type="date"
                   value={localFilters.endDate || ''}
                   onChange={(e) => setLocalFilters(p => ({ ...p, endDate: e.target.value }))}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white text-xs font-mono"
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-750 bg-white dark:bg-slate-850 text-slate-900 dark:text-white text-xs font-mono focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                 />
               </div>
             </div>
@@ -322,7 +322,7 @@ export function AdvancedFilterModal({
             <button
               type="button"
               onClick={handleApply}
-              className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] shadow-xs transition-colors"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Apply Filters</span>

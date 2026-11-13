@@ -24,9 +24,9 @@ export function CompletionReminderModal({
   if (!comp.hasMissingData) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 pb-[max(env(safe-area-inset-bottom,16px),16px)] bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl animate-in zoom-in-95 duration-200"
+        className="w-full max-w-md bg-white dark:bg-[#161c2b] border border-slate-200 dark:border-white/[0.12] rounded-2xl p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
@@ -101,7 +101,7 @@ export function CompletionReminderModal({
               onClose();
               onCompleteNow(trade);
             }}
-            className="text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-sm"
+            className="text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] flex items-center gap-1.5 shadow-sm"
           >
             <span>Complete Now</span>
             <ChevronRight className="w-3.5 h-3.5" />

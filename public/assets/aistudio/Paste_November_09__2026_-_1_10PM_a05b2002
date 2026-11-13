@@ -1,0 +1,1853 @@
+# TRADEVAULT — UPDATE PROMPT 2/2
+## Advanced Functional Rebuild of All 15 Sections — Real Market Data, Professional Analytics, Interactive Charts, Quant Tools and Complete Workflows
+
+Act as a Principal Trading Software Architect, Senior Quantitative Developer, Financial Data Engineer, Market Data Infrastructure Engineer, and Professional SaaS Product Engineer.
+
+You are continuing development of my existing TradeVault application.
+
+The previous Update Prompt 1/2 focused on:
+- Removing fabricated data safely.
+- Correcting data-source handling.
+- Building empty states.
+- Creating How to Use guides for all 15 sections.
+- Implementing basic user workflows.
+- Preserving genuine user records.
+
+Now perform the advanced functional implementation.
+
+**The purpose is to transform all 15 sections into genuinely useful professional-grade trading tools.**
+
+Do not create another collection of demonstration screens.
+
+Every calculation, chart, indicator, alert, metric, action, and workflow must work using verified user data, verified historical data, or a connected external provider.
+
+Do not fabricate market data.
+
+Do not invent account performance.
+
+Do not generate random metrics.
+
+Do not claim that a provider is connected unless authentication and a real test request succeed.
+
+Do not replace working application architecture unnecessarily.
+
+---
+
+# PART 1 — SHARED ADVANCED ENGINEERING ARCHITECTURE
+
+Before implementation, inspect the codebase and the work completed in Update Prompt 1/2.
+
+Reuse existing modules, components, services, schemas, and How to Use guides.
+
+Do not duplicate them.
+
+## 1. Unified data architecture
+
+Build a shared data layer for:
+
+- Market prices.
+- Historical OHLCV data.
+- Financial account records.
+- Economic data.
+- Options data.
+- Blockchain data.
+- User-created research.
+- Alert events.
+- Replay sessions.
+- Quant experiments.
+- Security audit events.
+
+Every data object must retain its origin.
+
+Use a shared data structure similar to:
+
+```ts
+export type DataSource =
+  | "manual"
+  | "imported"
+  | "provider"
+  | "calculated"
+  | "simulated";
+
+export type DataStatus =
+  | "available"
+  | "delayed"
+  | "stale"
+  | "unavailable"
+  | "invalid";
+
+export interface DataEnvelope<T> {
+  value: T | null;
+  source: DataSource;
+  status: DataStatus;
+  updatedAt: string | null;
+  provider?: string | null;
+  error?: string | null;
+}
+```
+
+Important:
+- Use one consistent source-of-truth for every metric.
+- Avoid recalculating the same metric differently in multiple pages.
+- Store original provider values separately from calculated values.
+- Store calculation assumptions and timestamps.
+- Never interpret unavailable data as zero.
+- Never present simulated results as real trading performance.
+
+## 2. Market data service
+
+Build or improve a centralized Market Data Service.
+
+Required capabilities:
+
+1. Provider registry.
+2. Provider configuration.
+3. Instrument registry.
+4. Symbol normalization.
+5. Historical data retrieval.
+6. Latest available quote retrieval.
+7. Live streaming where supported.
+8. Polling fallback where streaming is unavailable.
+9. Provider timestamp tracking.
+10. Data freshness validation.
+11. Retry handling.
+12. Rate-limit handling.
+13. Cache management.
+14. Historical data storage where licensing permits.
+15. Provider health monitoring.
+16. Error reporting.
+
+Use provider adapters so that the application is not dependent on one provider's API format.
+
+Do not assume every provider supports Forex, commodities, stocks, crypto, options, and economic data.
+
+Display supported instruments and capabilities separately.
+
+## 3. Calculation engine
+
+Centralize:
+
+- Profit and loss.
+- Position exposure.
+- Drawdown.
+- Risk-to-reward.
+- Currency conversion.
+- Volatility.
+- Indicators.
+- Options Greeks.
+- Options payoff.
+- Execution costs.
+- Correlation.
+- Performance metrics.
+- Replay calculations.
+- Backtest metrics.
+
+Write unit tests for important calculations.
+
+Use consistent precision and currency handling.
+
+---
+
+# PART 2 — SECTION-BY-SECTION ADVANCED IMPLEMENTATION
+
+Every section below must retain the feature requirements already established in Prompts 1 and 2.
+
+The following work defines how those features must function in actual use.
+
+## SECTION 1 — PORTFOLIO & CAPITAL DESK
+
+Transform this section into a real multi-account capital management system.
+
+### A. Account management
+
+Implement:
+
+1. Create account.
+2. Edit account.
+3. Archive account.
+4. Restore archived account.
+5. Delete account with confirmation.
+6. Select account currency.
+7. Select account category.
+8. Add broker or prop firm information.
+9. Add starting capital.
+10. Add current verified balance.
+11. Add account notes.
+12. Attach relevant documents.
+13. Import account transactions where supported.
+14. Add daily balance snapshots.
+
+### B. Capital dashboard
+
+Display actual recorded values:
+
+- Total starting capital.
+- Total deposits.
+- Total withdrawals.
+- Current recorded balances.
+- Current recorded equity.
+- Net trading P&L when supported.
+- Capital allocated by account.
+- Account-level return.
+- Portfolio-level drawdown when sufficient history exists.
+
+Clearly distinguish:
+
+Balance = recorded account balance.
+
+Equity = balance plus/minus applicable unrealized P&L, only when reliable position data is available.
+
+Net cashflow = deposits minus withdrawals, with payouts and transfers treated according to their actual transaction type.
+
+Trading return must not count deposits as profit.
+
+### C. Portfolio risk
+
+Implement:
+
+- Long exposure.
+- Short exposure.
+- Exposure by asset.
+- Exposure by instrument.
+- Exposure by account.
+- Combined recorded open risk.
+- Concentration warning.
+- Portfolio drawdown.
+- Configurable stress scenarios.
+
+Do not infer open exposure from closed Journal records.
+
+### D. Portfolio comparison
+
+Allow:
+
+- Account A vs Account B.
+- Personal vs funded accounts.
+- Account-level performance.
+- Account-level drawdown.
+- Monthly capital changes.
+
+Do not combine different currencies without documented FX conversion.
+
+### E. Portfolio reports
+
+Allow date-filtered export.
+
+Provide:
+- PDF report where supported.
+- CSV export.
+- Account-level report.
+- Portfolio-level report.
+
+Every chart must use actual snapshots or verified transaction data.
+
+---
+
+## SECTION 2 — FUNDED ACCOUNT MANAGER
+
+Turn this module into a real prop firm challenge management and rule-monitoring system.
+
+### A. Challenge configuration
+
+Support:
+
+- One-step challenges.
+- Two-step challenges.
+- Multiple evaluation phases.
+- Custom prop firm rules.
+- Custom daily loss limits.
+- Custom overall drawdown.
+- Static drawdown.
+- Trailing drawdown.
+- Balance-based drawdown.
+- Equity-based drawdown.
+- Reset timezone.
+- Minimum trading days.
+- Consistency requirements.
+- News restrictions.
+- Weekend restrictions.
+- Overnight restrictions.
+- Copy trading restrictions.
+- Other custom restrictions.
+
+Never assume that two prop firms use identical rules.
+
+### B. Daily loss engine
+
+Implement a transparent calculation engine.
+
+For example, where a firm's rule specifies a daily reference balance and a fixed monetary daily limit:
+
+Daily remaining allowance = Daily loss limit amount - Current daily loss.
+
+However, the actual reference balance, realized P&L, unrealized P&L, fees, swaps, and reset timing must follow the user-configured firm's rules.
+
+Do not use one universal daily-loss formula for all prop firms.
+
+### C. Drawdown engine
+
+Support separate documented calculations for:
+
+- Static maximum drawdown.
+- Trailing drawdown.
+- End-of-day trailing drawdown.
+- Balance-based drawdown.
+- Equity-based drawdown.
+
+For each model:
+
+- Display its calculation method.
+- Display reference balance or high-water mark where applicable.
+- Display current limit.
+- Display remaining allowance.
+- Display historical changes.
+
+Handle the reset timezone accurately.
+
+### D. Challenge dashboard
+
+Show:
+
+- Current phase.
+- Starting capital.
+- Current recorded balance.
+- Current equity if available.
+- Actual profit.
+- Profit target.
+- Progress percentage.
+- Daily loss allowance.
+- Maximum drawdown allowance.
+- Required trading days completed.
+- Consistency status.
+- Rule warnings.
+
+If required data is incomplete, mark the status as insufficient data.
+
+### E. Payout management
+
+Allow users to record:
+
+- Payout requested.
+- Payout approved.
+- Payout received.
+- Payout rejected.
+- Payout date.
+- Payout amount.
+- Payout currency.
+- Payout fees.
+- Net received amount.
+
+Only actual records should contribute to total payout figures.
+
+### F. Challenge analytics
+
+Add:
+
+- Challenge pass rate using completed records.
+- Average time to pass.
+- Average challenge fee.
+- Net payout return.
+- Failed challenge history.
+- Rule breach history.
+- Monthly prop firm performance.
+
+Do not calculate statistical percentages when the sample size is insufficient.
+
+### Mandatory acceptance test
+
+When a new account is created without any recorded trading activity:
+
+- Account size should equal the amount entered by the user.
+- Recorded profit should be zero only if a valid starting baseline exists and no trading P&L is recorded.
+- Payouts should show no records.
+- Do not show FTMO or any other imaginary account.
+
+---
+
+## SECTION 3 — FINANCE & CASHFLOW LEDGER
+
+Turn this module into a real financial ledger for trading-related finances.
+
+### A. Transaction management
+
+Implement complete create, read, update, and delete workflows for:
+
+- Deposits.
+- Withdrawals.
+- Trading payouts.
+- Challenge fees.
+- Reset fees.
+- Commission.
+- Exchange fees.
+- Swap costs.
+- Funding costs.
+- Subscriptions.
+- Educational expenses.
+- Trading equipment expenses.
+- Other custom categories.
+
+### B. Ledger calculations
+
+Calculate:
+
+- Total money in.
+- Total money out.
+- Net cashflow.
+- Trading-related expenses.
+- Prop firm expenses.
+- Subscription costs.
+- Monthly spending.
+- Annual spending.
+- Category-wise spending.
+- Account-wise cashflow.
+
+Clearly distinguish cashflow from trading performance.
+
+### C. Multi-currency support
+
+Store:
+
+- Original amount.
+- Original currency.
+- FX rate.
+- FX conversion timestamp.
+- Converted amount.
+- Reporting currency.
+
+Do not silently apply today's exchange rate to old transactions.
+
+### D. Budget management
+
+Implement:
+
+- Monthly budget.
+- Category budget.
+- Budget vs actual.
+- Expense warnings.
+- Recurring expenses.
+- Renewal reminders.
+
+### E. Financial statements
+
+Allow:
+
+- Monthly report.
+- Annual report.
+- Account report.
+- Prop firm expense report.
+- CSV export.
+- PDF export where supported.
+
+Ensure totals reconcile with the underlying transactions.
+
+---
+
+## SECTION 4 — DATA IMPORT & RECONCILIATION
+
+Make this a robust data processing and reconciliation engine.
+
+### A. Import wizard
+
+Support:
+
+- CSV upload.
+- Supported format presets.
+- Custom column mapping.
+- Date format recognition.
+- Number format recognition.
+- Timezone selection.
+- Symbol normalization.
+- Buy/sell direction normalization.
+- Trade ID mapping.
+- Fee mapping.
+- Quantity mapping.
+- Partial fill mapping.
+
+### B. Validation engine
+
+Validate:
+
+- Dates.
+- Prices.
+- Entry/exit values.
+- Quantity.
+- Direction.
+- Stop loss.
+- Take profit.
+- Currency.
+- Duplicate identifiers.
+- Missing required fields.
+
+Display row-level errors.
+
+Example:
+
+| Row | Issue | Action |
+|---|---|---|
+| 12 | Invalid date | Edit date |
+| 19 | Missing symbol | Map symbol |
+| 26 | Possible duplicate | Review duplicate |
+
+### C. Import transaction
+
+Required workflow:
+
+1. Upload.
+2. Parse.
+3. Preview.
+4. Map.
+5. Validate.
+6. Review duplicates.
+7. Confirm.
+8. Import.
+9. Verify saved records.
+10. Generate import summary.
+
+### D. Reconciliation
+
+Compare imported records with manual Journal entries.
+
+Show:
+
+- Exact matches.
+- Possible matches.
+- Unmatched imported records.
+- Unmatched Journal records.
+- Conflicting values.
+
+Allow manual conflict resolution.
+
+Never overwrite existing records automatically.
+
+### E. Safety
+
+- Import batch ID.
+- Idempotency key.
+- Rollback support.
+- Audit logs.
+- Duplicate prevention.
+- Safe recovery from failed batches.
+
+---
+
+## SECTION 5 — EXECUTION QUALITY DESK
+
+Build a meaningful execution analysis tool.
+
+### A. Trade-level data
+
+Use actual Journal or imported execution records.
+
+Capture:
+
+- Planned entry.
+- Actual entry.
+- Planned exit.
+- Actual exit.
+- Direction.
+- Quantity.
+- Spread.
+- Slippage.
+- Commission.
+- Swap.
+- Funding.
+- Partial fills.
+- Execution timestamp.
+- Order type.
+
+### B. Calculations
+
+Calculate entry deviation using direction-aware price differences.
+
+Calculate slippage only when an appropriate reference price and actual fill are available.
+
+Calculate:
+
+Gross P&L using actual quantity, entry, exit, and instrument-specific contract value.
+
+Net P&L by including all verified trading costs.
+
+Never assume a universal contract multiplier across Forex, indices, commodities, and crypto.
+
+### C. Execution analytics
+
+Display:
+
+- Entry deviation distribution.
+- Exit deviation distribution.
+- Cost by instrument.
+- Cost by account.
+- Cost by trading session.
+- Cost by order type.
+- Slippage trend.
+- Commission trend.
+- Gross vs net performance.
+- Execution quality over time.
+
+### D. Execution quality score
+
+Build a transparent scoring framework.
+
+Allow configurable weights.
+
+Show the contribution of each metric.
+
+Do not create an unexplained score that implies institutional accuracy.
+
+Do not calculate a score if essential inputs are unavailable.
+
+### E. Reporting
+
+Allow comparison by:
+
+- Date.
+- Account.
+- Strategy.
+- Instrument.
+- Session.
+- Direction.
+
+---
+
+## SECTION 6 — MARKET SCREENER & OPPORTUNITY SCANNER
+
+Turn the screener into an actual market scanning engine.
+
+### A. Market data universe
+
+Support instrument groups according to connected provider capability:
+
+- Forex.
+- Crypto.
+- Stocks.
+- Indices.
+- Commodities.
+
+Never assume one provider supports all instrument groups.
+
+### B. Screener builder
+
+Allow users to configure:
+
+- Instrument universe.
+- Timeframe.
+- Price range.
+- Percentage change.
+- Volume.
+- ATR.
+- RSI.
+- MACD.
+- EMA.
+- VWAP.
+- Moving average trend.
+- Breakout conditions.
+- Support/resistance proximity.
+- Market structure.
+- FVG.
+- Liquidity sweep.
+- Risk-to-reward requirements.
+
+### C. Condition builder
+
+Support:
+
+- AND logic.
+- OR logic.
+- Nested groups.
+- Comparison operators.
+- Numeric thresholds.
+- Timeframe-specific conditions.
+- Saved templates.
+
+### D. Scan execution
+
+Workflow:
+
+1. Choose instruments.
+2. Configure conditions.
+3. Run scan.
+4. Validate available data.
+5. Calculate conditions.
+6. Display matching instruments.
+7. Rank results according to transparent criteria.
+8. Save scan.
+9. Export results.
+
+### E. Scan results
+
+Display:
+
+- Instrument.
+- Last available price.
+- Timeframe.
+- Conditions matched.
+- Indicator values.
+- Provider.
+- Data timestamp.
+- Data freshness.
+- Scan time.
+
+Do not invent opportunities.
+
+If no instruments match, display "No instruments matched your conditions."
+
+### F. Historical scanning
+
+Allow historical scan snapshots only when adequate historical data exists.
+
+Clearly distinguish:
+
+- Current scan.
+- Historical scan.
+- Delayed scan.
+
+Do not imply that historical matches were actionable in real time without considering data availability and execution assumptions.
+
+---
+
+## SECTION 7 — SMART ALERTS & EVENT ENGINE
+
+Implement a genuine alert evaluation system.
+
+### A. Alert creation
+
+Users should be able to create alerts from:
+
+- Price.
+- Percentage movement.
+- Volume.
+- Volatility.
+- RSI.
+- MACD.
+- EMA.
+- VWAP.
+- Breakouts.
+- Support/resistance.
+- Liquidity sweeps.
+- FVG.
+- Market structure.
+- Multi-timeframe conditions.
+
+### B. Alert configuration
+
+Allow:
+
+- Instrument.
+- Timeframe.
+- Threshold.
+- Condition group.
+- AND/OR logic.
+- One-time trigger.
+- Recurring trigger.
+- Expiry.
+- Cooldown.
+- Priority.
+- Notification channel.
+
+### C. Alert engine
+
+Use backend evaluation.
+
+Implement:
+
+- Scheduled evaluation or provider streaming.
+- Condition checking.
+- Trigger deduplication.
+- Cooldown.
+- Notification dispatch.
+- Trigger evidence snapshot.
+- Error log.
+- Retry logic.
+- Alert status history.
+
+Do not depend on an open browser tab to evaluate server-side alerts.
+
+### D. Alert history
+
+Every triggered alert must record:
+
+- Alert ID.
+- Instrument.
+- Actual trigger value.
+- Condition.
+- Trigger timestamp.
+- Data provider.
+- Data timestamp.
+- Notification status.
+
+### E. Notification settings
+
+Support only configured and working channels.
+
+Never show email or webhook as active before successful configuration and testing.
+
+---
+
+## SECTION 8 — MACRO & CROSS-ASSET INTELLIGENCE
+
+Build a genuine macro research dashboard.
+
+### A. Economic calendar
+
+Use actual data for:
+
+- Interest rates.
+- Inflation.
+- GDP.
+- Employment.
+- PMI.
+- Central bank meetings.
+- Bond auctions where supported.
+- Other supported economic releases.
+
+### B. Economic release panel
+
+For each event, display:
+
+- Country.
+- Event name.
+- Actual.
+- Forecast.
+- Previous.
+- Release time.
+- Source.
+- Last update.
+- Unit.
+
+Do not confuse missing actual values with zero.
+
+### C. Cross-asset analysis
+
+Build:
+
+- DXY analysis.
+- Bond yield analysis.
+- Currency strength comparison.
+- Gold analysis.
+- Oil analysis.
+- Crypto vs dollar analysis.
+- Cross-asset correlation matrix.
+- Rolling correlation.
+- Correlation breakdown monitoring.
+
+### D. Calculation integrity
+
+Correlation must:
+
+- Use aligned time series.
+- Use a documented return calculation.
+- Show lookback window.
+- Show timeframe.
+- Handle missing data.
+- Display sample size.
+
+Do not treat correlation as causation.
+
+### E. Market regime
+
+Build configurable descriptive classifications such as:
+
+- Trending.
+- Range-bound.
+- High volatility.
+- Low volatility.
+- Risk-on conditions.
+- Risk-off conditions.
+
+Document the inputs and rule logic.
+
+Do not present a regime classification as a guaranteed forecast.
+
+---
+
+## SECTION 9 — OPTIONS & DERIVATIVES INTELLIGENCE
+
+This module needs a major technical rebuild.
+
+The previous implementation displayed static SPY, AAPL, NVDA, and BTC prices.
+
+That is not acceptable.
+
+### A. Dynamic underlying market data
+
+Use a real market data provider with supported quote access.
+
+Required behavior:
+
+- Fetch actual underlying prices.
+- Refresh according to provider capabilities.
+- Use WebSocket streaming where supported.
+- Otherwise use an appropriate polling interval.
+- Display provider name.
+- Display last update timestamp.
+- Show live, delayed, stale, or unavailable state.
+
+A refresh button must trigger an actual data request, not animate the displayed price.
+
+### B. Options chain
+
+For supported instruments display actual:
+
+- Expiry dates.
+- Strike prices.
+- Call/put type.
+- Bid.
+- Ask.
+- Last traded price where supplied.
+- Volume.
+- Open interest.
+- Implied volatility.
+- Contract multiplier.
+- Provider timestamp.
+
+Do not show an options chain unless it came from a real provider or is manually constructed and clearly marked.
+
+### C. Dynamic options calculations
+
+Calculate or verify:
+
+- Delta.
+- Gamma.
+- Theta.
+- Vega.
+- Rho.
+- Break-even.
+- Maximum profit.
+- Maximum loss.
+- Payoff at expiration.
+
+Use the correct model and document its assumptions.
+
+For theoretical Black-Scholes calculations, use valid inputs such as:
+
+- Underlying price.
+- Strike.
+- Time to expiration.
+- Risk-free rate.
+- Volatility.
+- Dividend assumptions where applicable.
+- Call/put type.
+
+Clearly identify model assumptions, exercise-style limitations, and the difference between theoretical Greeks and provider-supplied market Greeks.
+
+### D. Strategy simulator
+
+Implement working calculators for:
+
+1. Long Call.
+2. Long Put.
+3. Bull Call Spread.
+4. Bear Put Spread.
+5. Covered Call.
+6. Protective Put.
+7. Iron Condor.
+
+Allow users to edit:
+
+- Strike.
+- Premium.
+- Quantity.
+- Expiry.
+- Contract multiplier.
+- Underlying price.
+
+Calculate payoff at expiration based on those inputs.
+
+Do not invent premiums.
+
+### E. Real payoff graph
+
+Use a true line graph of profit/loss versus underlying price at expiration.
+
+Include:
+
+- Zero P&L baseline.
+- Break-even points.
+- Max profit.
+- Max loss.
+- Current underlying reference.
+- Strike markers.
+- Expiration label.
+
+A bar chart is not an acceptable substitute for a payoff curve.
+
+### F. Options chain matrix
+
+Create a structured chain with Calls on one side and Puts on the other.
+
+Make it sortable and responsive.
+
+Support filtering by expiry and strike.
+
+### G. Unavailable state
+
+If no valid provider is connected:
+
+- Do not show a hardcoded price.
+- Show "Options market data unavailable."
+- Allow theoretical calculations using manual user inputs.
+- Clearly label manually entered assumptions.
+
+---
+
+## SECTION 10 — CRYPTO ON-CHAIN INTELLIGENCE
+
+Build a real blockchain analytics workspace.
+
+### A. Data integrations
+
+Support configured providers for:
+
+- Blockchain network data.
+- Wallet address activity.
+- Exchange flows where available.
+- Token information.
+- DeFi information.
+- Derivatives metrics.
+
+### B. On-chain dashboard
+
+Display actual:
+
+- Active addresses.
+- Transaction volume.
+- Network fees.
+- Gas fees.
+- Token supply.
+- Wallet balances.
+- Holder distributions.
+- Exchange inflows and outflows.
+- Stablecoin metrics.
+- TVL where supported.
+
+### C. Wallet explorer
+
+Allow users to enter a public wallet address.
+
+Display:
+
+- Network.
+- Address.
+- Transaction history.
+- Token balances.
+- Transaction dates.
+- Verified transaction hashes.
+- Relevant explorer links where available.
+
+Never ask for private keys or seed phrases.
+
+### D. Derivatives dashboard
+
+Where supported display:
+
+- Funding rate.
+- Open interest.
+- Long/short ratio.
+- Liquidation data.
+- Timestamp.
+- Provider.
+
+### E. Analysis
+
+Add time-series charts and comparisons.
+
+Distinguish directly observed blockchain data from third-party labels and interpretations.
+
+Never claim a large wallet transaction proves market direction or trading intent.
+
+---
+
+## SECTION 11 — RESEARCH & THESIS WORKSPACE
+
+Turn this into a structured trading research environment.
+
+### A. Research creation
+
+Every research project should allow:
+
+- Title.
+- Market.
+- Instrument.
+- Timeframe.
+- Hypothesis.
+- Bullish case.
+- Bearish case.
+- Base case.
+- Supporting evidence.
+- Contradictory evidence.
+- Source links.
+- Screenshots.
+- Invalidation conditions.
+- Expected time horizon.
+- Confidence rating.
+- Status.
+
+### B. Evidence management
+
+Allow users to:
+
+- Attach sources.
+- Attach charts.
+- Add notes.
+- Add tags.
+- Organize evidence.
+- Separate facts from assumptions.
+- Track the evolution of a thesis.
+
+### C. Research review
+
+Provide:
+
+- Thesis review date.
+- Review reminder.
+- Version history.
+- Forecast outcome.
+- Actual outcome.
+- Invalidation result.
+- Research performance history.
+
+### D. Research analytics
+
+Measure:
+
+- Historical hypothesis outcomes.
+- Accuracy of measurable forecasts.
+- Performance by market.
+- Performance by timeframe.
+- Performance by research category.
+
+Do not describe results as statistical accuracy when the forecasts are subjective or cannot be objectively evaluated.
+
+### E. How to Use integration
+
+Every research page should explain how to create a thesis, add evidence, define invalidation, and review outcomes.
+
+---
+
+## SECTION 12 — QUANT DEVELOPER STUDIO
+
+Build a real quantitative research environment.
+
+### A. Python execution architecture
+
+Use a secure backend execution service.
+
+Do not use unsafe browser-side arbitrary code execution.
+
+Implement:
+
+- Sandboxed execution.
+- Execution timeout.
+- Memory limits.
+- CPU limits.
+- Restricted filesystem.
+- Restricted network access.
+- Approved package environment.
+- Per-user isolation.
+- Execution logs.
+- Error handling.
+
+Never expose secret keys to notebook execution.
+
+### B. Notebook experience
+
+Implement:
+
+- Create notebook.
+- Rename notebook.
+- Save notebook.
+- Delete notebook with confirmation.
+- Add code cell.
+- Add Markdown cell.
+- Run cell.
+- Run all cells.
+- Restart execution.
+- View execution output.
+- View errors.
+- Version history.
+
+### C. Dataset management
+
+Allow:
+
+- CSV upload.
+- Dataset preview.
+- Column inspection.
+- Data type detection.
+- Missing value analysis.
+- Duplicate detection.
+- Date parsing.
+- OHLCV validation.
+- Dataset versioning.
+
+### D. Quant library
+
+Provide functions for:
+
+- SMA.
+- EMA.
+- RSI.
+- MACD.
+- ATR.
+- Bollinger Bands.
+- VWAP.
+- Returns.
+- Volatility.
+- Maximum drawdown.
+
+Document each function and test it against known examples.
+
+### E. Backtesting engine
+
+Implement an actual event-driven historical backtesting workflow.
+
+Required:
+
+1. Select dataset.
+2. Define entry rules.
+3. Define exit rules.
+4. Define position sizing.
+5. Configure transaction costs.
+6. Configure slippage assumptions.
+7. Configure timeframe.
+8. Configure date range.
+9. Run backtest.
+10. Generate trades.
+11. Calculate metrics.
+12. Save experiment.
+
+### F. Backtest metrics
+
+Calculate where data permits:
+
+- Net return.
+- Gross return.
+- Total trades.
+- Win rate.
+- Average win.
+- Average loss.
+- Profit factor.
+- Expectancy.
+- Maximum drawdown.
+- Average R-multiple.
+- Sharpe ratio.
+- Sortino ratio.
+- Exposure.
+- Equity curve.
+
+Use correct return frequency and risk-free-rate assumptions for Sharpe and Sortino.
+
+### G. Statistical robustness
+
+Implement:
+
+- Train/test split.
+- Walk-forward analysis.
+- Parameter sensitivity.
+- Monte Carlo simulation.
+- Overfitting warnings.
+- Survivorship-bias warnings where relevant.
+- Data leakage checks where possible.
+
+Clearly label in-sample and out-of-sample results.
+
+Never claim that a backtested strategy will produce future profits.
+
+---
+
+## SECTION 13 — MARKET REPLAY & DECISION SIMULATOR
+
+This is the highest-priority visual and functional rebuild.
+
+The current implementation showing simple vertical bars is unacceptable.
+
+Build a professional interactive historical market replay terminal.
+
+### A. Genuine candlestick chart
+
+Use a suitable charting library such as an existing project dependency or a properly integrated candlestick charting library.
+
+Use actual candlestick data.
+
+Every candle must represent:
+
+- Open.
+- High.
+- Low.
+- Close.
+- Timestamp.
+- Volume where available.
+
+Enforce:
+
+```ts
+high >= Math.max(open, close);
+low <= Math.min(open, close);
+high >= low;
+volume >= 0;
+```
+
+Reject invalid OHLC records.
+
+Use correctly rendered bullish and bearish candle bodies with upper and lower wicks.
+
+The chart must include:
+
+1. Candlestick mode.
+2. Time axis.
+3. Price axis.
+4. Crosshair.
+5. OHLC display.
+6. Zoom.
+7. Pan.
+8. Scroll.
+9. Visible time range.
+10. Volume histogram in a separate chart pane.
+11. Timeframe selection.
+12. Symbol selection.
+13. Chart resizing.
+
+A histogram or a row of vertical bars is not a replacement for a candlestick chart.
+
+### B. Historical data workflow
+
+1. Select instrument.
+2. Select timeframe.
+3. Select historical date.
+4. Select available data range.
+5. Request historical OHLCV data.
+6. Validate candles.
+7. Display data coverage.
+8. Start replay.
+
+If data is unavailable, explain the limitation.
+
+Do not draw random candles.
+
+### C. True blind replay
+
+In blind mode:
+
+- Future candles must not be visible.
+- Future OHLC values must not be sent to the browser before reveal.
+- Reveal the next candle only after the replay advances.
+- Do not expose future data through frontend state, network responses, or chart series.
+- Use a backend cursor or equivalent controlled historical data delivery.
+
+### D. Replay controls
+
+Implement:
+
+- Play.
+- Pause.
+- Step forward.
+- Step backward.
+- Playback speed.
+- Restart session.
+- Jump to configured timestamp where appropriate.
+- Current replay timestamp.
+- Remaining candles.
+- Replay progress.
+- Blind mode status.
+
+### E. Trading analysis tools
+
+Allow users to draw:
+
+- Horizontal lines.
+- Trendlines.
+- Support and resistance zones.
+- Rectangles.
+- Fibonacci retracement.
+- Fibonacci extension.
+- Text annotations.
+- Market structure labels.
+- Liquidity sweep markers.
+- FVG zones.
+- Entry markers.
+- Stop-loss markers.
+- Take-profit markers.
+
+Support editing, deleting, hiding, and saving annotations.
+
+### F. Decision recording
+
+Allow users to mark:
+
+- Hypothetical entry.
+- Hypothetical exit.
+- Direction.
+- Planned stop loss.
+- Planned take profit.
+- Position sizing assumption.
+- Risk-to-reward.
+- Decision timestamp.
+- Reasoning.
+- Confirmation.
+- Mistake.
+- Learning.
+
+These are replay annotations, not real broker orders.
+
+Do not introduce an account balance, live order execution, or a paper trading portfolio.
+
+### G. Replay review
+
+At the end of a session display:
+
+- Replay duration.
+- Candles reviewed.
+- Decisions recorded.
+- Entry/exit annotations.
+- Planned R-multiple.
+- Outcome based on subsequently revealed historical data.
+- Mistake review.
+- Learning notes.
+
+Clearly label all results as historical simulation.
+
+### H. Replay session management
+
+Support:
+
+- Save.
+- Rename.
+- Reopen.
+- Delete.
+- Export.
+- Review.
+
+Replay sessions must remain separate from the real Journal.
+
+### I. Professional workspace layout
+
+Use a layout inspired by professional charting platforms:
+
+- Main candlestick chart.
+- Top toolbar.
+- Symbol and timeframe selector.
+- Replay controls.
+- Left drawing tools if appropriate.
+- Right-side analysis panel.
+- Bottom session/decision panel.
+
+Make the desktop chart spacious.
+
+On mobile, use a simplified responsive layout without making chart interaction unusable.
+
+---
+
+## SECTION 14 — INTEGRATION & API HUB
+
+Make external integrations functional and transparent.
+
+### A. Provider management
+
+Implement:
+
+- Add provider.
+- Configure credentials.
+- Validate authentication.
+- View connection status.
+- View supported data capabilities.
+- View API limits.
+- View last successful sync.
+- Disconnect provider.
+- Rotate credentials.
+- Review provider errors.
+
+### B. Credential security
+
+- Store secrets only in secure backend infrastructure.
+- Never include API credentials in frontend source code.
+- Never write full secrets to logs.
+- Use encrypted storage or a suitable secrets manager.
+- Ensure per-user access control.
+- Mask secrets in the UI.
+
+### C. Integration monitoring
+
+Display real:
+
+- Request counts.
+- Successful requests.
+- Failed requests.
+- Rate-limit responses.
+- Last successful timestamp.
+- Provider latency where measured.
+- Retry attempts.
+
+Do not display fictional provider health statistics.
+
+### D. Provider architecture
+
+Use adapter-based integration.
+
+Each provider should specify:
+
+- Instruments supported.
+- Data types supported.
+- Historical coverage.
+- Streaming capability.
+- Update frequency.
+- Rate limits.
+- Licensing constraints.
+
+### E. Failure handling
+
+Implement:
+
+- Exponential backoff.
+- Request deduplication.
+- Controlled retries.
+- Provider failover only when compatible.
+- Error messages.
+- Manual retry.
+
+Never substitute fake data during provider failure.
+
+---
+
+## SECTION 15 — SECURITY, PRIVACY & AUDIT CENTER
+
+Make this section a genuine account and data control center.
+
+### A. Authentication
+
+Use actual Firebase Authentication capabilities.
+
+Display only verified information concerning:
+
+- Signed-in account.
+- Email verification.
+- Authentication methods.
+- Available sessions.
+- Supported security settings.
+
+### B. Session management
+
+Where supported:
+
+- Display active sessions.
+- Display device/session metadata available from trusted sources.
+- Allow revocation only when supported.
+- Verify successful revocation.
+- Record actual security actions.
+
+Do not invent device locations or login history.
+
+### C. Audit events
+
+Record real actions such as:
+
+- Record creation.
+- Record updates.
+- Record deletion.
+- Data exports.
+- Imports.
+- Integration changes.
+- Security setting changes.
+
+Store:
+
+- Event type.
+- User ID.
+- Record ID where applicable.
+- Timestamp.
+- Action result.
+- Relevant non-sensitive metadata.
+
+Never store passwords, private keys, or full API secrets in audit logs.
+
+### D. Data export and deletion
+
+Provide:
+
+- Export user-owned data.
+- Export Journal data.
+- Export financial records.
+- Export research records.
+- Review deletion request.
+- Confirm sensitive actions.
+
+Use explicit confirmation.
+
+Do not delete data until the requested operation is authorized and successfully executed.
+
+### E. Permission verification
+
+Check Firestore Security Rules and backend authorization.
+
+A user must never be able to read or modify another user's records by changing a document ID or request parameter.
+
+---
+
+# PART 3 — GLOBAL HOW TO USE EXPERIENCE
+
+Prompt 1 established the How to Use system.
+
+Now improve it so every section has a practical operating guide.
+
+Each guide must explain:
+
+1. What the section is used for.
+2. What users need before starting.
+3. Where to enter information.
+4. How to complete the main workflow.
+5. How to understand calculations.
+6. How to interpret charts.
+7. How to save and review work.
+8. What common errors mean.
+9. What external data is needed.
+10. What the section cannot do.
+
+Provide specific guided examples for:
+
+- Creating a funded challenge.
+- Recording an expense.
+- Importing historical trades.
+- Running a screener.
+- Creating a multi-condition alert.
+- Understanding correlation.
+- Using an options chain.
+- Tracking a public wallet.
+- Building a trading thesis.
+- Running a Python backtest.
+- Performing a blind market replay.
+- Connecting a data provider.
+- Exporting user data.
+
+Use illustrative numbers only where necessary, and label them explicitly as examples.
+
+Do not insert example values into the user's actual account.
+
+---
+
+# PART 4 — ADVANCED UI AND WORKFLOW REQUIREMENTS
+
+The interface must communicate functionality clearly.
+
+Every page must have:
+
+- A visible page purpose.
+- One clear primary action.
+- Relevant secondary actions.
+- Contextual How to Use button.
+- Loading state.
+- Empty state.
+- Error state.
+- Data-source indicator.
+- Last-updated timestamp where applicable.
+- Contextual help.
+- Proper confirmation for destructive actions.
+
+Do not display decorative buttons that do nothing.
+
+If a feature requires an external provider, show its setup status and what the user must configure.
+
+Use a professional design language while retaining existing TradeVault styling.
+
+Preserve:
+
+- Light theme.
+- Dark theme.
+- System theme.
+- Mobile sidebar.
+- Desktop sidebar.
+- Tablet navigation.
+- Universal Back Navigation.
+- Desktop breadcrumbs.
+- Mobile compact Back arrow.
+
+Keep all existing route behavior intact.
+
+---
+
+# PART 5 — TECHNICAL TESTING
+
+Write actual tests for important financial and market calculations.
+
+## Mandatory unit tests
+
+Test:
+
+1. Currency conversion.
+2. Account balance calculation.
+3. Cashflow calculation.
+4. Daily loss calculation.
+5. Static drawdown.
+6. Trailing drawdown.
+7. Profit target progress.
+8. Import duplicate detection.
+9. Slippage calculation.
+10. Gross and net P&L.
+11. RSI calculation.
+12. EMA calculation.
+13. ATR calculation.
+14. Correlation calculation.
+15. Black-Scholes theoretical pricing where applicable.
+16. Delta calculation.
+17. Gamma calculation.
+18. Options expiration payoff.
+19. Risk-to-reward calculation.
+20. Historical OHLC validation.
+
+Use known test cases and verify expected results.
+
+## Functional integration tests
+
+Test:
+
+- Create and edit portfolio account.
+- Add funded challenge.
+- Record payout.
+- Record finance transaction.
+- Import and reconcile trades.
+- Generate execution analysis.
+- Run market screener.
+- Trigger an actual configured alert.
+- Load economic data.
+- Load options chain.
+- Calculate a theoretical options scenario.
+- Retrieve blockchain activity.
+- Save research thesis.
+- Execute a sandboxed Python experiment.
+- Start and save a blind replay.
+- Connect and disconnect a provider.
+- Export account data.
+
+Test error and unavailable states as well.
+
+---
+
+# PART 6 — PERFORMANCE AND SECURITY
+
+Implement:
+
+- Route-level lazy loading.
+- Server-side processing for heavy computations.
+- Efficient historical data caching.
+- Pagination for large records.
+- Database query optimization.
+- Request deduplication.
+- Rate limiting.
+- Backend validation.
+- Firestore Security Rules.
+- User-owned data isolation.
+- Secure credential storage.
+- Python sandbox isolation.
+- Proper error boundaries.
+- Listener cleanup.
+- Safe migrations.
+
+Do not expose future candles in blind replay mode.
+
+Do not expose secrets in browser bundles.
+
+Do not execute untrusted Python in the browser.
+
+Do not allow a user to manipulate another user's account data.
+
+---
+
+# PART 7 — FINAL ACCEPTANCE TESTING
+
+Do not declare the application complete until the following are verified.
+
+### Data integrity
+
+- No fabricated financial records.
+- No fake market prices.
+- No fake account balances.
+- No unexplained P&L.
+- No fake payouts.
+- No fake options chain.
+- No fake Greeks.
+- No fake historical candles.
+- No fake replay orders.
+- No fabricated security events.
+
+### Usability
+
+- Every section has a functioning primary workflow.
+- Every section has a complete How to Use guide.
+- Users understand where data comes from.
+- Users can save and review their work.
+- Empty states are helpful.
+- Errors are clearly explained.
+
+### Market functionality
+
+- Options data updates according to provider capability.
+- Alerts are evaluated by the backend.
+- Historical candles are genuine and validated.
+- Blind replay hides future data.
+- Screener conditions calculate correctly.
+- Macro and on-chain data carry provider timestamps.
+
+### Financial functionality
+
+- Portfolio calculations reconcile.
+- Prop firm rules are configurable.
+- Cashflow remains separate from trading P&L.
+- Execution costs are correctly calculated.
+- Backtests are reproducible.
+- Simulated replay records remain separate from real trades.
+
+### Compatibility
+
+- All modules work on desktop.
+- All modules work on mobile.
+- All modules work on tablet.
+- Light and dark themes work.
+- System theme works.
+- All Features navigation works.
+- Universal Back Navigation works.
+- Existing application data remains intact.
+
+---
+
+# PART 8 — FINAL IMPLEMENTATION REPORT
+
+After implementation, provide a truthful engineering report with:
+
+1. All 15 sections audited.
+2. All 15 sections rebuilt.
+3. Working features by section.
+4. Features requiring external providers.
+5. Providers successfully connected.
+6. Providers requiring user API keys.
+7. Backend services added or modified.
+8. New database collections or indexes.
+9. Calculation tests and their results.
+10. Market data validation results.
+11. Options data update mechanism.
+12. Market Replay chart implementation.
+13. Blind replay security verification.
+14. Python sandbox verification.
+15. Alert engine verification.
+16. How to Use guide verification.
+17. Mobile and tablet testing.
+18. Known limitations.
+19. Remaining incomplete functionality.
+
+Use clear statuses:
+
+- Fully functional.
+- Partially functional.
+- Requires external provider.
+- Requires user configuration.
+- Blocked by infrastructure.
+- Not implemented.
+
+Do not hide incomplete work behind polished UI.
+
+FINAL GOAL:
+
+TradeVault must become a genuinely usable trading research and management platform.
+
+Every section must provide a real purpose, reliable data, correct calculations, understandable workflows, and actionable outputs.
+
+The user must be able to open a feature, understand how it works, enter or connect valid data, perform the task, save the result, and review it later.
+
+Do not build fake dashboards. Build real trading tools.

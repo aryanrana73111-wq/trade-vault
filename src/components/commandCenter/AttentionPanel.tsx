@@ -121,7 +121,7 @@ export const AttentionPanel: React.FC<AttentionPanelProps> = ({
               onClick={() => setFilterCategory(cat)}
               className={`px-2.5 py-1 text-xs rounded-lg font-medium capitalize whitespace-nowrap transition-colors ${
                 filterCategory === cat
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -195,18 +195,18 @@ export const AttentionPanel: React.FC<AttentionPanelProps> = ({
                         onClick={() => onPinItem(item)}
                         className={`p-2 rounded-lg text-xs font-medium border transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer ${
                           pinned
-                            ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-300'
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
                             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                         }`}
                         title={pinned ? 'Pinned in Command Center' : 'Pin to Command Center'}
                       >
-                        <Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-blue-600 dark:fill-blue-400' : ''}`} />
+                        <Pin className={`w-3.5 h-3.5 ${pinned ? 'fill-[var(--accent)]' : ''}`} />
                       </button>
                     )}
 
                     <button
                       onClick={() => onInvestigate(item)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer min-h-[36px]"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] transition-colors cursor-pointer min-h-[36px]"
                     >
                       <span>Investigate</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export const AttentionPanel: React.FC<AttentionPanelProps> = ({
                 <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800/60">
                   <button
                     onClick={() => toggleWhy(item.id)}
-                    className="flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium focus:outline-hidden cursor-pointer"
+                    className="flex items-center gap-1.5 text-xs text-[var(--accent)] hover:underline font-medium focus:outline-hidden cursor-pointer"
                   >
                     <HelpCircle className="w-3.5 h-3.5" />
                     <span>Why am I seeing this?</span>
@@ -239,7 +239,7 @@ export const AttentionPanel: React.FC<AttentionPanelProps> = ({
                         </span>
                         <button
                           onClick={() => onInvestigate(item)}
-                          className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                          className="text-[11px] font-semibold text-[var(--accent)] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                         >
                           View Underlying Trades →
                         </button>

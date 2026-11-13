@@ -118,12 +118,12 @@ export function OnboardingModal() {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto pb-[max(env(safe-area-inset-bottom,16px),16px)]">
       <div className="relative w-full max-w-lg my-auto bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] animate-in fade-in zoom-in-95 duration-200">
         {/* Header decoration */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-6 text-white text-center shrink-0">
+        <div className="bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover)] px-6 py-6 text-[var(--accent-foreground)] text-center shrink-0">
           <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-inner">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
           <h2 className="text-2xl font-bold tracking-tight">Welcome to TradeVault</h2>
-          <p className="text-blue-100 text-sm mt-1 max-w-sm mx-auto">
+          <p className="text-white/85 text-sm mt-1 max-w-sm mx-auto">
             Let&apos;s set up your profile to tailor your trading analytics and journaling.
           </p>
         </div>
@@ -137,7 +137,7 @@ export function OnboardingModal() {
             </div>
           )}
 
-          <div className="bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 rounded-lg p-3 text-xs text-blue-800 dark:text-blue-200">
+          <div className="bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-lg p-3 text-xs text-[var(--accent)]">
             <span className="font-semibold">Quick Setup:</span> Required fields are marked with an asterisk (*). All information can be edited later in Settings.
           </div>
 
@@ -167,7 +167,7 @@ export function OnboardingModal() {
               id="onboarding-style"
               value={tradingStyle}
               onChange={(e) => setTradingStyle(e.target.value)}
-              className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+              className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#242938] px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] disabled:opacity-50"
               disabled={saving}
             >
               {TRADING_STYLES.map((style) => (
@@ -194,7 +194,7 @@ export function OnboardingModal() {
                 id="onboarding-exp"
                 value={tradingExperience}
                 onChange={(e) => setTradingExperience(e.target.value)}
-                className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                className="flex h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#242938] px-3 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] disabled:opacity-50"
                 disabled={saving}
               >
                 <option value="">Select (Optional)</option>
@@ -214,7 +214,7 @@ export function OnboardingModal() {
                 id="onboarding-session"
                 value={preferredTradingSession}
                 onChange={(e) => setPreferredTradingSession(e.target.value)}
-                className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                className="flex h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#242938] px-3 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] disabled:opacity-50"
                 disabled={saving}
               >
                 <option value="">Select (Optional)</option>
@@ -252,7 +252,7 @@ export function OnboardingModal() {
                 id="onboarding-account"
                 value={defaultAccountType}
                 onChange={(e) => setDefaultAccountType(e.target.value)}
-                className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                className="flex h-9 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#242938] px-3 py-1 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] disabled:opacity-50"
                 disabled={saving}
               >
                 {ACCOUNT_TYPES.map((type) => (
@@ -294,7 +294,7 @@ export function OnboardingModal() {
             <Button
               type="submit"
               disabled={saving}
-              className="w-full sm:w-auto px-6 h-10 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-md shadow-blue-500/20 order-1 sm:order-2 flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-6 h-10 font-medium order-1 sm:order-2 flex items-center justify-center gap-2"
             >
               {saving ? (
                 <>

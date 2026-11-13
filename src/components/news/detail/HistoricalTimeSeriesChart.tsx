@@ -73,7 +73,7 @@ export function HistoricalTimeSeriesChart({
       {/* Header and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
             <LineChart className="w-4 h-4" />
           </div>
           <div>
@@ -95,7 +95,7 @@ export function HistoricalTimeSeriesChart({
               onClick={() => setViewMode('comparison')}
               className={`px-2.5 py-1 rounded-lg transition-colors ${
                 viewMode === 'comparison'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -106,7 +106,7 @@ export function HistoricalTimeSeriesChart({
               onClick={() => setViewMode('actual')}
               className={`px-2.5 py-1 rounded-lg transition-colors ${
                 viewMode === 'actual'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -123,7 +123,7 @@ export function HistoricalTimeSeriesChart({
                 onClick={() => setSelectedRange(r)}
                 className={`px-2 py-1 rounded-lg transition-colors ${
                   selectedRange === r
-                    ? 'bg-blue-600 text-white shadow-2xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >

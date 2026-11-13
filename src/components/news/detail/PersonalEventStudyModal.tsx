@@ -87,7 +87,7 @@ export function PersonalEventStudyModal({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-850">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-600 text-white">
+            <div className="p-2 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)]">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
@@ -123,8 +123,8 @@ export function PersonalEventStudyModal({
                   onClick={() => setSelectedWindow(win)}
                   className={`py-2 px-2 text-center rounded-xl font-mono font-bold border transition-all ${
                     selectedWindow === win
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                      : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-2xs'
+                      : 'bg-slate-50 dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
                   {win}
@@ -144,7 +144,7 @@ export function PersonalEventStudyModal({
                 onClick={() => setActivePhase('before')}
                 className={`flex-1 py-1.5 rounded-lg text-center transition-colors ${
                   activePhase === 'before'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                    ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -155,7 +155,7 @@ export function PersonalEventStudyModal({
                 onClick={() => setActivePhase('during')}
                 className={`flex-1 py-1.5 rounded-lg text-center transition-colors ${
                   activePhase === 'during'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                    ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -166,7 +166,7 @@ export function PersonalEventStudyModal({
                 onClick={() => setActivePhase('after')}
                 className={`flex-1 py-1.5 rounded-lg text-center transition-colors ${
                   activePhase === 'after'
-                    ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                    ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -201,8 +201,8 @@ export function PersonalEventStudyModal({
           </div>
 
           {/* TradeVault Risk Discipline Protocol */}
-          <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-900 dark:text-slate-100 flex items-start gap-2.5">
+            <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
             <div>
               <strong className="block mb-0.5">TradeVault Protocol Rule:</strong>
               <p className="opacity-90 leading-relaxed">

@@ -201,7 +201,7 @@ export function SuccessCelebration({
         <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500/20 via-emerald-600/10 to-teal-500/20 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 text-emerald-400">
           <CheckCircle2 className="w-10 h-10 animate-in zoom-in-75 duration-300" />
         </div>
-        <div className="absolute -top-1 -right-1 bg-blue-600 text-white rounded-full p-1 shadow-sm">
+        <div className="absolute -top-1 -right-1 bg-[var(--accent)] text-[var(--accent-foreground)] rounded-full p-1 shadow-sm">
           <Sparkles className="w-3.5 h-3.5" />
         </div>
       </div>
@@ -230,7 +230,7 @@ export function SuccessCelebration({
             </span>
             <div className="flex items-center gap-2 mt-0.5">
               <span className="text-sm font-bold text-slate-100">{account.broker}</span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-blue-400 border border-slate-700">
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-[var(--accent)] border border-[var(--accent-border)]">
                 {account.server}
               </span>
             </div>
@@ -299,7 +299,7 @@ export function SuccessCelebration({
       <div className="space-y-2.5 pt-1 relative z-10">
         <Button
           onClick={onGoToDashboard}
-          className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2"
+          className="w-full py-3 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2"
         >
           <span>View in Dashboard</span>
           <ArrowRight className="w-4 h-4" />
@@ -312,7 +312,7 @@ export function SuccessCelebration({
               onClick={onViewPositions}
               className="text-xs text-slate-300 border-slate-800 hover:bg-slate-800/80 py-2.5 flex items-center justify-center gap-1.5"
             >
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
+              <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Open Positions</span>
             </Button>
           )}

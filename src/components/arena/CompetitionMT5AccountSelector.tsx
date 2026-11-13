@@ -108,8 +108,8 @@ export function CompetitionMT5AccountSelector({
     <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-slate-100 shadow-sm space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold">
-            <Zap className="w-4 h-4 text-blue-400" />
+          <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold">
+            <Zap className="w-4 h-4 text-[var(--accent)]" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -142,7 +142,7 @@ export function CompetitionMT5AccountSelector({
                 handleSelectAccount(val);
               }
             }}
-            className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
           >
             <option value="MANUAL">Manual Journal Logging</option>
             {accounts.map(acc => (
@@ -160,7 +160,7 @@ export function CompetitionMT5AccountSelector({
               size="sm"
               onClick={handleSyncCompetitionTrades}
               disabled={isSyncing || isDisqualified}
-              className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 rounded-xl shadow-xs"
+              className="h-8 px-3 text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold flex items-center gap-1.5 rounded-xl shadow-xs"
               title="Synchronize trades from MT5 into this competition"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
@@ -178,7 +178,7 @@ export function CompetitionMT5AccountSelector({
             className="h-8 px-2.5 text-xs text-slate-300 border-slate-700 hover:bg-slate-800 rounded-xl"
             title="Open MT5 Account Center"
           >
-            <Zap className="w-3.5 h-3.5 text-blue-400 mr-1" />
+            <Zap className="w-3.5 h-3.5 text-[var(--accent)] mr-1" />
             <span>Account Center</span>
           </Button>
         </div>
@@ -208,8 +208,8 @@ export function CompetitionMT5AccountSelector({
       )}
 
       {syncStatus && (
-        <div className="p-2 rounded-xl bg-blue-950/60 border border-blue-900/60 text-blue-300 text-xs flex items-center gap-2 animate-in fade-in">
-          <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
+        <div className="p-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-100 text-xs flex items-center gap-2 animate-in fade-in">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--accent)] shrink-0" />
           <span>{syncStatus}</span>
         </div>
       )}

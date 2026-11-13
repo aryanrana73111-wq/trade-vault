@@ -89,7 +89,7 @@ export function CommandCenterGlobalSearch({
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-slate-900 dark:text-slate-100">{t.pair || t.market}</span>
                         <span className="text-slate-400">({t.direction})</span>
-                        <span className="text-[10px] text-blue-600 dark:text-blue-400">{t.strategy}</span>
+                        <span className="text-[10px] text-[var(--accent)]">{t.strategy}</span>
                       </div>
                       <span className={`font-bold ${(t.pnl || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                         {formatCurrency(t.pnl || 0)}
@@ -112,7 +112,7 @@ export function CommandCenterGlobalSearch({
                       className="w-full text-left p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between text-xs cursor-pointer"
                     >
                       <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{r.name || r.text}</span>
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold shrink-0">View Rule</span>
+                      <span className="text-[10px] text-[var(--accent)] font-bold shrink-0">View Rule</span>
                     </button>
                   ))}
                 </div>
@@ -131,7 +131,7 @@ export function CommandCenterGlobalSearch({
                       className="w-full text-left p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between text-xs cursor-pointer"
                     >
                       <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">{s.name}</span>
-                      <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold shrink-0">View Playbook</span>
+                      <span className="text-[10px] text-[var(--accent)] font-bold shrink-0">View Playbook</span>
                     </button>
                   ))}
                 </div>

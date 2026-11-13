@@ -78,7 +78,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+          <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
             <Search className="w-5 h-5" />
           </div>
           <div>
@@ -103,7 +103,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="e.g. 'Show my last 10 XAU/USD London trades' or 'Show FOMO trades'..."
-          className="w-full pl-10 pr-24 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+          className="w-full pl-10 pr-24 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] transition-all"
         />
         <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
           {query && (
@@ -118,7 +118,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
           <button
             onClick={() => handleSearch(query)}
             disabled={!query.trim()}
-            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-40 text-[var(--accent-foreground)] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
             Investigate
           </button>
@@ -128,7 +128,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
       {/* Suggested Query Chips */}
       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
         <span className="text-xs text-slate-400 font-medium flex items-center gap-1 whitespace-nowrap pl-0.5">
-          <Sparkles className="w-3 h-3 text-blue-500" /> Suggestions:
+          <Sparkles className="w-3 h-3 text-[var(--accent)]" /> Suggestions:
         </span>
         {SUGGESTIONS.map((sugg, idx) => (
           <button
@@ -164,7 +164,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[11px] text-slate-400">Filters detected:</span>
                 {Object.entries(result.filtersApplied).map(([k, v]) => (
-                  <span key={k} className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 uppercase">
+                  <span key={k} className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] uppercase">
                     {k}: {String(v)}
                   </span>
                 ))}
@@ -177,12 +177,12 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
             <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
               <div className="bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800">
                 <span className="flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-blue-500" />
+                  <FileText className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Matched Trades ({result.matchedTrades.length})
                 </span>
                 <button
                   onClick={() => onOpenTradeDrawer(result.matchedTrades, `Investigation: "${result.query}"`)}
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                  className="text-xs text-[var(--accent)] hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                 >
                   Inspect in Evidence Drawer ({result.matchedTrades.length}) →
                 </button>
@@ -243,7 +243,7 @@ export const QuickInvestigationBar: React.FC<QuickInvestigationBarProps> = ({
                   className="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <Target className="w-3.5 h-3.5 text-blue-500" />
+                    <Target className="w-3.5 h-3.5 text-[var(--accent)]" />
                     <div>
                       <span className="font-bold text-slate-900 dark:text-slate-100">{strat.name}</span>
                       <span className="text-slate-400 block text-[11px]">{strat.status} Strategy</span>

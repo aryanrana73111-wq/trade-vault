@@ -45,7 +45,7 @@ export function ExperimentAndWhatIfLabCard({ whatIfResults, hypotheses }: Experi
             type="button"
             onClick={() => setActiveTab('whatIf')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'whatIf' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'whatIf' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             What-If Simulations ({whatIfResults.length})
@@ -54,7 +54,7 @@ export function ExperimentAndWhatIfLabCard({ whatIfResults, hypotheses }: Experi
             type="button"
             onClick={() => setActiveTab('hypotheses')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'hypotheses' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'hypotheses' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Hypothesis Lab ({hypotheses.length})
@@ -127,7 +127,7 @@ export function ExperimentAndWhatIfLabCard({ whatIfResults, hypotheses }: Experi
             >
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                     {hyp.status}
                   </span>
                   <span className="text-[10px] font-mono text-slate-400">n={hyp.sampleSize}</span>

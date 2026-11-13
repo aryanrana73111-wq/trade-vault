@@ -22,10 +22,12 @@ import {
   TrendingUp,
   ShieldAlert,
   Image as ImageIcon,
-  Newspaper
+  Newspaper,
+  Tag
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NEWS_EVENTS } from '@/data/newsIntelligenceData';
+import { STANDARD_TRADE_TAGS } from '@/data/tradeTags';
 
 interface TradeEditModalProps {
   trade: Trade;
@@ -47,6 +49,7 @@ export function TradeEditModal({
   const { strategies: rawStrategies, updateTrade } = useData();
   const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [showUnsavedPrompt, setShowUnsavedPrompt] = useState(false);
   const [activeTab, setActiveTab] = useState<'execution' | 'risk' | 'journal' | 'psychology' | 'history'>('execution');
   
@@ -82,7 +85,8 @@ export function TradeEditModal({
     setupQualityReason: trade.setupQualityReason || '',
     newsEventId: trade.newsEventId || '',
     newsEventName: trade.newsEventName || '',
-    newsImpact: trade.newsImpact || ''
+    newsImpact: trade.newsImpact || '',
+    tags: (trade.tags || []) as string[]
   });
 
   const [otherEmotion, setOtherEmotion] = useState('');
@@ -125,7 +129,8 @@ export function TradeEditModal({
       setupQualityReason: trade.setupQualityReason || '',
       newsEventId: trade.newsEventId || '',
       newsEventName: trade.newsEventName || '',
-      newsImpact: trade.newsImpact || ''
+      newsImpact: trade.newsImpact || '',
+      tags: (trade.tags || []) as string[]
     };
     setFormData(resetValues);
     initialFormRef.current = resetValues;
@@ -225,6 +230,7 @@ export function TradeEditModal({
   const handleSaveChanges = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (isSubmitting) return;
+    setSaveError(null);
     setIsSubmitting(true);
 
     try {
@@ -302,6 +308,7 @@ export function TradeEditModal({
         newsEventId: formData.newsEventId || undefined,
         newsEventName: formData.newsEventName || undefined,
         newsImpact: formData.newsImpact ? (formData.newsImpact === 'NON-ECONOMIC' ? 'LOW' : formData.newsImpact as 'HIGH' | 'MEDIUM' | 'LOW') : undefined,
+        tags: formData.tags,
 
         // Preserve MT5 Screenshot & Provenance
         tradeSource: trade.tradeSource,
@@ -323,7 +330,7 @@ export function TradeEditModal({
       onClose();
     } catch (err: any) {
       console.error('Failed to update trade:', err);
-      alert(err.message || 'Failed to update trade. Please check your network connection.');
+      setSaveError(err.message || 'Failed to update trade. Please check your network connection.');
       setIsSubmitting(false);
     }
   };
@@ -356,17 +363,17 @@ export function TradeEditModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pb-[max(env(safe-area-inset-bottom,8px),8px)]">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pb-[max(env(safe-area-inset-bottom,8px),8px)]">
       <div 
-        className="relative w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[calc(100dvh-2rem)] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
+        className="relative w-full max-w-3xl bg-white dark:bg-[#161c2b] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/[0.12] flex flex-col max-h-[calc(100dvh-2rem)] my-auto overflow-hidden animate-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-white/[0.1] bg-slate-50/50 dark:bg-[#1a2234]/80">
+          <div className="min-w-0 pr-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-xl font-bold text-slate-900 dark:text-slate-100">
                 Edit Trade #{trade.id.slice(0, 8)}
               </h2>
               {isDirty && (
@@ -375,14 +382,14 @@ export function TradeEditModal({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               Refine execution records, add missing insights, or attach screenshots.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Live completeness pill */}
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#232b40] text-xs font-semibold">
               <span 
                 className={cn(
                   "w-2 h-2 rounded-full",
@@ -397,7 +404,7 @@ export function TradeEditModal({
             <button
               type="button"
               onClick={handleAttemptClose}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
               title="Close modal"
             >
               <X className="w-5 h-5" />
@@ -406,15 +413,15 @@ export function TradeEditModal({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center border-b border-slate-200 dark:border-slate-800 px-6 bg-slate-50/30 dark:bg-slate-900/30 overflow-x-auto">
+        <div className="flex items-center border-b border-slate-200 dark:border-white/[0.08] px-4 sm:px-6 bg-slate-50/30 dark:bg-[#141b2a]/80 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('execution')}
             className={cn(
-              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap",
+              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer",
               activeTab === 'execution'
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "border-[var(--accent)] text-[var(--accent)]"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
             Execution & Pricing
@@ -423,10 +430,10 @@ export function TradeEditModal({
             type="button"
             onClick={() => setActiveTab('risk')}
             className={cn(
-              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap",
+              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer",
               activeTab === 'risk'
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "border-[var(--accent)] text-[var(--accent)]"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
             Risk & Strategy
@@ -435,10 +442,10 @@ export function TradeEditModal({
             type="button"
             onClick={() => setActiveTab('journal')}
             className={cn(
-              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1",
+              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer",
               activeTab === 'journal'
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "border-[var(--accent)] text-[var(--accent)]"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
             <span>Notes, Mistakes & Screenshot</span>
@@ -450,10 +457,10 @@ export function TradeEditModal({
             type="button"
             onClick={() => setActiveTab('psychology')}
             className={cn(
-              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap",
+              "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer",
               activeTab === 'psychology'
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "border-[var(--accent)] text-[var(--accent)]"
+                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
             )}
           >
             Psychology & Mindset
@@ -463,10 +470,10 @@ export function TradeEditModal({
               type="button"
               onClick={() => setActiveTab('history')}
               className={cn(
-                "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1",
+                "px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap flex items-center gap-1 cursor-pointer",
                 activeTab === 'history'
-                  ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  ? "border-[var(--accent)] text-[var(--accent)]"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               )}
             >
               <History className="w-3.5 h-3.5" />
@@ -475,8 +482,20 @@ export function TradeEditModal({
           )}
         </div>
 
+        {saveError && (
+          <div className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+            <button type="button" onClick={() => setSaveError(null)} className="text-rose-500 hover:text-rose-700 p-1">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Scrollable Form Content */}
-        <form id="edit-trade-form" onSubmit={handleSaveChanges} className="flex-1 overflow-y-auto p-6 space-y-6">
+        <form id="edit-trade-form" onSubmit={handleSaveChanges} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 sm:space-y-6">
           
           {/* TAB 1: EXECUTION & PRICING */}
           {activeTab === 'execution' && (
@@ -588,7 +607,7 @@ export function TradeEditModal({
                     name="result"
                     value={formData.result}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#111622] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   >
                     <option value="">Pending / Open</option>
                     <option value="WIN">WIN</option>
@@ -692,7 +711,7 @@ export function TradeEditModal({
                     name="strategy"
                     value={formData.strategy}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#111622] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   >
                     <option value="">Select Strategy</option>
                     {strategies.map(s => (
@@ -714,7 +733,7 @@ export function TradeEditModal({
                     name="session"
                     value={formData.session}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#111622] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   >
                     <option value="London">London</option>
                     <option value="New York">New York</option>
@@ -730,7 +749,7 @@ export function TradeEditModal({
                     name="timeframe"
                     value={formData.timeframe}
                     onChange={handleInputChange}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#111622] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   >
                     <option value="1m">1m</option>
                     <option value="5m">5m</option>
@@ -798,8 +817,8 @@ export function TradeEditModal({
                     className={cn(
                       "mt-2 border-2 border-dashed rounded-xl p-6 text-center transition-colors duration-150 cursor-pointer",
                       isDraggingScreenshot
-                        ? "border-blue-500 bg-blue-50 dark:bg-blue-950/30"
-                        : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                        ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                        : "border-slate-200 dark:border-white/[0.12] hover:border-slate-300 dark:hover:border-white/[0.2]"
                     )}
                   >
                     <label className="cursor-pointer flex flex-col items-center">
@@ -822,10 +841,10 @@ export function TradeEditModal({
               </div>
 
               {/* Economic News Catalyst */}
-              <div className="space-y-1.5 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="space-y-1.5 p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-slate-50/50 dark:bg-[#141b2a]">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Newspaper className="w-3.5 h-3.5 text-blue-500" />
+                    <Newspaper className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Economic News Catalyst (Optional)
                   </Label>
                   {formData.newsEventName && (
@@ -860,7 +879,7 @@ export function TradeEditModal({
                       }));
                     }
                   }}
-                  className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+                  className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#111622] px-3 py-2 text-xs focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] text-slate-800 dark:text-slate-200"
                 >
                   <option value="">No News Catalyst (Technical / Discretionary Execution)</option>
                   {NEWS_EVENTS.map(ev => (
@@ -871,10 +890,50 @@ export function TradeEditModal({
                 </select>
 
                 {formData.newsEventName && (
-                  <p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium pt-1">
+                  <p className="text-[11px] text-[var(--accent)] font-medium pt-1">
                     Linked to "{formData.newsEventName}" in News Intelligence & Macro Analytics.
                   </p>
                 )}
+              </div>
+
+              {/* Trade Tags & Setup Patterns */}
+              <div>
+                <Label className="flex items-center justify-between mb-2">
+                  <span className="flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    <span>Setup Tags & Patterns</span>
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {(formData.tags || []).length} active
+                  </span>
+                </Label>
+                <div className="flex flex-wrap gap-1.5 p-3 rounded-xl border border-slate-200 dark:border-white/[0.1] bg-slate-50/50 dark:bg-[#141b2a]">
+                  {STANDARD_TRADE_TAGS.map(t => {
+                    const active = (formData.tags || []).includes(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          setFormData(prev => ({
+                            ...prev,
+                            tags: active 
+                              ? (prev.tags || []).filter(item => item !== t)
+                              : [...(prev.tags || []), t]
+                          }));
+                        }}
+                        className={cn(
+                          "text-xs px-2.5 py-1 rounded-lg border font-medium transition-all cursor-pointer",
+                          active
+                            ? "bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
+                            : "bg-white dark:bg-[#1e263a] border-slate-200 dark:border-white/[0.1] text-slate-600 dark:text-slate-300 hover:border-[var(--accent-border)]"
+                        )}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div>
@@ -940,10 +999,10 @@ export function TradeEditModal({
                         type="button"
                         onClick={() => toggleEmotion(emotion)}
                         className={cn(
-                          "px-3 py-1 text-xs rounded-full font-medium transition-all duration-150 border",
+                          "px-3 py-1 text-xs rounded-full font-medium transition-all duration-150 border cursor-pointer",
                           isSelected
-                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                            : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300"
+                            ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs"
+                            : "bg-slate-50 dark:bg-[#1e263a] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
                         )}
                       >
                         {emotion}
@@ -1041,14 +1100,14 @@ export function TradeEditModal({
           {activeTab === 'history' && trade.auditHistory && (
             <div className="space-y-3 animate-in fade-in duration-150">
               <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <History className="w-4 h-4 text-blue-500" />
+                <History className="w-4 h-4 text-[var(--accent)]" />
                 <span>Audit Trail for Financial & Execution Adjustments</span>
               </div>
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                 {trade.auditHistory.slice().reverse().map((entry, idx) => (
                   <div 
                     key={idx}
-                    className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between"
+                    className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#1a2234] border border-slate-200 dark:border-white/[0.1] text-xs flex items-center justify-between gap-2"
                   >
                     <div>
                       <span className="font-mono font-bold text-slate-800 dark:text-slate-200 capitalize">
@@ -1062,7 +1121,7 @@ export function TradeEditModal({
                         → {String(entry.newValue ?? 'None')}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-[10px] text-slate-400 font-mono shrink-0">
                       {format(new Date(entry.changedAt), 'MMM dd, HH:mm:ss')}
                     </span>
                   </div>
@@ -1074,7 +1133,7 @@ export function TradeEditModal({
         </form>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-3.5 pb-[max(env(safe-area-inset-bottom,14px),14px)] border-t border-slate-200 dark:border-white/[0.1] bg-slate-50/75 dark:bg-[#1a2234]/85 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
               {liveCompleteness.missingItems.length === 0 
@@ -1083,7 +1142,7 @@ export function TradeEditModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 ml-auto">
             <Button
               type="button"
               variant="ghost"
@@ -1099,7 +1158,7 @@ export function TradeEditModal({
               size="sm"
               onClick={() => handleSaveChanges()}
               disabled={isSubmitting}
-              className="font-semibold text-xs bg-blue-600 hover:bg-blue-700 text-white min-w-28 shadow-sm"
+              className="font-semibold text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] min-w-28 shadow-sm"
             >
               {isSubmitting ? 'Saving...' : 'Save Changes'}
             </Button>
@@ -1109,7 +1168,7 @@ export function TradeEditModal({
         {/* Unsaved Changes Safety Dialog */}
         {showUnsavedPrompt && (
           <div className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center animate-in zoom-in-95 duration-150">
+            <div className="w-full max-w-sm bg-white dark:bg-[#161c2b] border border-slate-200 dark:border-white/[0.12] rounded-2xl p-6 shadow-2xl text-center animate-in zoom-in-95 duration-150">
               <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-3">
                 <AlertTriangle className="w-5 h-5" />
               </div>
@@ -1126,7 +1185,7 @@ export function TradeEditModal({
                     setShowUnsavedPrompt(false);
                     handleSaveChanges();
                   }}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                  className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold"
                 >
                   Save Changes
                 </Button>

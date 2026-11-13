@@ -78,13 +78,13 @@ export function VisualNewsCard({
       onClick={onClick}
       className={`group cursor-pointer bg-white dark:bg-neutral-900 border rounded-2xl overflow-hidden transition-all duration-200 flex flex-col h-full shadow-xs hover:shadow-md ${
         relevance.isRelevant 
-          ? 'border-primary-400 dark:border-primary-600/70 ring-1 ring-primary-500/20' 
+          ? 'border-[var(--accent-border)] ring-1 ring-[var(--accent-ring)]' 
           : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700'
       }`}
     >
       {/* Top Banner: Personal Relevance if matched */}
       {relevance.isRelevant && (
-        <div className="bg-primary-50 dark:bg-primary-950/50 border-b border-primary-200 dark:border-primary-800/60 px-3.5 py-1 flex items-center justify-between text-[11px] font-semibold text-primary-700 dark:text-primary-300">
+        <div className="bg-[var(--accent-soft)] border-b border-[var(--accent-border)] px-3.5 py-1 flex items-center justify-between text-[11px] font-semibold text-[var(--accent)]">
           <span className="flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5" />
             Relevant to your active {relevance.matchedMarket} trades
@@ -170,7 +170,7 @@ export function VisualNewsCard({
             <span className="shrink-0">{formatTimeAgo(article.publishedAt)}</span>
           </div>
           {article.personEntity && (
-            <span className="hidden sm:flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-blue-600/80 text-white backdrop-blur-xs font-semibold shrink-0">
+            <span className="hidden sm:flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-foreground)] backdrop-blur-xs font-semibold shrink-0">
               <User className="w-2.5 h-2.5" />
               {article.personEntity}
             </span>
@@ -182,10 +182,10 @@ export function VisualNewsCard({
       <div className="p-4 sm:p-5 flex flex-col flex-grow justify-between bg-white dark:bg-neutral-900">
         <div className="space-y-2.5">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-neutral-100 leading-snug group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors line-clamp-2">
+            <h3 className="text-base sm:text-lg font-bold text-neutral-900 dark:text-neutral-100 leading-snug group-hover:text-[var(--accent)] transition-colors line-clamp-2">
               {article.headline}
             </h3>
-            <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors shrink-0 mt-1 opacity-0 group-hover:opacity-100" />
+            <ArrowUpRight className="w-4 h-4 text-neutral-400 group-hover:text-[var(--accent)] transition-colors shrink-0 mt-1 opacity-0 group-hover:opacity-100" />
           </div>
           
           <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 line-clamp-2 leading-relaxed">
@@ -230,8 +230,8 @@ export function VisualNewsCard({
 
           {/* Why It Matters Preview Snippet if available */}
           {!article.explainTrader && article.whyItMatters && (
-            <div className="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40 text-[11px] text-blue-900 dark:text-blue-300 line-clamp-1">
-              <span className="font-semibold text-blue-700 dark:text-blue-400">Why it matters: </span>
+            <div className="p-2 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] text-slate-800 dark:text-slate-200 line-clamp-1">
+              <span className="font-semibold text-[var(--accent)]">Why it matters: </span>
               {article.whyItMatters}
             </div>
           )}
@@ -257,7 +257,7 @@ export function VisualNewsCard({
                     e.stopPropagation();
                     onSelectEvent(article.relatedEventId!);
                   }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-medium hover:bg-sky-100 text-[11px]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] font-medium hover:opacity-90 text-[11px] cursor-pointer"
                 >
                   <Calendar className="w-3 h-3" />
                   Calendar Catalyst

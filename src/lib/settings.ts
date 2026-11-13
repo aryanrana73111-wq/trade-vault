@@ -1,4 +1,8 @@
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+
 export interface UserSettings {
+  updatedAt?: number;
   profile: {
     name: string;
     email: string;
@@ -45,8 +49,10 @@ export interface UserSettings {
   };
   appearance: {
     theme: 'light' | 'dark' | 'system';
-    accent: string;
-    density: 'comfortable' | 'compact';
+    contrast?: 'system' | 'medium' | 'increased';
+    accent?: 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'pink' | 'teal' | 'indigo' | 'emerald' | 'violet' | 'amber' | 'slate' | 'rose';
+    density?: 'comfortable' | 'compact';
+    updatedAt?: number;
   };
   dashboard: {
     widgets: string[];
@@ -93,14 +99,32 @@ export interface TradingAccount {
   maxTradesPerDay: number;
 }
 
-const DEFAULT_SETTINGS: UserSettings = {
+export const DASHBOARD_WIDGET_OPTIONS = [
+  'Total P&L',
+  'Win Rate',
+  'Total Trades',
+  'Profit Factor',
+  'Quant Metrics',
+  'Equity Curve',
+  'Distribution Charts',
+  'Session & Instruments',
+  'Strategy & Monte Carlo',
+  'Trading Calendar',
+  'High Impact News',
+  'Today Learning',
+  'Discipline Rules',
+  'Recent Trades',
+] as const;
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  updatedAt: 0,
   profile: {
     name: 'Trader',
     email: 'trader@example.com',
     experience: 'Intermediate',
     style: 'Intraday',
     markets: 'Forex, Crypto',
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
     dateFormat: 'YYYY-MM-DD',
     currency: 'USD',
   },
@@ -148,16 +172,17 @@ const DEFAULT_SETTINGS: UserSettings = {
   },
   analytics: {
     metrics: ['Net P&L', 'Win Rate', 'Profit Factor', 'Expectancy', 'Average R', 'Maximum Drawdown', 'Average Win', 'Average Loss', 'Risk/Reward', 'Total Trades'],
-    defaultPeriod: '30 Days',
+    defaultPeriod: 'All Time',
     defaultChart: 'Equity Curve',
   },
   appearance: {
-    theme: 'dark',
+    theme: 'system',
+    contrast: 'system',
     accent: 'blue',
     density: 'comfortable',
   },
   dashboard: {
-    widgets: ['Total P&L', 'Win Rate', 'Total Trades', 'Profit Factor', 'Expectancy', 'Average R', 'Maximum Drawdown', 'Equity Curve', 'Recent Trades', 'High Impact News', 'Trading Calendar', 'Psychology Score', 'Risk Overview'],
+    widgets: [...DASHBOARD_WIDGET_OPTIONS],
   },
   notifications: {
     riskLimit: true,
@@ -195,30 +220,55 @@ const DEFAULT_SETTINGS: UserSettings = {
   },
 };
 
+export type NormalizedAccent = 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'pink' | 'teal';
+
+export function normalizeAccent(raw?: string): NormalizedAccent {
+  if (!raw) return 'blue';
+  const val = raw.toLowerCase().trim();
+  if (val === 'green' || val === 'emerald') return 'green';
+  if (val === 'purple' || val === 'violet') return 'purple';
+  if (val === 'orange' || val === 'amber') return 'orange';
+  if (val === 'red') return 'red';
+  if (val === 'pink' || val === 'rose') return 'pink';
+  if (val === 'teal' || val === 'slate') return 'teal';
+  return 'blue';
+}
+
+export function mergeSettingsWithDefaults(parsed: any): UserSettings {
+  if (!parsed || typeof parsed !== 'object') return DEFAULT_SETTINGS;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...parsed,
+    profile: { ...DEFAULT_SETTINGS.profile, ...(parsed.profile || {}) },
+    accounts: Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : DEFAULT_SETTINGS.accounts,
+    risk: { ...DEFAULT_SETTINGS.risk, ...(parsed.risk || {}) },
+    psychology: { ...DEFAULT_SETTINGS.psychology, ...(parsed.psychology || {}) },
+    entryPreferences: { ...DEFAULT_SETTINGS.entryPreferences, ...(parsed.entryPreferences || {}) },
+    analytics: { ...DEFAULT_SETTINGS.analytics, ...(parsed.analytics || {}) },
+    appearance: {
+      ...DEFAULT_SETTINGS.appearance,
+      ...(parsed.appearance || {}),
+      accent: normalizeAccent(parsed.appearance?.accent),
+    },
+    dashboard: {
+      ...DEFAULT_SETTINGS.dashboard,
+      ...(parsed.dashboard || {}),
+      widgets: Array.isArray(parsed.dashboard?.widgets) ? parsed.dashboard.widgets : DEFAULT_SETTINGS.dashboard.widgets,
+    },
+    notifications: { ...DEFAULT_SETTINGS.notifications, ...(parsed.notifications || {}) },
+    schedule: { ...DEFAULT_SETTINGS.schedule, ...(parsed.schedule || {}) },
+    strategyDefaults: { ...DEFAULT_SETTINGS.strategyDefaults, ...(parsed.strategyDefaults || {}) },
+    labs: { ...DEFAULT_SETTINGS.labs, ...(parsed.labs || {}) },
+  };
+}
+
 export function getSettings(): UserSettings {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   const saved = localStorage.getItem('tradevault_settings');
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      if (parsed && typeof parsed === 'object') {
-        return {
-          ...DEFAULT_SETTINGS,
-          ...parsed,
-          profile: { ...DEFAULT_SETTINGS.profile, ...(parsed.profile || {}) },
-          accounts: Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : DEFAULT_SETTINGS.accounts,
-          risk: { ...DEFAULT_SETTINGS.risk, ...(parsed.risk || {}) },
-          psychology: { ...DEFAULT_SETTINGS.psychology, ...(parsed.psychology || {}) },
-          entryPreferences: { ...DEFAULT_SETTINGS.entryPreferences, ...(parsed.entryPreferences || {}) },
-          analytics: { ...DEFAULT_SETTINGS.analytics, ...(parsed.analytics || {}) },
-          appearance: { ...DEFAULT_SETTINGS.appearance, ...(parsed.appearance || {}) },
-          dashboard: { ...DEFAULT_SETTINGS.dashboard, ...(parsed.dashboard || {}) },
-          notifications: { ...DEFAULT_SETTINGS.notifications, ...(parsed.notifications || {}) },
-          schedule: { ...DEFAULT_SETTINGS.schedule, ...(parsed.schedule || {}) },
-          strategyDefaults: { ...DEFAULT_SETTINGS.strategyDefaults, ...(parsed.strategyDefaults || {}) },
-          labs: { ...DEFAULT_SETTINGS.labs, ...(parsed.labs || {}) },
-        };
-      }
+      return mergeSettingsWithDefaults(parsed);
     } catch (e) {
       console.error('Failed to parse settings from localStorage', e);
     }
@@ -226,12 +276,108 @@ export function getSettings(): UserSettings {
   return DEFAULT_SETTINGS;
 }
 
-export function saveSettings(settings: UserSettings) {
-  localStorage.setItem('tradevault_settings', JSON.stringify(settings));
-  // Dispatch event asynchronously so listeners do not update state synchronously during any active component render phase
-  queueMicrotask(() => {
-    window.dispatchEvent(new Event('tradevault_settings_updated'));
-  });
+export function saveSettings(settings: UserSettings, options?: { skipEvent?: boolean }) {
+  const stamped: UserSettings = {
+    ...settings,
+    updatedAt: settings.updatedAt || Date.now(),
+  };
+  localStorage.setItem('tradevault_settings', JSON.stringify(stamped));
+  if (!options?.skipEvent && typeof window !== 'undefined') {
+    queueMicrotask(() => {
+      window.dispatchEvent(new Event('tradevault_settings_updated'));
+    });
+  }
+}
+
+export async function saveSettingsToFirestore(uid: string, settings: UserSettings): Promise<void> {
+  if (!uid) return;
+  try {
+    const { appearance: _appearance, ...preferencesOnly } = settings;
+    const ref = doc(db, 'users', uid, 'settings', 'preferences');
+    await setDoc(
+      ref,
+      {
+        ...preferencesOnly,
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch (e) {
+    console.warn('Non-blocking Firestore settings sync failure:', e);
+  }
+}
+
+export async function loadSettingsFromFirestore(uid: string): Promise<UserSettings | null> {
+  if (!uid) return null;
+  try {
+    const ref = doc(db, 'users', uid, 'settings', 'preferences');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    const remote = snap.data();
+    const local = getSettings();
+    const remoteUpdated = typeof remote.updatedAt === 'number' ? remote.updatedAt : 0;
+    const localUpdated = typeof local.updatedAt === 'number' ? local.updatedAt : 0;
+
+    if (localUpdated === 0 || remoteUpdated >= localUpdated) {
+      const merged = mergeSettingsWithDefaults({
+        ...remote,
+        appearance: local.appearance,
+      });
+      saveSettings(merged);
+      return merged;
+    }
+    return local;
+  } catch (e) {
+    console.warn('Non-blocking Firestore settings load failure:', e);
+    return null;
+  }
+}
+
+export function getResetSettingsPatch(sectionId: string): Partial<UserSettings> | null {
+  switch (sectionId) {
+    case 'risk':
+      return { risk: { ...DEFAULT_SETTINGS.risk } };
+    case 'entry':
+      return { entryPreferences: { ...DEFAULT_SETTINGS.entryPreferences } };
+    case 'strategy':
+      return { strategyDefaults: { ...DEFAULT_SETTINGS.strategyDefaults } };
+    case 'schedule':
+      return { schedule: { ...DEFAULT_SETTINGS.schedule } };
+    case 'notifications':
+      return { notifications: { ...DEFAULT_SETTINGS.notifications } };
+    case 'analytics':
+      return { analytics: { ...DEFAULT_SETTINGS.analytics } };
+    case 'dashboard':
+      return { dashboard: { ...DEFAULT_SETTINGS.dashboard } };
+    case 'ai':
+      return { labs: { ...DEFAULT_SETTINGS.labs } };
+    default:
+      return null;
+  }
+}
+
+export function mapPeriodSettingToDashboardRange(period?: string): string {
+  switch (period) {
+    case 'Today':
+      return '1D';
+    case '7 Days':
+      return '1W';
+    case '30 Days':
+      return '1M';
+    case '90 Days':
+      return '3M';
+    case 'This Year':
+      return 'YTD';
+    case 'All Time':
+    default:
+      return 'ALL';
+  }
+}
+
+export function mapChartSettingToDashboardMode(chart?: string): 'Equity' | 'Return' | 'R-Multiple' {
+  if (chart === 'R-Multiple') return 'R-Multiple';
+  if (chart === 'Daily P&L') return 'Return';
+  return 'Equity';
 }
 
 export function getActiveAccount(settings = getSettings()) {

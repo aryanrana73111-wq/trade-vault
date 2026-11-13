@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { format } from 'date-fns';
 import { Trade, LearningEntry, LearningCategory } from '@/types';
 import { Card } from '@/components/ui/Input';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, cn, dedupById } from '@/lib/utils';
 import {
@@ -213,7 +214,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
   return (
     <div className="space-y-4">
       {/* Search and Filters Bar */}
-      <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm">
+      <PremiumCard tone="teal" striped glow className="p-4">
         <div className="flex flex-col md:flex-row gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -226,7 +227,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
             {searchQuery && (
               <button
@@ -247,7 +248,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                 setSelectedCategory(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             >
               <option value="All">All Categories</option>
               {[
@@ -275,7 +276,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                   setSelectedTag(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <option value="All">All Tags</option>
                 {allTags.map((t) => (
@@ -294,7 +295,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                   setSelectedMarket(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <option value="All">All Markets</option>
                 {allMarkets.map((m) => (
@@ -312,7 +313,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                 setDateFilter(e.target.value as any);
                 setCurrentPage(1);
               }}
-              className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="px-2.5 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             >
               <option value="All">All Time</option>
               <option value="Today">Today Only</option>
@@ -333,7 +334,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
             </button>
           </div>
         </div>
-      </Card>
+      </PremiumCard>
 
       {/* History Items or Empty State */}
       {paginatedLearnings.length === 0 ? (
@@ -361,10 +362,27 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
             const trade = trades.find((t) => t.id === item.relatedTradeId);
             const isTradeDeleted = item.relatedTradeId && !trade;
 
+            const itemTone = 
+              item.category === 'Mistake' || item.category === 'Risk Management'
+                ? 'red'
+                : item.category === 'Strategy'
+                ? 'purple'
+                : item.category === 'Psychology'
+                ? 'pink'
+                : item.category === 'Execution'
+                ? 'green'
+                : item.category === 'Market Structure'
+                ? 'gold'
+                : 'blue';
+
             return (
-              <Card
+              <PremiumCard
                 key={item.id}
-                className="p-4 sm:p-5 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-all shadow-sm"
+                tone={itemTone}
+                striped
+                glow
+                interactive
+                className="p-4 sm:p-5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-2.5">
                   {/* Category & Date */}
@@ -389,7 +407,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                   <div className="flex items-center gap-1.5 self-end sm:self-auto">
                     <button
                       onClick={() => onConvertToRule(item)}
-                      className="px-2.5 py-1 text-xs font-medium rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors flex items-center gap-1"
+                      className="px-2.5 py-1 text-xs font-medium rounded-md bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:opacity-85 transition-all flex items-center gap-1"
                       title="Convert this learning into a permanent rule"
                     >
                       <ShieldPlus className="w-3.5 h-3.5" />
@@ -467,7 +485,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                     </div>
                   )}
                 </div>
-              </Card>
+              </PremiumCard>
             );
           })}
 
@@ -528,7 +546,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                     type="date"
                     value={editDateString}
                     onChange={(e) => setEditDateString(e.target.value)}
-                    className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </div>
                 <div>
@@ -536,7 +554,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                   <select
                     value={editCategory}
                     onChange={(e) => setEditCategory(e.target.value as LearningCategory)}
-                    className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   >
                     {[
                       'Risk Management',
@@ -566,7 +584,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                   rows={4}
                   value={editContent}
                   onChange={(e) => setEditContent(e.target.value)}
-                  className="w-full p-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed"
+                  className="w-full p-3 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] leading-relaxed"
                 />
               </div>
 
@@ -578,7 +596,7 @@ export const LearningHistoryList: React.FC<LearningHistoryListProps> = ({
                 <select
                   value={editRelatedTradeId}
                   onChange={(e) => setEditRelatedTradeId(e.target.value)}
-                  className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 >
                   <option value="">None</option>
                   {dedupById(trades).map((t) => (

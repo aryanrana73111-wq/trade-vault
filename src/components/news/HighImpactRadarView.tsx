@@ -67,7 +67,7 @@ export function HighImpactRadarView({
           return (
             <div
               key={ev.id}
-              className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-blue-400 dark:hover:border-blue-600 transition-all flex flex-col justify-between"
+              className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-[var(--accent-border)] transition-all flex flex-col justify-between"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -80,7 +80,7 @@ export function HighImpactRadarView({
                   </div>
 
                   <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                    isUpcoming ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    isUpcoming ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                   }`}>
                     {relativeStr}
                   </span>
@@ -89,7 +89,7 @@ export function HighImpactRadarView({
                 <div>
                   <h3 
                     onClick={() => onSelectEvent(ev)}
-                    className="font-bold text-base text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer transition-colors"
+                    className="font-bold text-base text-slate-900 dark:text-white hover:text-[var(--accent)] cursor-pointer transition-colors"
                   >
                     {ev.name}
                   </h3>
@@ -167,7 +167,7 @@ export function HighImpactRadarView({
                     className="text-xs gap-1"
                     title="Open Reaction Lab"
                   >
-                    <Activity className="w-3.5 h-3.5 text-indigo-500" /> Lab
+                    <Activity className="w-3.5 h-3.5 text-[var(--accent)]" /> Lab
                   </Button>
                 </div>
               </div>

@@ -84,7 +84,7 @@ export const EvidenceDrawer: React.FC<EvidenceDrawerProps> = ({
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between bg-slate-50/50 dark:bg-slate-900/50">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center gap-1">
                 <FileText className="w-3 h-3" /> Underlying Evidence
               </span>
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -113,7 +113,7 @@ export const EvidenceDrawer: React.FC<EvidenceDrawerProps> = ({
               placeholder="Search by market, strategy, session, emotion..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-hidden focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             />
           </div>
 
@@ -122,9 +122,9 @@ export const EvidenceDrawer: React.FC<EvidenceDrawerProps> = ({
               <button
                 key={res}
                 onClick={() => setFilterResult(res)}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
                   filterResult === res
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
@@ -139,10 +139,10 @@ export const EvidenceDrawer: React.FC<EvidenceDrawerProps> = ({
               else if (sortField === 'rMultiple') setSortField('risk');
               else setSortField('date');
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-            Sort: <span className="font-semibold text-blue-600 dark:text-blue-400 capitalize">{sortField}</span>
+            Sort: <span className="font-semibold text-[var(--accent)] capitalize">{sortField}</span>
           </button>
         </div>
 
@@ -300,7 +300,7 @@ export const EvidenceDrawer: React.FC<EvidenceDrawerProps> = ({
                         <td className="py-2.5 px-3 text-center">
                           <button
                             onClick={() => setSelectedTrade(trade)}
-                            className="p-1 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded"
+                            className="p-1 text-[var(--accent)] hover:opacity-80 hover:bg-[var(--accent-soft)] rounded cursor-pointer"
                             title="Inspect Trade Details"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />

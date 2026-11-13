@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { CommandCenterSummary, TraderHealthScore } from '@/types/commandCenter';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 
 interface TraderStatusHeaderProps {
   summary: CommandCenterSummary;
@@ -32,7 +33,12 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
   return (
     <div className="space-y-4">
       {/* Top Bar with Health Score Dial & Quick Stats */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white border border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <PremiumCard
+        tone="blue"
+        striped={true}
+        glow={true}
+        className="p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-white"
+      >
         {/* Left: Health Score Dial */}
         <div className="flex items-center gap-4">
           <div className="relative w-16 h-16 sm:w-18 sm:h-18 flex items-center justify-center shrink-0">
@@ -91,10 +97,10 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
           onClick={() => setShowHealthModal(true)}
           className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer shrink-0 shadow-2xs"
         >
-          <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
+          <HelpCircle className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span>View Health Calculation</span>
         </button>
-      </div>
+      </PremiumCard>
 
       {/* 12-Card Status Grid (100% Real Data) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
@@ -148,7 +154,7 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
           <span className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase tracking-wider block truncate">
             Average R
           </span>
-          <span className="text-sm sm:text-base font-black font-mono text-blue-600 dark:text-blue-400 mt-1 block truncate">
+          <span className="text-sm sm:text-base font-black font-mono text-[var(--accent)] mt-1 block truncate">
             {summary.averageRFormatted}
           </span>
           <span className="text-[10px] text-slate-400 font-mono mt-0.5 block truncate">
@@ -195,7 +201,7 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <ShieldCheck className="w-5 h-5 text-[var(--accent)]" />
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                   Trader Health Score: Transparent Breakdown
                 </h3>
@@ -223,13 +229,13 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100 capitalize">
                       {key.replace(/([A-Z])/g, ' $1')}
                     </span>
-                    <span className="text-xs font-mono font-black text-blue-600 dark:text-blue-400">
+                    <span className="text-xs font-mono font-black text-[var(--accent)]">
                       {comp.score} / {comp.max} pts
                     </span>
                   </div>
                   <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-blue-600 dark:bg-blue-400 rounded-full transition-all"
+                      className="h-full bg-[var(--accent)] rounded-full transition-all"
                       style={{ width: `${(comp.score / comp.max) * 100}%` }}
                     />
                   </div>
@@ -245,7 +251,7 @@ export function TraderStatusHeader({ summary, healthScore }: TraderStatusHeaderP
               <button
                 type="button"
                 onClick={() => setShowHealthModal(false)}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold transition-colors cursor-pointer"
               >
                 Close Breakdown
               </button>

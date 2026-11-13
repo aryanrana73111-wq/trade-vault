@@ -11,6 +11,144 @@ import {
 import { v4 as uuidv4 } from 'uuid';
 import { NEWS_EVENTS } from '@/data/newsIntelligenceData';
 
+export function getCurrencyDecimals(currency: string = 'USD'): number {
+  const zeroDecimalCurrencies = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK']);
+  return zeroDecimalCurrencies.has((currency || 'USD').toUpperCase()) ? 0 : 2;
+}
+
+export function toMinorUnits(amountMajor: number, currency: string = 'USD'): number {
+  if (!Number.isFinite(amountMajor)) {
+    throw new Error('Invalid currency amount');
+  }
+  const decimals = getCurrencyDecimals(currency);
+  const factor = Math.pow(10, decimals);
+  return Math.round(amountMajor * factor);
+}
+
+export function fromMinorUnits(amountMinor: number, currency: string = 'USD'): number {
+  if (!Number.isFinite(amountMinor)) {
+    throw new Error('Invalid minor unit amount');
+  }
+  const decimals = getCurrencyDecimals(currency);
+  const factor = Math.pow(10, decimals);
+  return Number((amountMinor / factor).toFixed(decimals));
+}
+
+export function percentageToMoneyMinor(
+  startingCapitalMinor: number,
+  percentage: number
+): number {
+  if (
+    !Number.isFinite(startingCapitalMinor) ||
+    !Number.isFinite(percentage) ||
+    startingCapitalMinor <= 0 ||
+    percentage < 0
+  ) {
+    throw new Error('Invalid capital or percentage');
+  }
+
+  return Math.round((startingCapitalMinor * percentage) / 100);
+}
+
+export function moneyToPercentage(
+  startingCapitalMinor: number,
+  amountMinor: number
+): number {
+  if (
+    !Number.isFinite(startingCapitalMinor) ||
+    !Number.isFinite(amountMinor) ||
+    startingCapitalMinor <= 0 ||
+    amountMinor < 0
+  ) {
+    throw new Error('Invalid capital or amount');
+  }
+
+  return Number(((amountMinor / startingCapitalMinor) * 100).toFixed(4));
+}
+
+/**
+ * Calculates dollar amount from starting capital and percentage.
+ * Uses integer minor-unit arithmetic internally for 2-decimal default precision.
+ */
+export function calculateCapitalPercentage(
+  startingCapital: number,
+  percentage: number,
+  currency: string = 'USD'
+): number {
+  if (
+    !Number.isFinite(startingCapital) ||
+    !Number.isFinite(percentage) ||
+    startingCapital <= 0 ||
+    percentage < 0
+  ) {
+    return 0;
+  }
+
+  const capitalMinor = toMinorUnits(startingCapital, currency);
+  const resultMinor = percentageToMoneyMinor(capitalMinor, percentage);
+  return fromMinorUnits(resultMinor, currency);
+}
+
+/**
+ * Calculates percentage from starting capital and dollar amount.
+ */
+export function calculatePercentageFromAmount(
+  startingCapital: number,
+  amount: number,
+  currency: string = 'USD'
+): number {
+  if (
+    !Number.isFinite(startingCapital) ||
+    !Number.isFinite(amount) ||
+    startingCapital <= 0 ||
+    amount < 0
+  ) {
+    return 0;
+  }
+
+  const capitalMinor = toMinorUnits(startingCapital, currency);
+  const amountMinor = toMinorUnits(amount, currency);
+  return Number(moneyToPercentage(capitalMinor, amountMinor).toFixed(2));
+}
+
+/**
+ * Retrieves the standard currency symbol for a 3-letter currency code.
+ */
+export function getCurrencySymbol(currency: string = 'USD'): string {
+  const map: Record<string, string> = {
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    JPY: '¥',
+    AUD: 'A$',
+    CAD: 'C$',
+    CHF: 'CHF '
+  };
+  return map[currency?.toUpperCase()] || '$';
+}
+
+/**
+ * Formats a currency amount with symbol and currency-appropriate decimal precision.
+ */
+export function formatCurrencyWithSymbol(
+  amount: number,
+  currency: string = 'USD',
+  precision?: number
+): string {
+  const sym = getCurrencySymbol(currency);
+  const nativeDecimals = getCurrencyDecimals(currency);
+  const resolvedPrecision = nativeDecimals === 0
+    ? 0
+    : precision !== undefined
+      ? precision
+      : nativeDecimals;
+  const formatted = (Number.isFinite(amount) ? amount : 0).toLocaleString(undefined, {
+    minimumFractionDigits: resolvedPrecision,
+    maximumFractionDigits: resolvedPrecision
+  });
+  return `${sym}${formatted}`;
+}
+
 export interface RuleTypeDefinition {
   type: CompetitionRuleType;
   name: string;
@@ -2031,4 +2169,175 @@ export function generateDefaultCompetitionRules(arenaId: string, ownerId: string
     warningThresholdPercent: r.warningThresholdPercent || 80,
     history: []
   }));
+}
+
+export interface CapitalRuleSyncInput {
+  startingCapital: number;
+  currency: string;
+  profitTargetAmount?: number;
+  profitTargetPercent?: number;
+  maxDrawdownAmount?: number;
+  maxDrawdownPercent?: number;
+  dailyDrawdownEnabled: boolean;
+  dailyDrawdownAmount?: number;
+  dailyDrawdownPercent?: number;
+}
+
+/**
+ * Detects whether a legacy competition has fixed dollar amounts or rules that
+ * diverged from percentage-of-startingCapital calculations.
+ */
+export function hasLegacyCapitalRuleMismatch(arena: Arena): boolean {
+  if (!arena) return false;
+  if (arena.legacyCapitalWarning) return true;
+  const cap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance;
+  if (!cap || cap <= 0) return false;
+  const curr = arena.currency || 'USD';
+  const tolerance = getCurrencyDecimals(curr) === 0 ? 1 : 0.05;
+
+  if (
+    arena.profitTargetAmount !== undefined &&
+    arena.profitTargetPercent !== undefined &&
+    Math.abs(
+      arena.profitTargetAmount - calculateCapitalPercentage(cap, arena.profitTargetPercent, curr)
+    ) > tolerance
+  ) {
+    return true;
+  }
+
+  if (
+    arena.maxDrawdownAmount !== undefined &&
+    arena.maxDrawdownPercent !== undefined &&
+    Math.abs(
+      arena.maxDrawdownAmount - calculateCapitalPercentage(cap, arena.maxDrawdownPercent, curr)
+    ) > tolerance
+  ) {
+    return true;
+  }
+
+  if (
+    arena.dailyDrawdownEnabled !== false &&
+    arena.dailyDrawdownAmount !== undefined &&
+    arena.dailyDrawdownPercent !== undefined &&
+    Math.abs(
+      arena.dailyDrawdownAmount - calculateCapitalPercentage(cap, arena.dailyDrawdownPercent, curr)
+    ) > tolerance
+  ) {
+    return true;
+  }
+
+  if (
+    arena.profitTargetAmount !== undefined &&
+    arena.profitTargetPercent === undefined
+  ) {
+    return true;
+  }
+
+  if (
+    arena.maxDrawdownAmount !== undefined &&
+    arena.maxDrawdownPercent === undefined
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Synchronizes capital rules (PROFIT_TARGET, MAX_DRAWDOWN, MAX_DAILY_LOSS) into
+ * the CompetitionRule[] array without dropping custom rules.
+ */
+export function syncCapitalRulesToRuleArray(
+  existingRules: CompetitionRule[],
+  arenaId: string,
+  ownerId: string,
+  config: CapitalRuleSyncInput
+): CompetitionRule[] {
+  const now = Date.now();
+  const sym = getCurrencySymbol(config.currency);
+  const rules = [...existingRules];
+
+  const upsertRule = (
+    type: CompetitionRuleType,
+    name: string,
+    limitValue: number,
+    description: string,
+    severity: RuleSeverity,
+    isActive: boolean
+  ) => {
+    const idx = rules.findIndex((r) => r.type === type);
+    if (idx >= 0) {
+      rules[idx] = {
+        ...rules[idx],
+        limitValue,
+        unit: sym,
+        description,
+        isActive,
+        updatedAt: now
+      };
+    } else if (isActive) {
+      rules.push({
+        id: uuidv4(),
+        competitionId: arenaId,
+        name,
+        type,
+        limitValue,
+        unit: sym,
+        description,
+        severity,
+        enforcement: 'AUTOMATIC',
+        isActive: true,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: ownerId,
+        warningThresholdPercent: 80,
+        history: []
+      });
+    }
+  };
+
+  if (config.maxDrawdownAmount !== undefined && config.maxDrawdownAmount > 0) {
+    upsertRule(
+      'MAX_DRAWDOWN',
+      'Maximum Drawdown',
+      config.maxDrawdownAmount,
+      `Maximum drawdown capped at ${formatCurrencyWithSymbol(config.maxDrawdownAmount, config.currency)} (${config.maxDrawdownPercent ?? calculatePercentageFromAmount(config.startingCapital, config.maxDrawdownAmount, config.currency)}%).`,
+      'DISQUALIFY',
+      true
+    );
+  }
+
+  if (config.dailyDrawdownEnabled && config.dailyDrawdownAmount !== undefined && config.dailyDrawdownAmount > 0) {
+    upsertRule(
+      'MAX_DAILY_LOSS',
+      'Maximum Daily Loss',
+      config.dailyDrawdownAmount,
+      `Daily loss limit capped at ${formatCurrencyWithSymbol(config.dailyDrawdownAmount, config.currency)} (${config.dailyDrawdownPercent ?? calculatePercentageFromAmount(config.startingCapital, config.dailyDrawdownAmount, config.currency)}%).`,
+      'DISQUALIFY',
+      true
+    );
+  } else {
+    const dailyIdx = rules.findIndex((r) => r.type === 'MAX_DAILY_LOSS');
+    if (dailyIdx >= 0) {
+      rules[dailyIdx] = {
+        ...rules[dailyIdx],
+        isActive: false,
+        updatedAt: now
+      };
+    }
+  }
+
+  if (config.profitTargetAmount !== undefined && config.profitTargetAmount > 0) {
+    upsertRule(
+      'PROFIT_TARGET',
+      'Profit Target',
+      config.profitTargetAmount,
+      `Competition profit target of ${formatCurrencyWithSymbol(config.profitTargetAmount, config.currency)} (${config.profitTargetPercent ?? calculatePercentageFromAmount(config.startingCapital, config.profitTargetAmount, config.currency)}%).`,
+      'INFO',
+      true
+    );
+  }
+
+  return rules;
 }

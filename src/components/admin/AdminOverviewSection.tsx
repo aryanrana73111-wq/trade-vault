@@ -111,7 +111,7 @@ export function AdminOverviewSection({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400 font-mono">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)] font-mono">
                 TradeVault
               </span>
               <span className="text-slate-600 font-mono">/</span>
@@ -142,13 +142,13 @@ export function AdminOverviewSection({
               className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
               title="Refresh all real metrics"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--accent)]' : ''}`} />
               <span>Refresh</span>
             </button>
 
             <button
               onClick={onNavigateToUsers}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
+              className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
             >
               <span>View All Users</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -256,14 +256,14 @@ export function AdminOverviewSection({
         <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <UserIcon className="w-4 h-4 text-blue-400" />
+              <UserIcon className="w-4 h-4 text-[var(--accent)]" />
               <h3 className="text-sm font-bold text-slate-100 uppercase tracking-wider">
                 Recent Users
               </h3>
             </div>
             <button
               onClick={onNavigateToUsers}
-              className="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors"
+              className="text-xs font-semibold text-[var(--accent)] hover:underline flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>View All Users</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -289,7 +289,7 @@ export function AdminOverviewSection({
                           className="w-9 h-9 rounded-xl object-cover border border-slate-700 shrink-0"
                         />
                       ) : (
-                        <div className="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold text-xs shrink-0">
                           {u.name.slice(0, 2).toUpperCase()}
                         </div>
                       )}

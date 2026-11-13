@@ -103,7 +103,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search indicator (e.g., Fed Funds, CPI, NFP, Unemployment, PMI)..."
-            className="w-full pl-9 pr-4 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary-500 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400"
+            className="w-full pl-9 pr-4 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] text-neutral-900 dark:text-neutral-100 placeholder-neutral-400"
           />
         </div>
 
@@ -112,7 +112,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
           id="select-country-indicators"
           value={selectedCountry}
           onChange={(e) => setSelectedCountry(e.target.value)}
-          className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
         >
           <option value="ALL">All Countries</option>
           <option value="US">United States</option>
@@ -128,7 +128,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
           id="select-category-indicators"
           value={selectedCategory}
           onChange={(e) => setSelectedCategory(e.target.value)}
-          className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
         >
           <option value="ALL">All Macro Categories</option>
           <option value="Monetary Policy">Monetary Policy</option>
@@ -229,7 +229,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
 
                     {/* Detail action */}
                     <td className="py-3.5 px-4 text-right">
-                      <span className="inline-flex items-center text-xs font-semibold text-primary-600 dark:text-primary-400 group-hover:translate-x-0.5 transition-transform">
+                      <span className="inline-flex items-center text-xs font-semibold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
                         Details →
                       </span>
                     </td>
@@ -306,8 +306,8 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
 
               {/* What it measures & Trader Takeaway */}
               <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-sky-50/60 dark:bg-sky-950/20 border border-sky-100 dark:border-sky-900/40 space-y-1">
-                  <div className="text-xs font-semibold text-sky-800 dark:text-sky-300 uppercase tracking-wider">
+                <div className="p-4 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] space-y-1">
+                  <div className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider">
                     What This Measures
                   </div>
                   <p className="text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed">
@@ -373,7 +373,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
                     href={inspectingIndicator.sourceUrl || '#'}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="font-semibold text-primary-600 dark:text-primary-400 hover:underline inline-flex items-center gap-1"
+                    className="font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1"
                   >
                     {inspectingIndicator.source}
                     <ExternalLink className="w-3 h-3" />
@@ -404,7 +404,7 @@ export const EconomicDataView: React.FC<EconomicDataViewProps> = ({
                       setInspectingIndicator(null);
                       onSelectEvent(evId);
                     }}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-800 hover:bg-primary-100"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:opacity-90 transition-opacity"
                   >
                     Go to Calendar Event →
                   </button>

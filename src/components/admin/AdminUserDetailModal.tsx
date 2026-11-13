@@ -81,7 +81,7 @@ export function AdminUserDetailModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/50">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <User className="w-5 h-5" />
             </div>
             <div>
@@ -101,7 +101,7 @@ export function AdminUserDetailModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {loading ? (
             <div className="py-20 text-center space-y-3">
-              <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
               <p className="text-xs text-slate-400">Loading user profile and aggregating trading summary...</p>
             </div>
           ) : error ? (
@@ -121,7 +121,7 @@ export function AdminUserDetailModal({
                       className="w-14 h-14 rounded-2xl object-cover border border-slate-700/80 shadow-xs"
                     />
                   ) : (
-                    <div className="w-14 h-14 rounded-2xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center text-lg font-bold">
+                    <div className="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center text-lg font-bold">
                       {userDetail.name.slice(0, 2).toUpperCase()}
                     </div>
                   )}
@@ -189,7 +189,7 @@ export function AdminUserDetailModal({
                 <div className="bg-slate-950/30 border border-slate-800/60 rounded-xl p-3 space-y-1">
                   <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Authentication Provider</span>
                   <p className="text-xs font-medium text-slate-200 flex items-center gap-1.5 capitalize">
-                    <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+                    <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
                     {userDetail.provider.includes('google') ? 'Google OAuth' : 'Email + Password'}
                   </p>
                 </div>
@@ -229,7 +229,7 @@ export function AdminUserDetailModal({
               <div className="space-y-3 pt-2 border-t border-slate-800">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-blue-400" />
+                    <TrendingUp className="w-4 h-4 text-[var(--accent)]" />
                     <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
                       Trading Summary (Real Data Aggregation)
                     </h4>
@@ -268,8 +268,8 @@ export function AdminUserDetailModal({
                       </div>
 
                       <div className="bg-slate-950/40 border border-slate-800/80 rounded-xl p-3 text-center">
-                        <span className="text-[10px] text-blue-400 uppercase font-semibold">Win Rate</span>
-                        <div className="text-xl font-bold font-mono text-blue-400 mt-0.5">
+                        <span className="text-[10px] text-[var(--accent)] uppercase font-semibold">Win Rate</span>
+                        <div className="text-xl font-bold font-mono text-[var(--accent)] mt-0.5">
                           {userDetail.tradingSummary.winRate}%
                         </div>
                       </div>

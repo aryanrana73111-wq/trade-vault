@@ -146,7 +146,7 @@ export function EconomicEventDetailDrawer({
             </h2>
 
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
-              <Clock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>{formattedDateTime}</span>
               <span>({timezone})</span>
             </div>
@@ -185,7 +185,7 @@ export function EconomicEventDetailDrawer({
                 <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-200 block">
                   Forecast
                 </span>
-                <span className="text-base sm:text-lg font-black font-mono text-blue-600 dark:text-sky-300 block mt-1">
+                <span className="text-base sm:text-lg font-black font-mono text-[var(--accent)] block mt-1">
                   {event.forecast || '—'}
                 </span>
               </div>
@@ -215,11 +215,11 @@ export function EconomicEventDetailDrawer({
 
             {/* Difference / Revision Callout */}
             {(calculatedDiff || event.revision) && (
-              <div className="p-3 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="p-3 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
                 {calculatedDiff && (
-                  <div className="flex items-center gap-1.5 text-blue-800 dark:text-blue-300">
+                  <div className="flex items-center gap-1.5 text-[var(--accent)]">
                     <span className="font-semibold">Actual vs Forecast Deviation:</span>
-                    <span className="font-mono font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60">{calculatedDiff}</span>
+                    <span className="font-mono font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)]">{calculatedDiff}</span>
                   </div>
                 )}
                 {event.revision && (
@@ -235,7 +235,7 @@ export function EconomicEventDetailDrawer({
           {/* Why Traders Watch This (Educational & Analytical, strictly non-predictive) */}
           <div className="p-4 bg-slate-50 dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 rounded-2xl space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              <Info className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Info className="w-4 h-4 text-[var(--accent)]" />
               <span>Why Traders Watch This Indicator</span>
             </div>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -316,7 +316,7 @@ export function EconomicEventDetailDrawer({
                   href={event.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 transition-colors shadow-2xs shrink-0"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold flex items-center gap-1.5 transition-colors shadow-2xs shrink-0"
                 >
                   <span>Official Bulletin</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -337,13 +337,13 @@ export function EconomicEventDetailDrawer({
                   <div
                     key={art.id}
                     onClick={() => onSelectArticle && onSelectArticle(art)}
-                    className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl transition-all cursor-pointer space-y-1 group"
+                    className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] rounded-xl transition-all cursor-pointer space-y-1 group"
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
                       <span className="font-semibold text-slate-700 dark:text-slate-300">{art.sourceName}</span>
                       <span className="font-mono">{format(parseISO(art.publishedAt), 'h:mm a')}</span>
                     </div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-[var(--accent)] transition-colors line-clamp-2">
                       {art.headline}
                     </h4>
                   </div>

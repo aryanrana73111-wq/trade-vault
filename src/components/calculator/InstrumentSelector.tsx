@@ -49,9 +49,10 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
             key={tab}
             type="button"
             onClick={() => setActiveTab(tab)}
+            style={activeTab === tab ? { color: 'var(--accent)' } : undefined}
             className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
               activeTab === tab
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 font-semibold shadow-sm'
+                ? 'bg-white dark:bg-slate-700 font-semibold shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
@@ -61,9 +62,14 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
         <button
           type="button"
           onClick={() => setShowCustomInput(!showCustomInput)}
+          style={
+            selected.isCustom
+              ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }
+              : undefined
+          }
           className={`px-3 py-1.5 rounded-lg whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer ${
             selected.isCustom
-              ? 'bg-blue-600 text-white font-semibold'
+              ? 'font-semibold'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
@@ -74,18 +80,23 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
 
       {/* Custom Instrument Input Popup/Bar */}
       {showCustomInput && (
-        <form onSubmit={handleCreateCustom} className="p-3 bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl flex items-center gap-2 animate-in fade-in duration-150">
+        <form
+          onSubmit={handleCreateCustom}
+          style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+          className="p-3 border rounded-xl flex items-center gap-2 animate-in fade-in duration-150"
+        >
           <input
             type="text"
             value={customSymbol}
             onChange={(e) => setCustomSymbol(e.target.value)}
             placeholder="e.g. US30/USD, NAS100, WTI/USD"
-            className="flex-1 h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase"
+            className="flex-1 h-9 px-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] uppercase"
             autoFocus
           />
           <button
             type="submit"
-            className="px-3 h-9 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap transition-colors"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+            className="px-3 h-9 hover:opacity-90 text-xs font-semibold rounded-lg whitespace-nowrap transition-all cursor-pointer"
           >
             Add Instrument
           </button>
@@ -101,17 +112,17 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter symbols (EUR/USD, Gold, BTC...)"
-            className="w-full h-9 pl-8 pr-3 text-xs bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full h-9 pl-8 pr-3 text-xs bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
           />
         </div>
 
         <button
           type="button"
           onClick={onOpenAdvanced}
-          className="h-9 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
+          className="h-9 px-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           title="Configure broker specifications for this instrument"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+          <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
           <span className="hidden sm:inline">Specs</span>
         </button>
       </div>
@@ -125,9 +136,17 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
               key={`inst-chip-${inst.symbol}-${idx}`}
               type="button"
               onClick={() => onSelect(inst)}
+              style={
+                isSelected
+                  ? {
+                      backgroundColor: 'var(--accent-soft)',
+                      borderColor: 'var(--accent-border)',
+                    }
+                  : undefined
+              }
               className={`flex items-center justify-between p-2 rounded-lg text-left transition-all border text-xs cursor-pointer ${
                 isSelected
-                  ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-500 dark:border-blue-500 text-blue-900 dark:text-blue-100 font-semibold shadow-sm'
+                  ? 'text-slate-900 dark:text-white font-semibold shadow-sm'
                   : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
               }`}
             >
@@ -136,7 +155,10 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
                 <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate">{inst.name}</span>
               </div>
               {isSelected && (
-                <div className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center flex-shrink-0">
+                <div
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+                  className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0"
+                >
                   <Check className="w-2.5 h-2.5" />
                 </div>
               )}
@@ -149,7 +171,10 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
       <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 rounded-xl text-xs">
         <div className="flex items-center gap-2">
           <span className="font-bold text-slate-900 dark:text-slate-100">{selected.symbol}</span>
-          <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 text-[10px] font-semibold uppercase">
+          <span
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+            className="px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase"
+          >
             {selected.assetClass}
           </span>
           <span className="text-slate-400 text-[11px] hidden sm:inline">•</span>
@@ -161,7 +186,8 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
         <button
           type="button"
           onClick={onOpenAdvanced}
-          className="text-blue-600 dark:text-blue-400 hover:underline font-medium text-xs flex items-center gap-1 cursor-pointer"
+          style={{ color: 'var(--accent)' }}
+          className="hover:underline font-medium text-xs flex items-center gap-1 cursor-pointer"
         >
           Edit Specs
         </button>

@@ -217,7 +217,7 @@ export function SlidableNewsTabs({
           aria-label="Slide tabs left"
           className={`shrink-0 z-20 flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 mr-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm transition-all duration-150 ${
             canScrollLeft 
-              ? 'hover:bg-blue-50 dark:hover:bg-slate-700 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-slate-600 cursor-pointer active:scale-95 opacity-90 sm:opacity-80 sm:group-hover/newstabs:opacity-100' 
+              ? 'hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] hover:border-[var(--accent-border)] cursor-pointer active:scale-95 opacity-90 sm:opacity-80 sm:group-hover/newstabs:opacity-100' 
               : 'opacity-20 cursor-not-allowed pointer-events-none'
           }`}
         >
@@ -283,9 +283,18 @@ export function SlidableNewsTabs({
                   }
                   onTabChange(tab.id);
                 }}
+                style={
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--accent-foreground)',
+                        boxShadow: '0 2px 8px var(--accent-soft)',
+                      }
+                    : undefined
+                }
                 className={`group flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 min-h-[36px] touch-manipulation relative ${
                   isActive
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/25 ring-1 ring-blue-500'
+                    ? 'shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850'
                 }`}
               >
@@ -323,7 +332,7 @@ export function SlidableNewsTabs({
           aria-label="Slide tabs right"
           className={`shrink-0 z-20 flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 ml-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 shadow-sm transition-all duration-150 ${
             canScrollRight 
-              ? 'hover:bg-blue-50 dark:hover:bg-slate-700 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-slate-600 cursor-pointer active:scale-95 opacity-90 sm:opacity-80 sm:group-hover/newstabs:opacity-100' 
+              ? 'hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] hover:border-[var(--accent-border)] cursor-pointer active:scale-95 opacity-90 sm:opacity-80 sm:group-hover/newstabs:opacity-100' 
               : 'opacity-20 cursor-not-allowed pointer-events-none'
           }`}
         >

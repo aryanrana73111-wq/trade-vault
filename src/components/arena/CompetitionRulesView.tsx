@@ -40,6 +40,8 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
 import { format } from 'date-fns';
+import { EditCapitalRulesModal } from './EditCapitalRulesModal';
+import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
 import {
   createCompetitionRule,
   updateCompetitionRule,
@@ -63,9 +65,11 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
 
   // Rule management modals
   const [isAddRuleOpen, setIsAddRuleOpen] = useState(false);
+  const [isEditCapitalRulesOpen, setIsEditCapitalRulesOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<CompetitionRule | null>(null);
   const [editReason, setEditReason] = useState('');
   const [historyRule, setHistoryRule] = useState<CompetitionRule | null>(null);
+  const [deletingRule, setDeletingRule] = useState<CompetitionRule | null>(null);
   const [reinstatingMember, setReinstatingMember] = useState<ArenaMember | null>(null);
   const [reinstateReason, setReinstateReason] = useState('');
 
@@ -280,17 +284,23 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
     }
   };
 
-  const handleDeleteRule = async (ruleId: string) => {
+  const handleDeleteRule = (rule: CompetitionRule) => {
     if (!user || !isHost) return;
-    if (!confirm('Are you sure you want to remove this rule from the competition?')) return;
+    setDeletingRule(rule);
+  };
+
+  const confirmDeleteRule = async () => {
+    if (!user || !isHost || !deletingRule) return;
 
     setIsProcessing(true);
     setActionError(null);
     try {
-      await deleteCompetitionRule(arena.id, ruleId, {
+      await deleteCompetitionRule(arena.id, deletingRule.id, {
         uid: user.uid,
         displayName: user.displayName
       });
+      setActionSuccess(`Rule "${deletingRule.name}" removed from competition.`);
+      setDeletingRule(null);
       if (onRefresh) onRefresh();
     } catch (err: any) {
       setActionError(err.message || 'Failed to delete rule.');
@@ -390,13 +400,13 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold flex-shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold flex-shrink-0">
               <Scale className="w-5 h-5" />
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
               Competition Governance & Rule Engine
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               Rules v{arena.rulesVersion || 1}
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
@@ -417,7 +427,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                   size="sm"
                   onClick={handleInitializeDefaults}
                   disabled={isProcessing}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs flex items-center gap-1.5"
+                  className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs flex items-center gap-1.5"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
                   Initialize Standard Rules
@@ -429,7 +439,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                     resetRuleForm();
                     setIsAddRuleOpen(true);
                   }}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs flex items-center gap-1.5"
+                  className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add Rule
@@ -471,7 +481,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
           onClick={() => setSubTab('rules')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
             subTab === 'rules'
-              ? 'bg-indigo-600 text-white shadow-xs'
+              ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
@@ -483,7 +493,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
           onClick={() => setSubTab('participants')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
             subTab === 'participants'
-              ? 'bg-indigo-600 text-white shadow-xs'
+              ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
@@ -495,7 +505,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
           onClick={() => setSubTab('violations')}
           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
             subTab === 'violations'
-              ? 'bg-indigo-600 text-white shadow-xs'
+              ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
           }`}
         >
@@ -507,6 +517,124 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
       {/* TAB 1: RULES MATRIX */}
       {subTab === 'rules' && (
         <div className="space-y-4">
+          {/* Capital & Percentage Rules Governance Card */}
+          {(() => {
+            const capital = arena.startingCapital || arena.startingBalance || 5000;
+            const curr = arena.currency || 'USD';
+            const ptPct = arena.profitTargetPercent ?? 5;
+            const ptAmt = arena.profitTargetAmount ?? ((capital * ptPct) / 100);
+            const mdPct = arena.maxDrawdownPercent ?? 5;
+            const mdAmt = arena.maxDrawdownAmount ?? ((capital * mdPct) / 100);
+            const ddEnabled = arena.dailyDrawdownEnabled !== false;
+            const ddPct = arena.dailyDrawdownPercent ?? 2;
+            const ddAmt = arena.dailyDrawdownAmount ?? ((capital * ddPct) / 100);
+            const crit = arena.winningCriteria || 'Profit Target';
+
+            return (
+              <div className="rounded-2xl border border-[var(--accent-border)] bg-gradient-to-br from-[var(--accent-soft)] via-slate-500/5 to-slate-900/10 dark:via-slate-900/80 dark:to-slate-950 p-4 sm:p-5 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--accent-border)] pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold">
+                      <Scale className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          Capital & Percentage Rules
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
+                          Primary Rules
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Evaluated authoritatively against {curr} starting capital
+                      </p>
+                    </div>
+                  </div>
+
+                  {isHost && (
+                    <Button
+                      size="sm"
+                      onClick={() => setIsEditCapitalRulesOpen(true)}
+                      className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs flex items-center gap-1.5 h-8 px-3"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Capital Rules</span>
+                    </Button>
+                  )}
+                </div>
+
+                {/* Rule Parameter Matrix */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[10px] uppercase font-bold text-slate-400">Starting Capital</div>
+                    <div className="text-sm font-mono font-black text-slate-900 dark:text-slate-100 mt-0.5">
+                      {formatCurrencyWithSymbol(capital, curr, 0)}
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium">Base {curr} Balance</div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40">
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400">Profit Target</div>
+                    <div className="text-sm font-mono font-black text-emerald-600 dark:text-emerald-300 mt-0.5">
+                      {formatCurrencyWithSymbol(ptAmt, curr, 2)}
+                    </div>
+                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
+                      {ptPct}% Target
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40">
+                    <div className="text-[10px] uppercase font-bold text-rose-700 dark:text-rose-400">Max Allowed Loss</div>
+                    <div className="text-sm font-mono font-black text-rose-600 dark:text-rose-300 mt-0.5">
+                      {formatCurrencyWithSymbol(mdAmt, curr, 2)}
+                    </div>
+                    <div className="text-[10px] text-rose-600 dark:text-rose-400 font-mono font-semibold">
+                      {mdPct}% Drawdown
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40">
+                    <div className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Daily Loss Limit</div>
+                    {ddEnabled ? (
+                      <>
+                        <div className="text-sm font-mono font-black text-amber-600 dark:text-amber-300 mt-0.5">
+                          {formatCurrencyWithSymbol(ddAmt, curr, 2)}
+                        </div>
+                        <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-semibold">
+                          {ddPct}% Daily Limit
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-xs font-semibold text-slate-400 mt-2">Disabled</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Winning Criteria & Details Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-500 font-medium">Winning Criteria:</span>
+                    <span className="font-bold text-[var(--accent)] bg-[var(--accent-soft)] border border-[var(--accent-border)] px-2 py-0.5 rounded-md">
+                      {crit === 'Profit Target' && 'Method A — First to Profit Target'}
+                      {crit === 'Highest Return at Competition End' && 'Method B — Highest Return at Closing Date'}
+                      {crit === 'Profit Target + Risk Compliance' && 'Method C — Profit Target + Zero Infractions'}
+                    </span>
+                  </div>
+
+                  {arena.minProfitTargetPercent && arena.minProfitTargetPercent > 0 && (
+                    <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium text-[11px]">
+                      <span>Min Target Threshold:</span>
+                      <span className="font-mono font-bold">
+                        {arena.minProfitTargetPercent}% ({formatCurrencyWithSymbol(arena.minProfitTargetAmount || ((capital * arena.minProfitTargetPercent) / 100), curr, 2)})
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {rules.map((rule) => {
               const isDisqualifying = rule.severity === 'DISQUALIFY';
@@ -549,7 +677,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                         <button
                           type="button"
                           onClick={() => setHistoryRule(rule)}
-                          className="text-[11px] text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 flex items-center gap-1 font-semibold"
+                          className="text-[11px] text-[var(--accent)] hover:opacity-80 flex items-center gap-1 font-semibold"
                           title="View Version Changelog"
                         >
                           <History className="w-3.5 h-3.5" />
@@ -613,14 +741,14 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                           type="button"
                           onClick={() => handleOpenEdit(rule)}
                           disabled={isProcessing}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] rounded-lg transition-colors"
                           title="Edit Rule"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRule(rule.id)}
+                          onClick={() => handleDeleteRule(rule)}
                           disabled={isProcessing}
                           className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors"
                           title="Delete Rule"
@@ -647,7 +775,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                   <Button
                     onClick={handleInitializeDefaults}
                     disabled={isProcessing}
-                    className="bg-indigo-600 text-white text-xs"
+                    className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs"
                   >
                     Initialize Default Rules
                   </Button>
@@ -701,7 +829,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <div className="w-10 h-10 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold text-xs flex-shrink-0">
                         {(member.displayName || 'T').substring(0, 2).toUpperCase()}
                       </div>
                     )}
@@ -712,7 +840,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                           {member.displayName || 'Trader'}
                         </span>
                         {isCurrent && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold">
+                          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] font-bold">
                             YOU
                           </span>
                         )}
@@ -779,7 +907,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                           setReinstatingMember(member);
                           setReinstateReason('');
                         }}
-                        className="text-xs text-indigo-600 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                        className="text-xs text-[var(--accent)] border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
                       >
                         Reinstate
                       </Button>
@@ -909,7 +1037,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 p-4 sm:p-5 shrink-0 bg-slate-50/70 dark:bg-slate-800/60">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold shrink-0">
                   <Scale className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
@@ -1023,7 +1151,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
 
               {editingRule && (
                 <div>
-                  <Label className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1 block">
+                  <Label className="text-xs font-bold text-[var(--accent)] mb-1 block">
                     Change Reason / Audit Note (Required for Fair-Play Trail)
                   </Label>
                   <Input
@@ -1048,7 +1176,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                   type="submit"
                   size="sm"
                   disabled={isProcessing}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                  className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                 >
                   {isProcessing ? 'Saving...' : (editingRule ? 'Save & Update Version' : 'Create Rule')}
                 </Button>
@@ -1065,7 +1193,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <History className="w-4 h-4 text-indigo-600 shrink-0" />
+                <History className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                   {historyRule.name} — Version History
                 </h3>
@@ -1090,7 +1218,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                   <p className="text-slate-600 dark:text-slate-400">
                     Limit: {h.oldLimit} → <strong>{h.newLimit}</strong> ({h.newSeverity})
                   </p>
-                  <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">
+                  <p className="text-[11px] text-[var(--accent)] font-medium">
                     Reason: {h.changeSummary}
                   </p>
                   <span className="text-[10px] text-slate-400 block">
@@ -1163,6 +1291,59 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
         </div>,
         document.body
       )}
+
+      {/* DELETE RULE CONFIRMATION MODAL */}
+      {deletingRule && typeof document !== 'undefined' && createPortal(
+        <div className="mobile-modal-portal bg-slate-950/70 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden shadow-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">
+                  Remove Competition Rule
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Are you sure you want to remove <strong className="text-slate-800 dark:text-slate-200">{deletingRule.name}</strong> from this competition?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingRule(null)}
+                disabled={isProcessing}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isProcessing}
+                onClick={confirmDeleteRule}
+                className="bg-red-600 hover:bg-red-700 text-white"
+              >
+                {isProcessing ? 'Removing...' : 'Remove Rule'}
+              </Button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Edit Capital & Percentage Rules Modal */}
+      <EditCapitalRulesModal
+        isOpen={isEditCapitalRulesOpen}
+        onClose={() => setIsEditCapitalRulesOpen(false)}
+        arena={arena}
+        onUpdated={() => {
+          onRefresh?.();
+        }}
+      />
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function MissingDataBanner({
   }
 
   return (
-    <div className="mb-6 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200 dark:border-amber-900/50 rounded-xl p-4 transition-all duration-200 shadow-sm">
+    <div className="mb-6 bg-white/85 dark:bg-[#161c2b]/95 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200 dark:border-amber-500/30 rounded-2xl p-3.5 sm:p-4 transition-all duration-200 shadow-sm">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">
           <div className="p-2 bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-400 rounded-lg flex-shrink-0 mt-0.5 sm:mt-0">
@@ -73,10 +73,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Needs Review' ? 'All' : 'Needs Review')}
             className={cn(
-              "px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-sm",
+              "px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer",
               activeFilter === 'Needs Review'
                 ? "bg-amber-600 text-white"
-                : "bg-white dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+                : "bg-white dark:bg-[#1e263a] hover:bg-amber-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/[0.12]"
             )}
           >
             <span>Review Incomplete</span>
@@ -85,8 +85,9 @@ export function MissingDataBanner({
           <button
             type="button"
             onClick={() => setIsDismissed(true)}
-            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             title="Dismiss banner"
+            aria-label="Dismiss missing data banner"
           >
             <X className="w-4 h-4" />
           </button>
@@ -94,7 +95,7 @@ export function MissingDataBanner({
       </div>
 
       {/* Quick Filter Chips */}
-      <div className="mt-3 pt-3 border-t border-amber-200/60 dark:border-amber-900/40 flex items-center gap-2 flex-wrap">
+      <div className="mt-3 pt-3 border-t border-amber-200/60 dark:border-white/[0.08] flex items-center gap-2 flex-wrap">
         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1">
           <Filter className="w-3 h-3 text-slate-400" />
           Filter by missing:
@@ -104,10 +105,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Missing Screenshot' ? 'All' : 'Missing Screenshot')}
             className={cn(
-              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1",
+              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1 cursor-pointer",
               activeFilter === 'Missing Screenshot'
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                : "bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -119,10 +120,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Missing Strategy' ? 'All' : 'Missing Strategy')}
             className={cn(
-              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1",
+              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1 cursor-pointer",
               activeFilter === 'Missing Strategy'
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                : "bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -134,10 +135,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Missing Learning' ? 'All' : 'Missing Learning')}
             className={cn(
-              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1",
+              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1 cursor-pointer",
               activeFilter === 'Missing Learning'
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                : "bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -149,10 +150,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Missing Psychology' ? 'All' : 'Missing Psychology')}
             className={cn(
-              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1",
+              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1 cursor-pointer",
               activeFilter === 'Missing Psychology'
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                : "bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
@@ -164,10 +165,10 @@ export function MissingDataBanner({
             type="button"
             onClick={() => onSelectFilter(activeFilter === 'Missing Exit Price' ? 'All' : 'Missing Exit Price')}
             className={cn(
-              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1",
+              "text-xs px-2.5 py-1 rounded-full border transition-colors font-medium flex items-center gap-1 cursor-pointer",
               activeFilter === 'Missing Exit Price'
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]"
+                : "bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.1] hover:border-[var(--accent-border)]"
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />

@@ -61,7 +61,7 @@ export function NewsSettingsModal({
         {/* Header */}
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Settings className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Settings className="w-4 h-4 text-[var(--accent)]" />
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">
               News Intelligence Settings
             </h3>
@@ -80,13 +80,13 @@ export function NewsSettingsModal({
           {/* Timezone */}
           <div className="space-y-2">
             <label className="block font-bold text-slate-900 dark:text-white uppercase text-[11px] flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-blue-500" />
+              <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
               Calendar Timezone Display
             </label>
             <select
               value={localSettings.timezone}
               onChange={(e) => setLocalSettings(prev => ({ ...prev, timezone: e.target.value }))}
-              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             >
               <option value="Local">Local Browser Time</option>
               <option value="UTC">UTC (Universal Coordinated Time)</option>
@@ -114,9 +114,9 @@ export function NewsSettingsModal({
                   key={opt.val}
                   type="button"
                   onClick={() => setLocalSettings(prev => ({ ...prev, defaultImpactFilter: opt.val as any }))}
-                  className={`p-2 rounded-xl border text-center font-semibold transition-colors ${
+                  className={`p-2 rounded-xl border text-center font-semibold transition-colors cursor-pointer ${
                     localSettings.defaultImpactFilter === opt.val
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs'
                       : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -137,9 +137,9 @@ export function NewsSettingsModal({
                   key={m}
                   type="button"
                   onClick={() => setLocalSettings(prev => ({ ...prev, defaultMode: m }))}
-                  className={`p-2 rounded-xl border text-center font-semibold capitalize transition-colors ${
+                  className={`p-2 rounded-xl border text-center font-semibold capitalize transition-colors cursor-pointer ${
                     localSettings.defaultMode === m
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs'
                       : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
@@ -181,7 +181,7 @@ export function NewsSettingsModal({
           <div className="space-y-2">
             <label className="block font-bold text-slate-900 dark:text-white uppercase text-[11px] flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Bookmark className="w-3.5 h-3.5 text-blue-500" />
+                <Bookmark className="w-3.5 h-3.5 text-[var(--accent)]" />
                 Active Event Watchlist ({((localSettings.watchlistedEventIds || localSettings.watchlistEventIds || [])).length})
               </span>
             </label>
@@ -228,7 +228,7 @@ export function NewsSettingsModal({
           <Button
             size="sm"
             onClick={handleSave}
-            className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+            className="gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
           >
             {saved ? (
               <>

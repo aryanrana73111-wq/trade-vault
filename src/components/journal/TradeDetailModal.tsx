@@ -54,6 +54,8 @@ export function TradeDetailModal({
   const { updateTrade, deleteTrade } = useData();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showScreenshotDeleteConfirm, setShowScreenshotDeleteConfirm] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [inspectEvent, setInspectEvent] = useState<NewsEvent | null>(null);
 
   const hasMT5Screenshot = Boolean(
@@ -113,13 +115,14 @@ export function TradeDetailModal({
 
   const handleSaveInlineEdit = async () => {
     if (!editingField) return;
+    setActionError(null);
     setIsSavingInline(true);
     try {
       await updateTrade(trade.id, { [editingField]: inlineValue.trim() || undefined });
       setEditingField(null);
     } catch (err: any) {
       console.error('Failed to save inline edit:', err);
-      alert('Failed to save edit.');
+      setActionError('Failed to save edit. Please try again.');
     } finally {
       setIsSavingInline(false);
     }
@@ -128,29 +131,33 @@ export function TradeDetailModal({
   // Screenshot handling
   const handleScreenshotFile = async (file: File) => {
     if (!file) return;
+    setActionError(null);
     setIsUploadingScreenshot(true);
     try {
       const compressed = await compressImageToDataUrl(file, 1280, 960, 0.82);
       await updateTrade(trade.id, { screenshot: compressed });
     } catch (err: any) {
       console.error('Screenshot upload failed:', err);
-      alert('Could not process screenshot image.');
+      setActionError('Could not process screenshot image.');
     } finally {
       setIsUploadingScreenshot(false);
     }
   };
 
   const handleDeleteScreenshot = async () => {
-    if (!confirm('Are you sure you want to delete this screenshot?')) return;
+    setActionError(null);
     try {
       await updateTrade(trade.id, { screenshot: undefined });
+      setShowScreenshotDeleteConfirm(false);
     } catch (err: any) {
       console.error('Failed to delete screenshot:', err);
+      setActionError('Failed to delete screenshot.');
     }
   };
 
   // Safe delete
   const handleConfirmDelete = async () => {
+    setActionError(null);
     setIsDeleting(true);
     try {
       await deleteTrade(trade.id);
@@ -158,7 +165,7 @@ export function TradeDetailModal({
       onClose();
     } catch (err: any) {
       console.error('Failed to delete trade:', err);
-      alert('Failed to delete trade.');
+      setActionError('Failed to delete trade.');
       setIsDeleting(false);
     }
   };
@@ -199,10 +206,10 @@ export function TradeDetailModal({
         aria-modal="true"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/70 dark:border-white/[0.08] bg-slate-50/70 dark:bg-slate-900/60 backdrop-blur-md">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/70 dark:border-white/[0.1] bg-slate-50/70 dark:bg-[#1a2234]/80 backdrop-blur-md">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className={cn(
-              "px-3 py-1.5 rounded-xl font-black text-sm uppercase tracking-wide flex items-center gap-1 shadow-2xs",
+              "px-2.5 sm:px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm uppercase tracking-wide flex items-center gap-1 shadow-2xs shrink-0",
               trade.direction === 'BUY'
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60"
                 : "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60"
@@ -210,12 +217,12 @@ export function TradeDetailModal({
               {trade.direction === 'BUY' ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
               <span>{trade.direction}</span>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{trade.market}</h2>
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">{trade.market}</h2>
                 <span className="text-xs text-slate-400 font-mono">#{trade.id.slice(0, 8)}</span>
                 {trade.tradeSource === 'mt5' && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center gap-1">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center gap-1">
                     <Zap className="w-3 h-3" />
                     MT5 Auto Sync {trade.broker ? `(${trade.broker})` : ''}
                   </span>
@@ -227,7 +234,7 @@ export function TradeDetailModal({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3 h-3" />
                   {format(new Date(trade.date), 'MMMM dd, yyyy')}
@@ -242,11 +249,11 @@ export function TradeDetailModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
             <Button
               size="sm"
               onClick={() => onEditFullTrade(trade)}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+              className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold flex items-center gap-1.5 shadow-sm"
             >
               <Edit3 className="w-3.5 h-3.5" />
               <span>Edit Trade</span>
@@ -254,7 +261,7 @@ export function TradeDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors"
+              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
               title="Close modal"
             >
               <X className="w-5 h-5" />
@@ -263,7 +270,7 @@ export function TradeDetailModal({
         </div>
 
         {/* Completeness Bar */}
-        <div className="px-6 py-3 bg-slate-100/60 dark:bg-slate-850/50 border-b border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between text-xs backdrop-blur-xs">
+        <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-slate-100/60 dark:bg-[#141b2a]/90 border-b border-slate-200/60 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-xs backdrop-blur-xs">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-700 dark:text-slate-300">
               Journal Completeness:
@@ -274,7 +281,7 @@ export function TradeDetailModal({
             )}>
               {percentage}%
             </span>
-            <div className="w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden ml-1">
+            <div className="w-20 sm:w-24 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden ml-1">
               <div 
                 className={cn(
                   "h-full rounded-full transition-all duration-300",
@@ -287,7 +294,7 @@ export function TradeDetailModal({
 
           {completeness.missingItems.length > 0 ? (
             <div className="flex items-center gap-1 text-[11px] text-rose-600 dark:text-rose-400 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
               <span>Missing: {completeness.missingItems.slice(0, 3).map(m => m.label).join(', ')}{completeness.missingItems.length > 3 ? '...' : ''}</span>
             </div>
           ) : (
@@ -298,15 +305,24 @@ export function TradeDetailModal({
           )}
         </div>
 
+        {actionError && (
+          <div className="mx-4 sm:mx-6 mt-3 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+            <span>{actionError}</span>
+            <button type="button" onClick={() => setActionError(null)} className="text-rose-500 hover:text-rose-700 p-1">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Scrollable Body with Structured Sections & Responsive MT5 Layout */}
-        <div className="flex-1 overflow-y-auto p-6 text-sm">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 text-sm">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
             {/* Left Column: Trade Details */}
-            <div className={cn("space-y-5", hasMT5Screenshot ? "lg:col-span-7" : "lg:col-span-12")}>
+            <div className={cn("space-y-4 sm:space-y-5", hasMT5Screenshot ? "lg:col-span-7" : "lg:col-span-12")}>
           
           {/* 1. TRADE SUMMARY */}
-          <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-4 bg-white/70 dark:bg-slate-850/60 backdrop-blur-md shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 backdrop-blur-md shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>1. Trade Summary</span>
               </h3>
@@ -337,8 +353,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 2. EXECUTION */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>2. Execution & Outcome</span>
               </h3>
@@ -361,9 +377,9 @@ export function TradeDetailModal({
                 <span className="text-[11px] text-slate-400 uppercase tracking-wider block">Result</span>
                 <span className={cn(
                   "font-bold",
-                  trade.result === 'WIN' ? "text-emerald-600" :
-                  trade.result === 'LOSS' ? "text-rose-600" :
-                  trade.result === 'BREAK EVEN' ? "text-slate-600" : "text-amber-500"
+                  trade.result === 'WIN' ? "text-emerald-600 dark:text-emerald-400" :
+                  trade.result === 'LOSS' ? "text-rose-600 dark:text-rose-400" :
+                  trade.result === 'BREAK EVEN' ? "text-slate-600 dark:text-slate-300" : "text-amber-500"
                 )}>
                   {trade.result || 'Pending'}
                 </span>
@@ -372,7 +388,7 @@ export function TradeDetailModal({
                 <span className="text-[11px] text-slate-400 uppercase tracking-wider block">Realized P&L</span>
                 <span className={cn(
                   "font-bold font-mono",
-                  (trade.pnl || 0) > 0 ? "text-emerald-600" : (trade.pnl || 0) < 0 ? "text-rose-600" : "text-slate-600"
+                  (trade.pnl || 0) > 0 ? "text-emerald-600 dark:text-emerald-400" : (trade.pnl || 0) < 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-600 dark:text-slate-300"
                 )}>
                   {trade.pnl !== undefined ? formatCurrency(trade.pnl) : 'N/A'}
                 </span>
@@ -381,7 +397,7 @@ export function TradeDetailModal({
 
             {/* MT5 Execution Details Sub-card */}
             {(trade.tradeSource === 'mt5' || trade.mt5TicketId) && (
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-slate-850/60 p-3 rounded-lg">
+              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-white/[0.08] grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-[#141b2a] p-3 rounded-xl border border-slate-200/60 dark:border-white/[0.06]">
                 <div>
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider block">MT5 Ticket #</span>
                   <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
@@ -411,8 +427,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 3. RISK */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>3. Risk Management</span>
               </h3>
@@ -439,7 +455,7 @@ export function TradeDetailModal({
               </div>
               <div>
                 <span className="text-[11px] text-slate-400 uppercase tracking-wider block">R Multiple</span>
-                <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                <span className="font-mono font-bold text-[var(--accent)]">
                   {trade.rMultiple !== undefined ? `${trade.rMultiple}R` : (trade.rrRatio ? `${trade.rrRatio}R (Planned)` : 'N/A')}
                 </span>
               </div>
@@ -447,8 +463,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 4. STRATEGY */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>4. Strategy & Context</span>
               </h3>
@@ -498,20 +514,20 @@ export function TradeDetailModal({
           </div>
 
           {/* 4b. MACRO & ECONOMIC CATALYST CONTEXT */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <div className="flex items-center gap-2">
-                <Globe2 className="w-4 h-4 text-blue-500" />
+                <Globe2 className="w-4 h-4 text-[var(--accent)]" />
                 <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                   Macro & Economic Catalyst Context
                 </h3>
               </div>
               {linkedEvent ? (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                   Linked Catalyst
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-[#232b40] text-slate-500 dark:text-slate-300">
                   Session Background
                 </span>
               )}
@@ -519,16 +535,16 @@ export function TradeDetailModal({
 
             <div className="mt-3 space-y-3">
               {linkedEvent ? (
-                <div className="p-3.5 rounded-xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-base">{linkedEvent.countryCode === 'US' ? '🇺🇸' : linkedEvent.countryCode === 'EU' ? '🇪🇺' : '🌐'}</span>
                       <span className="font-bold text-xs text-slate-900 dark:text-slate-100">{linkedEvent.name}</span>
                       <span className="px-1.5 py-0.2 rounded text-[10px] font-bold uppercase bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                         {linkedEvent.impact}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-mono">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-mono">
                       <span>Act: <strong>{linkedEvent.actual ?? '--'}{linkedEvent.unit}</strong></span>
                       <span>Cons: <strong>{linkedEvent.forecast ?? '--'}{linkedEvent.unit}</strong></span>
                       <span>Prev: <strong>{linkedEvent.previous ?? '--'}{linkedEvent.unit}</strong></span>
@@ -547,7 +563,7 @@ export function TradeDetailModal({
                     <button
                       type="button"
                       onClick={() => setInspectEvent(linkedEvent)}
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Event Intelligence</span>
@@ -555,7 +571,7 @@ export function TradeDetailModal({
                     <button
                       type="button"
                       onClick={() => updateTrade(trade.id, { newsEventId: undefined, newsEventName: undefined, newsImpact: undefined })}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-xs"
+                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors text-xs cursor-pointer"
                       title="Unlink catalyst"
                     >
                       Unlink
@@ -563,7 +579,7 @@ export function TradeDetailModal({
                   </div>
                 </div>
               ) : trade.newsEventName ? (
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#141b2a] border border-slate-200 dark:border-white/[0.08] flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white block">
                       {trade.newsEventName}
@@ -575,7 +591,7 @@ export function TradeDetailModal({
                 </div>
               ) : eventsOnTradeDate.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-500">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">
                       Releases on Trade Date ({tradeDateStr}):
                     </span>
@@ -585,7 +601,7 @@ export function TradeDetailModal({
                     {eventsOnTradeDate.map(ev => (
                       <div
                         key={ev.id}
-                        className="p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 flex items-center justify-between gap-3 text-xs"
+                        className="p-2.5 rounded-lg border border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#141b2a] flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
@@ -600,7 +616,7 @@ export function TradeDetailModal({
                           <button
                             type="button"
                             onClick={() => setInspectEvent(ev)}
-                            className="px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 text-xs font-medium"
+                            className="px-2 py-1 text-slate-600 dark:text-slate-300 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
                           >
                             Inspect
                           </button>
@@ -611,7 +627,7 @@ export function TradeDetailModal({
                               newsEventName: ev.name,
                               newsImpact: (ev.impact === 'NON-ECONOMIC' ? 'LOW' : ev.impact) as 'HIGH' | 'MEDIUM' | 'LOW'
                             })}
-                            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-blue-600 dark:text-blue-400 font-semibold text-xs flex items-center gap-1 shadow-2xs"
+                            className="px-2.5 py-1 rounded-md bg-white dark:bg-[#1e263a] border border-slate-200 dark:border-white/[0.12] hover:border-[var(--accent)] text-[var(--accent)] font-semibold text-xs flex items-center gap-1 shadow-2xs cursor-pointer"
                           >
                             <Link2 className="w-3 h-3" />
                             <span>Link Catalyst</span>
@@ -646,8 +662,8 @@ export function TradeDetailModal({
 
           {/* 5. SCREENSHOT (WITH ADD / REPLACE / DELETE POST-CREATION) */}
           {(!hasMT5Screenshot || (trade.screenshot && trade.screenshot !== trade.mt5ScreenshotUrl)) && (
-            <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
                 <div className="flex items-center gap-2">
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-slate-400" />
@@ -657,9 +673,33 @@ export function TradeDetailModal({
                 {renderStatusBadge(sections.screenshot)}
               </div>
 
-              <div className="mt-3">
+              <div className="mt-3 space-y-2.5">
+                {showScreenshotDeleteConfirm && (
+                  <div className="p-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-rose-800 dark:text-rose-200">
+                      Delete this chart screenshot?
+                    </span>
+                    <div className="flex items-center gap-2 self-end sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setShowScreenshotDeleteConfirm(false)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#1e263a] text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteScreenshot}
+                        className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {trade.screenshot ? (
-                  <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950/10 dark:bg-slate-950">
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-white/[0.1] bg-slate-100/80 dark:bg-[#111622]">
                     <img 
                       src={trade.screenshot} 
                       alt="Trade Chart" 
@@ -667,7 +707,7 @@ export function TradeDetailModal({
                       referrerPolicy="no-referrer"
                     />
                     <div className="absolute top-2 right-2 flex items-center gap-2">
-                      <label className="cursor-pointer px-3 py-1.5 text-xs font-semibold bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-200 rounded-lg shadow-md hover:bg-white transition-colors flex items-center gap-1">
+                      <label className="cursor-pointer px-3 py-1.5 text-xs font-semibold bg-white/95 dark:bg-[#161c2b]/95 text-slate-800 dark:text-slate-200 rounded-lg shadow-md hover:bg-white transition-colors flex items-center gap-1 border border-slate-200/60 dark:border-white/[0.12]">
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>Replace</span>
                         <input
@@ -682,8 +722,8 @@ export function TradeDetailModal({
                       </label>
                       <button
                         type="button"
-                        onClick={handleDeleteScreenshot}
-                        className="p-1.5 text-rose-600 bg-white/95 dark:bg-slate-900/95 rounded-lg shadow-md hover:bg-rose-50 dark:hover:bg-rose-950"
+                        onClick={() => setShowScreenshotDeleteConfirm(true)}
+                        className="p-1.5 text-rose-600 bg-white/95 dark:bg-[#161c2b]/95 rounded-lg shadow-md hover:bg-rose-50 dark:hover:bg-rose-950/60 border border-slate-200/60 dark:border-white/[0.12] cursor-pointer"
                         title="Delete screenshot"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -691,10 +731,10 @@ export function TradeDetailModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-6 text-center bg-slate-50/50 dark:bg-slate-800/30">
+                  <div className="border-2 border-dashed border-slate-200 dark:border-white/[0.12] rounded-xl p-6 text-center bg-slate-50/50 dark:bg-[#141b2a]/70">
                     <label className="cursor-pointer flex flex-col items-center">
-                      <UploadCloud className="w-8 h-8 text-blue-500 mb-2" />
-                      <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                      <UploadCloud className="w-8 h-8 text-[var(--accent)] mb-2" />
+                      <span className="text-xs font-semibold text-[var(--accent)] hover:underline">
                         Add Chart Screenshot Later
                       </span>
                       <span className="text-[11px] text-slate-400 mt-0.5">
@@ -718,8 +758,8 @@ export function TradeDetailModal({
           )}
 
           {/* 6. PSYCHOLOGY */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>6. Psychology & Mindset</span>
               </h3>
@@ -731,7 +771,7 @@ export function TradeDetailModal({
                   {trade.emotions.map(em => (
                     <span 
                       key={em}
-                      className="px-2.5 py-1 text-xs rounded-full font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60"
+                      className="px-2.5 py-1 text-xs rounded-full font-medium bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]"
                     >
                       {em}
                     </span>
@@ -749,8 +789,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 7. NOTES (INLINE EDITABLE) */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>7. Market Notes & Confluences</span>
               </h3>
@@ -760,7 +800,7 @@ export function TradeDetailModal({
                   <button
                     type="button"
                     onClick={() => handleStartInlineEdit('notes')}
-                    className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="p-1 text-slate-400 hover:text-[var(--accent)] rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                     title="Edit Notes"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -793,7 +833,7 @@ export function TradeDetailModal({
                       size="sm"
                       onClick={handleSaveInlineEdit}
                       disabled={isSavingInline}
-                      className="text-xs h-7 bg-blue-600 hover:bg-blue-700 text-white"
+                      className="text-xs h-7 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                     >
                       {isSavingInline ? 'Saving...' : 'Save'}
                     </Button>
@@ -808,8 +848,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 8. MISTAKE (INLINE EDITABLE) */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>8. Mistake Analysis</span>
               </h3>
@@ -819,7 +859,7 @@ export function TradeDetailModal({
                   <button
                     type="button"
                     onClick={() => handleStartInlineEdit('mistake')}
-                    className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="p-1 text-slate-400 hover:text-[var(--accent)] rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                     title="Edit Mistake"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -852,7 +892,7 @@ export function TradeDetailModal({
                       size="sm"
                       onClick={handleSaveInlineEdit}
                       disabled={isSavingInline}
-                      className="text-xs h-7 bg-blue-600 hover:bg-blue-700 text-white"
+                      className="text-xs h-7 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                     >
                       {isSavingInline ? 'Saving...' : 'Save'}
                     </Button>
@@ -867,8 +907,8 @@ export function TradeDetailModal({
           </div>
 
           {/* 9. LEARNING (INLINE EDITABLE) */}
-          <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-white dark:bg-slate-900 shadow-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="border border-slate-200/80 dark:border-white/[0.1] rounded-2xl p-4 bg-white/85 dark:bg-[#1a2234]/85 shadow-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08]">
               <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2">
                 <span>9. Key Learning & Rule Takeaway</span>
               </h3>
@@ -878,7 +918,7 @@ export function TradeDetailModal({
                   <button
                     type="button"
                     onClick={() => handleStartInlineEdit('learning')}
-                    className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="p-1 text-slate-400 hover:text-[var(--accent)] rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                     title="Edit Learning"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -911,7 +951,7 @@ export function TradeDetailModal({
                       size="sm"
                       onClick={handleSaveInlineEdit}
                       disabled={isSavingInline}
-                      className="text-xs h-7 bg-blue-600 hover:bg-blue-700 text-white"
+                      className="text-xs h-7 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                     >
                       {isSavingInline ? 'Saving...' : 'Save'}
                     </Button>
@@ -940,7 +980,7 @@ export function TradeDetailModal({
         </div>
 
         {/* Footer with Delete and Close */}
-        <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-3.5 pb-[max(env(safe-area-inset-bottom,14px),14px)] border-t border-slate-200 dark:border-white/[0.1] bg-slate-50/75 dark:bg-[#1a2234]/85 flex items-center justify-between">
           <Button
             type="button"
             variant="ghost"
@@ -966,7 +1006,7 @@ export function TradeDetailModal({
         {/* Delete Confirmation Safety Dialog */}
         {showDeleteConfirm && (
           <div className="absolute inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
-            <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-2xl text-center">
+            <div className="w-full max-w-sm bg-white dark:bg-[#161c2b] border border-slate-200 dark:border-white/[0.12] rounded-2xl p-6 shadow-2xl text-center">
               <div className="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
                 <Trash2 className="w-5 h-5" />
               </div>

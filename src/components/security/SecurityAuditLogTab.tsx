@@ -75,7 +75,7 @@ export function SecurityAuditLogTab({ userId }: SecurityAuditLogTabProps) {
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
-            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
+            <span className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider block">
               Event Log Stream
             </span>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -119,7 +119,7 @@ export function SecurityAuditLogTab({ userId }: SecurityAuditLogTabProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search audit log entries..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)]"
             />
           </div>
 
@@ -136,7 +136,7 @@ export function SecurityAuditLogTab({ userId }: SecurityAuditLogTabProps) {
                 onClick={() => setActionFilter(f.value)}
                 className={`px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-all ${
                   actionFilter === f.value
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -151,7 +151,7 @@ export function SecurityAuditLogTab({ userId }: SecurityAuditLogTabProps) {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-xs text-slate-500 flex flex-col items-center justify-center gap-2">
-            <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
+            <RefreshCw className="w-5 h-5 animate-spin text-[var(--accent)]" />
             <span>Loading security audit records...</span>
           </div>
         ) : filteredLogs.length === 0 ? (

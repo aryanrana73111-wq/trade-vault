@@ -189,7 +189,7 @@ export const MyAlertsModal: React.FC<MyAlertsModalProps> = ({
                             onClose();
                             onSelectEvent(ev.id);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center gap-1"
+                          className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] text-xs font-semibold hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
                         >
                           <span>Detail</span>
                           <ChevronRight className="w-3 h-3" />

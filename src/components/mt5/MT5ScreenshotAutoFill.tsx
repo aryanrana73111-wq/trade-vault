@@ -377,21 +377,21 @@ export function MT5ScreenshotAutoFill({
   const currentTrade = editableTrades[selectedTradeIndex];
 
   return (
-    <Card className={cn("p-6 sm:p-7 shadow-sm border-blue-200/80 dark:border-blue-900/40 bg-gradient-to-br from-white via-white to-blue-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20 relative overflow-hidden", className)}>
+    <Card className={cn("p-6 sm:p-7 shadow-sm border-[var(--accent-border)] relative overflow-hidden", className)}>
       {/* Decorative subtle accent bar */}
-      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500" />
+      <div className="absolute top-0 left-0 right-0 h-1 bg-[var(--accent)]" />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold">
               <Camera className="w-4 h-4" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>MT5 Screenshot → Auto Fill</span>
-                <span className="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <span className="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                   AI Vision
                 </span>
               </h2>
@@ -426,7 +426,7 @@ export function MT5ScreenshotAutoFill({
           className={cn(
             "border-2 border-dashed rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center transition-all cursor-pointer group min-h-[170px]",
             isDragging 
-              ? "border-blue-500 bg-blue-50/70 dark:bg-blue-950/40 scale-[0.99]" 
+              ? "border-[var(--accent)] bg-[var(--accent-soft)] scale-[0.99]" 
               : "border-slate-200 dark:border-slate-700/80 bg-slate-50/40 dark:bg-slate-850/40 hover:bg-slate-100/60 dark:hover:bg-slate-800/60"
           )}
           onClick={() => fileInputRef.current?.click()}
@@ -438,7 +438,7 @@ export function MT5ScreenshotAutoFill({
             className="hidden"
             onChange={handleFileUpload}
           />
-          <div className="w-12 h-12 bg-blue-100 dark:bg-blue-950/80 rounded-2xl flex items-center justify-center mb-3 group-hover:scale-105 transition-transform text-blue-600 dark:text-blue-400 shadow-xs">
+          <div className="w-12 h-12 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-2xl flex items-center justify-center mb-3 group-hover:scale-105 transition-transform text-[var(--accent)] shadow-xs">
             <UploadCloud className="w-6 h-6" />
           </div>
           <div className="text-center space-y-1">
@@ -451,11 +451,11 @@ export function MT5ScreenshotAutoFill({
           </div>
           <div className="flex items-center gap-3 mt-4 text-xs font-medium text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <UploadCloud className="w-3.5 h-3.5 text-blue-500" />
+              <UploadCloud className="w-3.5 h-3.5 text-[var(--accent)]" />
               Upload MT5 Screenshot
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <Clipboard className="w-3.5 h-3.5 text-indigo-500" />
+              <Clipboard className="w-3.5 h-3.5 text-[var(--accent)]" />
               Paste from Clipboard
             </span>
           </div>
@@ -476,7 +476,7 @@ export function MT5ScreenshotAutoFill({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-blue-400 hover:text-blue-300 font-semibold"
+                  className="text-[var(--accent)] hover:underline font-semibold"
                 >
                   Change
                 </button>
@@ -507,7 +507,7 @@ export function MT5ScreenshotAutoFill({
                       type="button"
                       onClick={handleStartAnalysis}
                       disabled={isAnalyzing}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs py-2.5 px-5 shadow-sm flex items-center gap-2"
+                      className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold text-xs py-2.5 px-5 shadow-sm flex items-center gap-2"
                     >
                       {isAnalyzing ? (
                         <>
@@ -634,7 +634,7 @@ export function MT5ScreenshotAutoFill({
                       type="button"
                       onClick={() => handleStartAnalysis(true)}
                       disabled={isAnalyzing}
-                      className="text-[11px] text-slate-500 hover:text-blue-600 flex items-center gap-1"
+                      className="text-[11px] text-slate-500 hover:text-[var(--accent)] flex items-center gap-1"
                     >
                       <RefreshCw className={cn("w-3 h-3", isAnalyzing && "animate-spin")} />
                       <span>Re-analyze</span>
@@ -666,7 +666,7 @@ export function MT5ScreenshotAutoFill({
             <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-blue-500" />
+                  <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Multiple trades detected in screenshot ({editableTrades.length})
                 </span>
                 <span className="text-[11px] text-slate-400">Select trade to apply into form:</span>
@@ -680,8 +680,8 @@ export function MT5ScreenshotAutoFill({
                     className={cn(
                       "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all flex items-center gap-2",
                       selectedTradeIndex === idx
-                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                        : "bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+                        ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs"
+                        : "bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[var(--accent-border)]"
                     )}
                   >
                     <span>Trade #{idx + 1}</span>
@@ -741,7 +741,7 @@ export function MT5ScreenshotAutoFill({
           {/* Rule 11: USER REVIEW SCREEN */}
           {currentTrade && !analysisResult?.hasMarketMismatch && (
             <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
-              <div className="px-5 py-3.5 bg-gradient-to-r from-slate-50 via-blue-50/20 to-slate-50 dark:from-slate-850 dark:via-blue-950/20 dark:to-slate-850 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                     <span>MT5 Screenshot Analysis</span>
@@ -754,7 +754,7 @@ export function MT5ScreenshotAutoFill({
                   </p>
                 </div>
                 {isEditingBeforeApply && (
-                  <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-800 self-start sm:self-center">
+                  <span className="text-[11px] font-semibold text-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1 rounded-lg border border-[var(--accent-border)] self-start sm:self-center">
                     Editing Mode Active
                   </span>
                 )}
@@ -1076,7 +1076,7 @@ export function MT5ScreenshotAutoFill({
                       type="button"
                       variant="outline"
                       onClick={handleApplyAll}
-                      className="text-xs h-9 px-3 flex items-center gap-1.5 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900"
+                      className="text-xs h-9 px-3 flex items-center gap-1.5 text-[var(--accent)] border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
                     >
                       <Layers className="w-3.5 h-3.5" />
                       <span>Apply All ({editableTrades.length})</span>

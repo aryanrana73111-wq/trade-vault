@@ -57,12 +57,12 @@ export function MarketIntelligenceDrawer({ article, onClose }: MarketIntelligenc
         {/* Drawer Header */}
         <div className="p-5 border-b border-slate-800 bg-slate-950/50 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className="p-2 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <Layers className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                   Market Intelligence
                 </span>
                 <span className="text-xs text-slate-400">{article.category}</span>
@@ -106,7 +106,7 @@ export function MarketIntelligenceDrawer({ article, onClose }: MarketIntelligenc
                 href={article.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 hover:text-blue-300 border border-blue-500/30 font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] border border-[var(--accent-border)] font-medium transition-colors"
               >
                 <span>Read Original</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -117,7 +117,7 @@ export function MarketIntelligenceDrawer({ article, onClose }: MarketIntelligenc
           {/* Section 1: Why It Matters */}
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              <Info className="w-4 h-4 text-blue-400" />
+              <Info className="w-4 h-4 text-[var(--accent)]" />
               <span>Why It Matters</span>
             </div>
             <div className="p-4 bg-slate-800/40 border border-slate-700/60 rounded-xl text-xs leading-relaxed text-slate-200">
@@ -181,7 +181,7 @@ export function MarketIntelligenceDrawer({ article, onClose }: MarketIntelligenc
           {intel.evidence && intel.evidence.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                <ShieldCheck className="w-4 h-4 text-blue-400" />
+                <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
                 <span>Verified Source Evidence</span>
               </div>
               <ul className="space-y-1.5">
@@ -190,7 +190,7 @@ export function MarketIntelligenceDrawer({ article, onClose }: MarketIntelligenc
                     key={idx}
                     className="text-xs text-slate-300 flex items-start gap-2 bg-slate-950/30 p-2.5 rounded-lg border border-slate-800/60"
                   >
-                    <span className="text-blue-400 font-bold mt-0.5">•</span>
+                    <span className="text-[var(--accent)] font-bold mt-0.5">•</span>
                     <span>{point}</span>
                   </li>
                 ))}

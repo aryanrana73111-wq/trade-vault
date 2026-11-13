@@ -13,6 +13,7 @@ export interface Dashboard {
   name: string;
   currency: string;
   startingBalance: number;
+  balance?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -61,6 +62,9 @@ export interface Trade {
   pnl?: number; // Actual Profit/Loss
   rrRatio?: number; // Risk:Reward ratio calculated at entry
   rMultiple?: number; // Realized R multiple
+  
+  // Tags and Pattern Library (Phase 12)
+  tags?: string[];
   
   // Psychology additions & detailed behavioral tracking
   ruleAdherence?: number; // percentage 0-100
@@ -270,6 +274,7 @@ export interface UserProfile {
   defaultAccountType?: string;
   bio?: string;
   avatarUrl?: string;
+  rank?: string | number;
   preferences?: {
     aiSuggestions?: boolean;
     psychologyAnalysis?: boolean;
@@ -828,11 +833,25 @@ export interface FinalCompetitionReport {
   }>;
 }
 
+export type WinningCriteria =
+  | 'Profit Target'
+  | 'Highest Return at Competition End'
+  | 'Profit Target + Risk Compliance';
+
+export type TieBreakRule =
+  | 'HIGHEST_WIN_RATE'
+  | 'LOWEST_DRAWDOWN'
+  | 'MOST_TRADES'
+  | 'EARLIEST_TARGET';
+
+export type CompetitionVisibility = 'public' | 'private';
+
 export interface Arena {
   id: string;
   name: string;
   description?: string;
-  code: string; // Unique invite code
+  code: string; // Unique invite code (4-digit numeric or legacy alphanumeric)
+  visibility?: CompetitionVisibility;
   ownerId: string;
   createdAt: number;
   updatedAt: number;
@@ -847,7 +866,27 @@ export interface Arena {
   privacyMode: PrivacyMode;
   fairPlayMode: FairPlayMode;
   timezone?: string;
+  currency?: string;
   startingBalance?: number;
+  startingCapital?: number;
+  originalStartingCapital?: number;
+  winningCriteria?: WinningCriteria;
+  tieBreakRule?: TieBreakRule;
+  profitTargetPercent?: number;
+  profitTargetAmount?: number;
+  profitTargetMode?: 'percent' | 'fixed';
+  maxDrawdownPercent?: number;
+  maxDrawdownAmount?: number;
+  maxDrawdownMode?: 'percent' | 'fixed';
+  dailyDrawdownEnabled?: boolean;
+  dailyDrawdownPercent?: number;
+  dailyDrawdownAmount?: number;
+  dailyDrawdownMode?: 'percent' | 'fixed';
+  minProfitTargetPercent?: number;
+  minProfitTargetAmount?: number;
+  minProfitTargetMode?: 'percent' | 'fixed';
+  capitalRulesLockedAt?: number;
+  legacyCapitalWarning?: boolean;
   maxMembers?: number;
   minTrades?: number;
   maxTrades?: number;

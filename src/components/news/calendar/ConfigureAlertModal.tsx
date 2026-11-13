@@ -113,7 +113,7 @@ export function ConfigureAlertModal({
         <div className="p-4 bg-slate-50 dark:bg-slate-850/50 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
           <span className="text-xl">{CURRENCY_FLAGS[event.currency] || '🌐'}</span>
           <div className="flex-1 min-w-0">
-            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+            <span className="text-[11px] font-bold text-[var(--accent)]">
               {event.currency} • {event.impact} IMPACT
             </span>
             <h3 className="text-xs font-bold text-slate-900 dark:text-white truncate">
@@ -143,8 +143,8 @@ export function ConfigureAlertModal({
                   }}
                   className={`py-2 text-xs font-bold rounded-xl border transition-all ${
                     !isCustom && leadMinutes === mins
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/60'
                   }`}
                 >
                   {mins >= 60 ? '1 Hour' : `${mins} min`}
@@ -160,7 +160,7 @@ export function ConfigureAlertModal({
                 name="alert-time"
                 checked={isCustom}
                 onChange={() => setIsCustom(true)}
-                className="text-blue-600 focus:ring-blue-500"
+                className="accent-[var(--accent)] focus:ring-[var(--accent-ring)]"
               />
               <label htmlFor="custom-time-radio" className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                 Custom minutes prior:
@@ -176,7 +176,7 @@ export function ConfigureAlertModal({
                 }}
                 onFocus={() => setIsCustom(true)}
                 placeholder="e.g. 45"
-                className="w-20 px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                className="w-20 px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
               />
             </div>
           </div>
@@ -189,7 +189,7 @@ export function ConfigureAlertModal({
             <div className="space-y-2">
               <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 cursor-pointer">
                 <div className="flex items-center gap-2.5">
-                  <Monitor className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <Monitor className="w-4 h-4 text-[var(--accent)]" />
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white block">In-App Live Alert</span>
                     <span className="text-[11px] text-slate-500">Displays prominent banner and audio ping inside TradeVault</span>
@@ -199,7 +199,7 @@ export function ConfigureAlertModal({
                   type="checkbox"
                   checked={inAppEnabled}
                   onChange={(e) => setInAppEnabled(e.target.checked)}
-                  className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  className="rounded accent-[var(--accent)] focus:ring-[var(--accent-ring)] h-4 w-4"
                 />
               </label>
 
@@ -215,7 +215,7 @@ export function ConfigureAlertModal({
                   type="checkbox"
                   checked={browserEnabled}
                   onChange={(e) => setBrowserEnabled(e.target.checked)}
-                  className="rounded text-blue-600 focus:ring-blue-500 h-4 w-4"
+                  className="rounded accent-[var(--accent)] focus:ring-[var(--accent-ring)] h-4 w-4"
                 />
               </label>
             </div>
@@ -254,7 +254,7 @@ export function ConfigureAlertModal({
             <button
               type="button"
               onClick={handleSave}
-              className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] shadow-xs transition-colors"
             >
               <Check className="w-3.5 h-3.5" />
               <span>{existingAlert ? 'Update Alert' : 'Set Alert'}</span>

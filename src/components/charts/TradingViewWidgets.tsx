@@ -161,7 +161,7 @@ export function TradingViewMarketSummary({
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#0b0f19]/80 backdrop-blur-xs z-10">
           <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-400">
-            <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
             <span>Loading Market Summary...</span>
           </div>
         </div>
@@ -288,11 +288,11 @@ export function TradingViewMarketOverview({
     >
       <div className="px-5 py-3.5 border-b border-white/[0.06] bg-slate-900/60 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <BarChart3 className="w-4 h-4 text-blue-400" />
+          <BarChart3 className="w-4 h-4 text-[var(--accent)]" />
           <h3 className="font-bold text-sm text-white tracking-wide">Market Overview</h3>
           <span className="text-[11px] text-slate-400 hidden sm:inline">• Indices, Tech Stocks & Crypto</span>
         </div>
-        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold">
+        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] font-semibold">
           Official Feed
         </span>
       </div>
@@ -301,7 +301,7 @@ export function TradingViewMarketOverview({
 
       {isLoading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f19]/85 backdrop-blur-xs z-10">
-          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-3" />
+          <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mb-3" />
           <span className="text-xs font-semibold text-slate-300">Loading Market Overview...</span>
         </div>
       )}
@@ -314,7 +314,7 @@ export function TradingViewMarketOverview({
           <button
             type="button"
             onClick={handleRetry}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-lg"
+            className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-lg"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry Connection</span>

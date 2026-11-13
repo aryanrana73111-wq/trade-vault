@@ -87,7 +87,7 @@ export function MT5AccountCard({
       {/* Top Details & Status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold">
             <Zap className="w-5 h-5" />
           </div>
           <div>
@@ -97,7 +97,7 @@ export function MT5AccountCard({
                 account.status === 'connected'
                   ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                   : account.status === 'syncing'
-                  ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] animate-pulse'
                   : 'bg-slate-800 text-slate-400 border border-slate-700'
               }`}>
                 {account.status}
@@ -106,7 +106,7 @@ export function MT5AccountCard({
                 {account.connectionType}
               </span>
               {(account.challengeStartingBalance || account.startingBalance) && (
-                <span className="text-[10px] font-mono bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded" title="Original Challenge Size (Metadata Only)">
+                <span className="text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] px-1.5 py-0.5 rounded" title="Original Challenge Size (Metadata Only)">
                   Challenge Size: {formatCurrency(account.challengeStartingBalance || account.startingBalance || 0)}
                 </span>
               )}
@@ -116,7 +116,7 @@ export function MT5AccountCard({
               <span>•</span>
               <span className="text-slate-300">{account.server}</span>
               <span>•</span>
-              <span className="text-blue-400">Acc: {account.accountNumber}</span>
+              <span className="text-[var(--accent)]">Acc: {account.accountNumber}</span>
               {account.currency && (
                 <>
                   <span>•</span>
@@ -137,7 +137,7 @@ export function MT5AccountCard({
             className="h-8 px-3 text-xs font-semibold gap-1.5 bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 disabled:opacity-50"
             title="Synchronize trades now"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-blue-400' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-[var(--accent)]' : ''}`} />
             <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
           </Button>
 
@@ -178,8 +178,8 @@ export function MT5AccountCard({
 
       {/* Sync Feedback Alert */}
       {syncFeedback && (
-        <div className="p-2.5 bg-blue-950/30 border border-blue-900/50 rounded-xl text-xs text-blue-300 flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+        <div className="p-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl text-xs text-slate-100 flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
           <span>{syncFeedback}</span>
         </div>
       )}

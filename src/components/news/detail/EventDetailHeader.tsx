@@ -76,7 +76,7 @@ export function EventDetailHeader({
       case 'Cancelled':
         return 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-rose-200 dark:border-rose-900/60';
       default:
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-900/60';
+        return 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent-border)]';
     }
   };
 
@@ -89,7 +89,7 @@ export function EventDetailHeader({
           onClick={onBackToCalendar}
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <ArrowLeft className="w-4 h-4 text-[var(--accent)]" />
           <span>Back to Calendar</span>
         </button>
 
@@ -101,8 +101,8 @@ export function EventDetailHeader({
               onClick={onAddToCommandCenter}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
                 isInCommandCenter
-                  ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
               }`}
               title={isInCommandCenter ? 'In Command Center' : 'Add to Command Center'}
             >
@@ -134,8 +134,8 @@ export function EventDetailHeader({
             onClick={onToggleWatchlist}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
               isWatchlisted
-                ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-2xs'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
             }`}
             title={isWatchlisted ? 'Saved to Watchlist' : 'Save Event'}
           >
@@ -199,7 +199,7 @@ export function EventDetailHeader({
               href={event.sourceUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors"
             >
               <span>Official Release Portal</span>
               <ExternalLink className="w-3.5 h-3.5" />

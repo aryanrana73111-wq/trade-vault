@@ -2,15 +2,18 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Card, Input, Label, Textarea, Badge } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { useData } from '@/contexts/DataContext';
 import { getSettings } from '@/lib/settings';
 import { Trade, Market, Direction, Session, Emotion, Timeframe, MarketCondition, Strategy } from '@/types';
 import { cn, formatCurrency } from '@/lib/utils';
 import { calculateTradeMetrics } from '@/lib/calculations';
 import { compressImageToDataUrl } from '@/lib/avatarStorage';
-import { UploadCloud, CheckCircle2, X, AlertTriangle, Newspaper, Swords, Trophy, Zap, Plus, Sparkles, RefreshCw, Layers, Sliders, Info, HelpCircle, Lock } from 'lucide-react';
+import { UploadCloud, CheckCircle2, X, AlertTriangle, Newspaper, Swords, Trophy, Zap, Plus, Sparkles, RefreshCw, Layers, Sliders, Info, HelpCircle, Lock, Tag, CheckSquare } from 'lucide-react';
 import { format } from 'date-fns';
 import { NEWS_EVENTS } from '@/data/newsIntelligenceData';
+import { STANDARD_TRADE_TAGS } from '@/data/tradeTags';
+import { DEFAULT_PRE_TRADE_CHECKLIST, DEFAULT_POST_TRADE_CHECKLIST } from '@/data/tradeChecklists';
 import { useArena } from '@/contexts/ArenaContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { addCompetitionTrade } from '@/lib/arenaService';
@@ -31,6 +34,8 @@ import {
   getAcknowledgedMilestones, 
   setAcknowledgedMilestones 
 } from '@/lib/milestoneAnalytics';
+import { PageHeader } from '@/components/navigation/PageHeader';
+import { useNavigationHistory } from '@/contexts/NavigationHistoryContext';
 
 // Feature Flags: Currently locked as requested for upcoming release
 const IS_MT5_CONNECTOR_LOCKED = true;
@@ -44,25 +49,28 @@ export interface AddTradeProps {
 
 export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps = {}) {
   const navigate = useNavigate();
+  const { setUnsavedChanges } = useNavigationHistory();
   const { trades = [], strategies: rawStrategies, saveTrade } = useData();
   const [strategies, setStrategies] = useState<Strategy[]>([]);
   
   const [formData, setFormData] = useState(() => {
     const s = getSettings();
+    const fallbackMarket = s.strategyDefaults.markets?.split(',')[0]?.trim() || '';
+    const fallbackTimeframe = s.strategyDefaults.timeframes?.split(',')[0]?.trim() || '';
     return {
       date: format(new Date(), 'yyyy-MM-dd'),
       time: format(new Date(), 'HH:mm'),
-      market: (s.entryPreferences.market || '') as Market,
+      market: (s.entryPreferences.market || fallbackMarket || '') as Market,
       direction: (s.entryPreferences.direction || 'BUY') as Direction,
       entry: '',
       stopLoss: '',
       takeProfit: '',
       positionSize: '',
       risk: '',
-      riskPercent: s.entryPreferences.risk || s.risk.defaultRisk.toString(),
-      strategy: s.entryPreferences.strategy || '',
-      session: (s.entryPreferences.session || '') as Session,
-      timeframe: (s.entryPreferences.timeframe || '') as Timeframe,
+      riskPercent: s.entryPreferences.risk || s.strategyDefaults.risk || s.risk.defaultRisk.toString(),
+      strategy: s.entryPreferences.strategy || s.strategyDefaults.strategy || '',
+      session: (s.entryPreferences.session || s.strategyDefaults.session || '') as Session,
+      timeframe: (s.entryPreferences.timeframe || fallbackTimeframe || '') as Timeframe,
       marketCondition: '' as MarketCondition,
       emotions: [] as Emotion[],
       setupQuality: undefined as 'A+' | 'B' | 'C' | undefined,
@@ -99,8 +107,11 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
   const [otherEmotion, setOtherEmotion] = useState('');
   const [showToast, setShowToast] = useState(false);
   const [checklistState, setChecklistState] = useState<Record<string, boolean>>({});
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [customTagInput, setCustomTagInput] = useState('');
   const [prefilledFromCalculator, setPrefilledFromCalculator] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const location = useLocation();
 
   const [entryMode, setEntryMode] = useState<'manual' | 'mt5'>(() => {
@@ -110,9 +121,16 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
     return 'manual';
   });
 
-  const { user } = useAuth();
+  const { user, activeDashboard } = useAuth();
   const { arenas } = useArena();
   const [selectedCompetitionIds, setSelectedCompetitionIds] = useState<string[]>([]);
+  const [userSettings, setUserSettings] = useState(() => getSettings());
+
+  useEffect(() => {
+    const syncSettings = () => setUserSettings(getSettings());
+    window.addEventListener('tradevault_settings_updated', syncSettings);
+    return () => window.removeEventListener('tradevault_settings_updated', syncSettings);
+  }, []);
 
   // MT5 Screenshot & Provenance State
   const [mt5ScreenshotUrl, setMt5ScreenshotUrl] = useState<string>('');
@@ -157,6 +175,23 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
   const activeCompetitions = useMemo(() => {
     return arenas.filter(a => a.status === 'active' || (!a.status && (a as any).isLive !== false));
   }, [arenas]);
+
+  // Track unsaved trade form changes for Smart Back Protection
+  const isFormDirty = Boolean(
+    formData.entry || 
+    formData.stopLoss || 
+    formData.takeProfit || 
+    formData.notes || 
+    formData.positionSize ||
+    formData.pnl
+  );
+
+  useEffect(() => {
+    if (!isModal) {
+      setUnsavedChanges(isFormDirty);
+    }
+    return () => setUnsavedChanges(false);
+  }, [isFormDirty, isModal, setUnsavedChanges]);
 
   useEffect(() => {
     if (location.state?.prefill) {
@@ -206,6 +241,63 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
     }
     return null;
   }, [selectedStrategyObj, formData.risk]);
+
+  // Settings-backed Risk & Schedule Guardrails (non-blocking visual reminders)
+  const settingsGuardrailWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    const s = userSettings;
+    const plannedRiskPct = parseFloat(formData.riskPercent || '0');
+    const plannedRiskAmt = parseFloat(formData.risk || '0');
+    const accountBase = activeDashboard?.startingBalance && activeDashboard.startingBalance > 0
+      ? activeDashboard.startingBalance
+      : 10000;
+    const effectiveRiskPct = plannedRiskPct > 0
+      ? plannedRiskPct
+      : (plannedRiskAmt > 0 ? (plannedRiskAmt / accountBase) * 100 : 0);
+
+    if (s.notifications?.riskLimit && s.risk.defaultRisk > 0 && effectiveRiskPct > s.risk.defaultRisk) {
+      warnings.push(`Planned risk (${effectiveRiskPct.toFixed(2)}%) exceeds your default per-trade limit (${s.risk.defaultRisk}%).`);
+    }
+
+    const targetDate = formData.date || format(new Date(), 'yyyy-MM-dd');
+    const sameDayTrades = trades.filter(t => {
+      try {
+        return format(new Date(t.date), 'yyyy-MM-dd') === targetDate;
+      } catch {
+        return false;
+      }
+    });
+
+    if (s.notifications?.overtrading && s.risk.maxTradesPerDay > 0 && sameDayTrades.length >= s.risk.maxTradesPerDay) {
+      warnings.push(`Daily trade count (${sameDayTrades.length}) has reached your max trades/day guardrail (${s.risk.maxTradesPerDay}).`);
+    }
+
+    if (s.notifications?.dailyLoss && s.risk.maxDailyRisk > 0) {
+      const realizedDayLoss = sameDayTrades.reduce((acc, t) => acc + ((t.pnl || 0) < 0 ? Math.abs(t.pnl || 0) : 0), 0);
+      const dayLossPct = (realizedDayLoss / accountBase) * 100;
+      if (dayLossPct + effectiveRiskPct > s.risk.maxDailyRisk) {
+        warnings.push(`Day loss + planned risk (${(dayLossPct + effectiveRiskPct).toFixed(2)}%) exceeds Max Daily Risk (${s.risk.maxDailyRisk}%).`);
+      }
+    }
+
+    if (formData.date) {
+      try {
+        const weekday = format(new Date(`${formData.date}T12:00`), 'EEEE');
+        const daySchedule = s.schedule?.[weekday];
+        if (daySchedule) {
+          if (!daySchedule.enabled) {
+            warnings.push(`Trading Schedule reminder: ${weekday} is marked as an inactive trading day.`);
+          } else if (formData.time && (formData.time < daySchedule.start || formData.time > daySchedule.end)) {
+            warnings.push(`Trading Schedule reminder: ${formData.time} is outside your ${weekday} window (${daySchedule.start}–${daySchedule.end}).`);
+          }
+        }
+      } catch {
+        // Ignore invalid date strings while typing
+      }
+    }
+
+    return warnings;
+  }, [userSettings, formData.riskPercent, formData.risk, formData.date, formData.time, trades, activeDashboard]);
 
   // Auto Calculations
   const [calc, setCalc] = useState({
@@ -581,6 +673,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
   const handleSubmit = async (e: React.FormEvent, addAnother = false) => {
     e.preventDefault();
     if (isSubmitting) return;
+    setSubmitError(null);
     setIsSubmitting(true);
 
     
@@ -597,9 +690,14 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
     }
     
     let ruleAdherence: number | undefined = undefined;
-    if (selectedStrategyObj && selectedStrategyObj.checklist.length > 0) {
-      const completed = Object.values(checklistState).filter(Boolean).length;
-      ruleAdherence = Math.round((completed / selectedStrategyObj.checklist.length) * 100);
+    const applicableChecklistIds = [
+      ...DEFAULT_PRE_TRADE_CHECKLIST.map(item => item.id),
+      ...(formData.result && formData.result !== 'PENDING' ? DEFAULT_POST_TRADE_CHECKLIST.map(item => item.id) : []),
+      ...(selectedStrategyObj?.checklist ? selectedStrategyObj.checklist.map(item => item.id) : [])
+    ];
+    if (applicableChecklistIds.length > 0) {
+      const completed = applicableChecklistIds.filter(id => checklistState[id]).length;
+      ruleAdherence = Math.round((completed / applicableChecklistIds.length) * 100);
     }
 
     // Parse date and time to timestamp
@@ -662,6 +760,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
       rMultiple: finalPnl && parseFloat(formData.risk) > 0 ? finalPnl / parseFloat(formData.risk) : undefined,
       ruleAdherence,
       checklistState,
+      tags: selectedTags,
       newsEventId: formData.newsEventId || undefined,
       newsEventName: formData.newsEventName || undefined,
       newsImpact: (formData.newsImpact as 'LOW' | 'MEDIUM' | 'HIGH') || undefined,
@@ -769,7 +868,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
     } catch (error: any) {
       console.error('Error saving trade:', error);
       setIsSubmitting(false);
-      alert(error.message || 'Failed to save trade.');
+      setSubmitError(error.message || 'Failed to save trade. Please review your entry and try again.');
     }
   };
 
@@ -853,20 +952,39 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
           </button>
         </div>
       ) : (
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Add New Trade</h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">Document your trade details thoroughly.</p>
-        </div>
+        <PageHeader
+          title="Add New Trade"
+          subtitle="Document your trade details thoroughly with risk parameters, tags, and execution checks."
+          fallbackPath="/dashboard"
+          badge="Log Entry"
+        />
       )}
 
 
-          {prefilledFromCalculator && (
-        <div className="mb-6 p-4 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl flex items-center justify-between text-xs text-blue-900 dark:text-blue-100 animate-in fade-in duration-150 shadow-sm">
+      {submitError && (
+        <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl flex items-center justify-between text-xs text-rose-800 dark:text-rose-200">
           <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+            <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 flex-shrink-0" />
+            <span className="font-medium">{submitError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSubmitError(null)}
+            className="p-1 rounded-md text-rose-500 hover:text-rose-700 dark:hover:text-rose-300"
+            title="Dismiss"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {prefilledFromCalculator && (
+        <div className="mb-6 p-4 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl flex items-center justify-between text-xs text-slate-900 dark:text-slate-100 animate-in fade-in duration-150 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-[var(--accent)] flex-shrink-0" />
             <div>
               <span className="font-bold block">Pre-filled from Risk Calculator</span>
-              <span className="text-blue-700 dark:text-blue-300">
+              <span className="text-slate-600 dark:text-slate-300">
                 Loaded {formData.market} ({formData.direction}) • Entry: {formData.entry} • SL: {formData.stopLoss} • Position: {formData.positionSize} • Risk: {formData.risk}
               </span>
             </div>
@@ -874,7 +992,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
           <button
             type="button"
             onClick={() => setPrefilledFromCalculator(false)}
-            className="p-1 rounded-md text-blue-500 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+            className="p-1 rounded-md text-[var(--accent)] hover:bg-[var(--accent-soft)]"
             title="Dismiss"
           >
             <X className="w-4 h-4" />
@@ -887,7 +1005,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
 
 
         {/* Date & Time */}
-        <Card className="p-8 shadow-sm">
+        <PremiumCard tone="blue" striped glow className="p-6 sm:p-8">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200/80 dark:border-white/[0.08] pb-2">Trade Date & Time</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
@@ -905,10 +1023,10 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               <Input type="time" name="time" value={formData.time} onChange={handleInputChange} />
             </div>
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Market & Direction */}
-        <Card className="p-8 shadow-sm">
+        <PremiumCard tone="purple" striped glow className="p-6 sm:p-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -970,11 +1088,11 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </div>
             </div>
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Trade Parameters & Calculations */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <Card className="p-8 shadow-sm lg:col-span-2">
+          <PremiumCard tone="blue" striped glow className="p-6 sm:p-8 lg:col-span-2">
             <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200/80 dark:border-white/[0.08] pb-2">Execution Details</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               
@@ -988,17 +1106,17 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
 
                 {/* 7, 8, 9. Historical price suggestion UX */}
                 {isFetchingHistoricalPrice && (
-                  <p className="text-[11px] text-blue-600 dark:text-blue-400 flex items-center gap-1.5 animate-pulse pt-1">
+                  <p className="text-[11px] text-[var(--accent)] flex items-center gap-1.5 animate-pulse pt-1">
                     <RefreshCw className="w-3 h-3 animate-spin" />
                     <span>Fetching historical price...</span>
                   </p>
                 )}
 
                 {historicalQuote && (
-                  <div className="p-2.5 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/30 text-xs space-y-1.5 mt-1.5">
+                  <div className="p-2.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-xs space-y-1.5 mt-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
                         {historicalQuote.isMarketClosed 
                           ? 'Market closed at selected time' 
                           : (historicalQuote.exactMatch ? 'Suggested from historical market data' : 'Nearest available market price')}
@@ -1006,7 +1124,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                       <button
                         type="button"
                         onClick={handleManualFetchHistoricalPrice}
-                        className="p-1 text-slate-400 hover:text-blue-600 rounded-md transition-colors"
+                        className="p-1 text-slate-400 hover:text-[var(--accent)] rounded-md transition-colors"
                         title="Re-fetch price"
                       >
                         <RefreshCw className={cn("w-3 h-3", isFetchingHistoricalPrice && "animate-spin")} />
@@ -1038,14 +1156,14 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                             setFieldSources(prev => ({ ...prev, entry: 'historical_quote' }));
                           }
                         }}
-                        className="h-6 px-2 text-[10px] font-bold text-blue-600 border-blue-300 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/60"
+                        className="h-6 px-2 text-[10px] font-bold text-[var(--accent)] border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
                       >
                         Apply Price
                       </Button>
                     </div>
 
                     {!historicalQuote.exactMatch && historicalQuote.offsetSeconds > 0 && (
-                      <div className="text-[10px] text-amber-700 dark:text-amber-400 pt-1 border-t border-blue-200/50 dark:border-blue-900/40">
+                      <div className="text-[10px] text-amber-700 dark:text-amber-400 pt-1 border-t border-[var(--accent-border)]">
                         Requested: {formData.time || '12:00'} • Price timestamp: {historicalQuote.formattedTimeUsed?.slice(11, 16) || 'Nearest'} • Diff: {historicalQuote.offsetSeconds}s
                       </div>
                     )}
@@ -1125,14 +1243,14 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 </div>
               </div>
             )}
-          </Card>
+          </PremiumCard>
 
           {/* 12. Auto Calculations Card (Live, comprehensive metrics) */}
-          <Card className="p-6 shadow-sm bg-slate-900/95 dark:bg-slate-900/80 border-slate-700/50 backdrop-blur-md text-white flex flex-col justify-between">
+          <PremiumCard tone="teal" striped glow className="p-6 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-4 border-b border-slate-800 pb-2">
+              <div className="flex items-center justify-between mb-4 border-b border-slate-800/60 dark:border-white/[0.08] pb-2">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Live Calculations</h3>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-400 border border-teal-500/30">
                   Dynamic
                 </span>
               </div>
@@ -1141,51 +1259,51 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 <div>
                   <p className="text-slate-400 text-xs mb-0.5">Risk : Reward</p>
                   <div className="text-2xl font-light">
-                    1 : <span className="font-bold text-white">{calc.rrRatio > 0 ? calc.rrRatio : '-'}</span>
+                    1 : <span className="font-bold text-slate-900 dark:text-white">{calc.rrRatio > 0 ? calc.rrRatio : '-'}</span>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-3">
+                <div className="pt-3 border-t border-slate-200/40 dark:border-slate-800/80 grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-slate-400 text-xs mb-0.5">Pot. Loss</p>
-                    <p className="text-base font-semibold text-rose-400">{calc.potentialLoss > 0 ? formatCurrency(calc.potentialLoss) : '-'}</p>
+                    <p className="text-base font-semibold text-rose-500 dark:text-rose-400">{calc.potentialLoss > 0 ? formatCurrency(calc.potentialLoss) : '-'}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 text-xs mb-0.5">Pot. Profit</p>
-                    <p className="text-base font-semibold text-emerald-400">{calc.potentialProfit > 0 ? formatCurrency(calc.potentialProfit) : '-'}</p>
+                    <p className="text-base font-semibold text-emerald-500 dark:text-emerald-400">{calc.potentialProfit > 0 ? formatCurrency(calc.potentialProfit) : '-'}</p>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
+                <div className="pt-3 border-t border-slate-200/40 dark:border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <p className="text-slate-400 mb-0.5">Stop Distance</p>
-                    <p className="font-mono font-medium text-slate-200">{stopDistance > 0 ? `${stopDistance} pts` : '-'}</p>
+                    <p className="font-mono font-medium text-slate-800 dark:text-slate-200">{stopDistance > 0 ? `${stopDistance} pts` : '-'}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 mb-0.5">Target Distance</p>
-                    <p className="font-mono font-medium text-slate-200">{targetDistance > 0 ? `${targetDistance} pts` : '-'}</p>
+                    <p className="font-mono font-medium text-slate-800 dark:text-slate-200">{targetDistance > 0 ? `${targetDistance} pts` : '-'}</p>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
+                <div className="pt-3 border-t border-slate-200/40 dark:border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <p className="text-slate-400 mb-0.5">Position Size</p>
-                    <p className="font-mono font-medium text-slate-200">{formData.positionSize ? `${formData.positionSize} lots` : '-'}</p>
+                    <p className="font-mono font-medium text-slate-800 dark:text-slate-200">{formData.positionSize ? `${formData.positionSize} lots` : '-'}</p>
                   </div>
                   <div>
                     <p className="text-slate-400 mb-0.5">Realized R</p>
-                    <p className={cn("font-mono font-bold", realizedRMultiple !== null && realizedRMultiple > 0 ? "text-emerald-400" : (realizedRMultiple !== null && realizedRMultiple < 0 ? "text-rose-400" : "text-slate-400"))}>
+                    <p className={cn("font-mono font-bold", realizedRMultiple !== null && realizedRMultiple > 0 ? "text-emerald-500 dark:text-emerald-400" : (realizedRMultiple !== null && realizedRMultiple < 0 ? "text-rose-500 dark:text-rose-400" : "text-slate-400"))}>
                       {realizedRMultiple !== null ? `${realizedRMultiple > 0 ? '+' : ''}${realizedRMultiple}R` : '-'}
                     </p>
                   </div>
                 </div>
               </div>
             </div>
-          </Card>
+          </PremiumCard>
         </div>
 
         {/* Strategy & Context */}
-        <Card className="p-8 shadow-sm">
+        <PremiumCard tone="purple" striped glow className="p-6 sm:p-8">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200/80 dark:border-white/[0.08] pb-2">Context & Strategy</h3>
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1196,7 +1314,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                     name="strategy" 
                     value={formData.strategy} 
                     onChange={handleInputChange} 
-                    className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   >
                     <option value="">Select Strategy...</option>
                     {strategies.map(s => (
@@ -1211,21 +1329,21 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-2">
                   <Label className="text-xs text-slate-500 font-semibold">Session</Label>
-                  <select name="session" value={formData.session} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <select name="session" value={formData.session} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]">
                     <option value="" disabled>Select...</option>
                     {['Asian', 'London', 'New York', 'Sydney'].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs text-slate-500 font-semibold">Timeframe</Label>
-                  <select name="timeframe" value={formData.timeframe} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <select name="timeframe" value={formData.timeframe} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]">
                     <option value="" disabled>Select...</option>
                     {['1m', '3m', '5m', '15m', '30m', '1H', '4H', 'Daily', 'Other'].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs text-slate-500 font-semibold">Condition</Label>
-                  <select name="marketCondition" value={formData.marketCondition} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <select name="marketCondition" value={formData.marketCondition} onChange={handleInputChange} className="flex h-11 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]">
                     <option value="" disabled>Select...</option>
                     {['Trending', 'Ranging', 'Breakout', 'Reversal', 'Choppy', 'Other'].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
@@ -1233,11 +1351,163 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </div>
             </div>
 
+            {/* Trade Tags & Setup Patterns (Phase 12) */}
+            <div className="p-5 bg-slate-50/70 dark:bg-slate-800/50 border border-slate-200/80 dark:border-white/[0.08] rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  Setup Tags & Patterns
+                </Label>
+                <span className="text-[11px] text-slate-500">
+                  {selectedTags.length} selected
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {STANDARD_TRADE_TAGS.map(tag => {
+                  const isSelected = selectedTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTags(prev => 
+                          isSelected ? prev.filter(t => t !== tag) : [...prev, tag]
+                        );
+                      }}
+                      className={cn(
+                        "text-xs px-2.5 py-1 rounded-lg border font-medium transition-all cursor-pointer",
+                        isSelected
+                          ? "bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[var(--accent)]"
+                      )}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+                {selectedTags.filter(t => !STANDARD_TRADE_TAGS.includes(t as any)).map(customTag => (
+                  <span
+                    key={customTag}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] font-medium"
+                  >
+                    {customTag}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTags(prev => prev.filter(t => t !== customTag))}
+                      className="hover:opacity-75"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              {/* Add custom tag */}
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  placeholder="Add custom pattern tag..."
+                  value={customTagInput}
+                  onChange={(e) => setCustomTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const trimmed = customTagInput.trim();
+                      if (trimmed && !selectedTags.includes(trimmed)) {
+                        setSelectedTags(prev => [...prev, trimmed]);
+                        setCustomTagInput('');
+                      }
+                    }
+                  }}
+                  className="flex-1 text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const trimmed = customTagInput.trim();
+                    if (trimmed && !selectedTags.includes(trimmed)) {
+                      setSelectedTags(prev => [...prev, trimmed]);
+                      setCustomTagInput('');
+                    }
+                  }}
+                  disabled={!customTagInput.trim()}
+                  className="text-xs h-8 px-2.5"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add
+                </Button>
+              </div>
+            </div>
+
+            {/* Pre-Trade Checklist (Phase 9) */}
+            <div className="p-5 bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/[0.08] rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CheckSquare className="w-4 h-4 text-emerald-500" />
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Pre-Trade Checklist</h4>
+                </div>
+                <span className="text-xs font-medium text-slate-500 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                  {DEFAULT_PRE_TRADE_CHECKLIST.filter(i => checklistState[i.id]).length} / {DEFAULT_PRE_TRADE_CHECKLIST.length} completed
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {DEFAULT_PRE_TRADE_CHECKLIST.map(item => (
+                  <label key={item.id} className="flex items-start gap-2.5 cursor-pointer p-1.5 rounded-lg hover:bg-slate-100/50 dark:hover:bg-slate-700/30">
+                    <input 
+                      type="checkbox" 
+                      className="peer sr-only"
+                      checked={checklistState[item.id] || false}
+                      onChange={(e) => setChecklistState(prev => ({ ...prev, [item.id]: e.target.checked }))}
+                    />
+                    <div className="w-4 h-4 mt-0.5 border-2 border-slate-300 dark:border-slate-600 rounded peer-checked:bg-emerald-600 peer-checked:border-emerald-600 transition-colors flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100" />
+                    </div>
+                    <span className={cn("text-xs leading-snug transition-colors", checklistState[item.id] ? "text-slate-400 dark:text-slate-500 line-through" : "text-slate-700 dark:text-slate-200")}>
+                      {item.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Post-Trade Checklist (Phase 9 - shown for closed trades) */}
+            {formData.result && formData.result !== 'PENDING' && (
+              <div className="p-5 bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/[0.08] rounded-xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[var(--accent)]" />
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Post-Trade Review Checklist</h4>
+                  </div>
+                  <span className="text-xs font-medium text-slate-500 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                    {DEFAULT_POST_TRADE_CHECKLIST.filter(i => checklistState[i.id]).length} / {DEFAULT_POST_TRADE_CHECKLIST.length} completed
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {DEFAULT_POST_TRADE_CHECKLIST.map(item => (
+                    <label key={item.id} className="flex items-start gap-2.5 cursor-pointer p-1.5 rounded-lg hover:bg-slate-100/50 dark:hover:bg-slate-700/30">
+                      <input 
+                        type="checkbox" 
+                        className="peer sr-only"
+                        checked={checklistState[item.id] || false}
+                        onChange={(e) => setChecklistState(prev => ({ ...prev, [item.id]: e.target.checked }))}
+                      />
+                      <div className="w-4 h-4 mt-0.5 border-2 border-slate-300 dark:border-slate-600 rounded peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] transition-colors flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100" />
+                      </div>
+                      <span className={cn("text-xs leading-snug transition-colors", checklistState[item.id] ? "text-slate-400 dark:text-slate-500 line-through" : "text-slate-700 dark:text-slate-200")}>
+                        {item.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {selectedStrategyObj && selectedStrategyObj.checklist.length > 0 && (
               <div className="p-5 bg-slate-50/60 dark:bg-slate-800/40 border border-slate-200/80 dark:border-white/[0.08] backdrop-blur-xs rounded-xl">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Strategy Checklist</h4>
-                  <span className="text-xs font-medium text-slate-500 bg-white px-2 py-1 rounded-md border border-slate-200">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Strategy Specific Checklist</h4>
+                  <span className="text-xs font-medium text-slate-500 bg-white dark:bg-slate-900 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700">
                     {Object.values(checklistState).filter(Boolean).length} / {selectedStrategyObj.checklist.length} completed
                   </span>
                 </div>
@@ -1251,10 +1521,10 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                           checked={checklistState[item.id] || false}
                           onChange={(e) => setChecklistState(prev => ({ ...prev, [item.id]: e.target.checked }))}
                         />
-                        <div className="w-5 h-5 border-2 border-slate-300 rounded peer-checked:bg-blue-600 peer-checked:border-blue-600 transition-colors"></div>
+                        <div className="w-5 h-5 border-2 border-slate-300 dark:border-slate-600 rounded peer-checked:bg-[var(--accent)] peer-checked:border-[var(--accent)] transition-colors"></div>
                         <CheckCircle2 className="absolute w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none" />
                       </div>
-                      <span className={cn("text-sm transition-colors", checklistState[item.id] ? "text-slate-400 line-through" : "text-slate-700")}>
+                      <span className={cn("text-sm transition-colors", checklistState[item.id] ? "text-slate-400 line-through" : "text-slate-700 dark:text-slate-200")}>
                         {item.text}
                       </span>
                     </label>
@@ -1267,7 +1537,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
             <div className="space-y-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Newspaper className="w-3.5 h-3.5 text-blue-500" />
+                  <Newspaper className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Economic News Catalyst (Optional)
                 </Label>
                 {formData.newsEventName && (
@@ -1302,7 +1572,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                     }));
                   }
                 }}
-                className="flex h-11 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-200"
+                className="flex h-11 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] text-slate-800 dark:text-slate-200"
               >
                 <option value="">No News Catalyst (Technical / Discretionary)</option>
                 {NEWS_EVENTS.map(ev => (
@@ -1313,8 +1583,8 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </select>
 
               {formData.newsEventName && (
-                <p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
-                  Trade will be linked to "{formData.newsEventName}" in News Intelligence & Behavioral Diagnostics.
+                <p className="text-[11px] text-[var(--accent)] font-medium">
+                  Trade will be linked to &quot;{formData.newsEventName}&quot; in News Intelligence & Behavioral Diagnostics.
                 </p>
               )}
             </div>
@@ -1405,12 +1675,12 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </div>
             </div>
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Entry & Exit Screenshots */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* 1st: Entry Screenshot */}
-          <Card className="p-6 sm:p-8 shadow-sm">
+          <PremiumCard tone="grey" striped glow className="p-6 sm:p-8">
             <div className="flex items-center justify-between mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1431,7 +1701,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 <img src={formData.screenshot} alt="Entry Screenshot" className="w-full h-auto object-contain max-h-[300px] mx-auto" />
                 <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-all duration-200 flex flex-wrap items-center justify-center gap-2.5 p-4 z-10">
                   <Label htmlFor="entry-screenshot-upload" className="cursor-pointer bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-700 shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105 border border-slate-200 dark:border-slate-700">
-                    <RefreshCw className="w-3.5 h-3.5 text-blue-500" />
+                    <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)]" />
                     <span>Replace</span>
                   </Label>
                   <button 
@@ -1445,7 +1715,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                         }));
                       }
                     }} 
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
+                    className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-transform hover:scale-105"
                     title="Move to Extra Images / Trade Receipts"
                   >
                     <Layers className="w-3.5 h-3.5" />
@@ -1479,13 +1749,13 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 className={cn(
                   "border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-colors cursor-pointer group min-h-[220px]",
                   isDraggingScreenshot 
-                    ? "border-blue-500 bg-blue-50/70 dark:bg-blue-950/40" 
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)]" 
                     : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/70"
                 )}
               >
                 <Label htmlFor="entry-screenshot-upload" className="cursor-pointer flex flex-col items-center justify-center w-full">
-                  <div className="w-11 h-11 bg-blue-100 dark:bg-blue-950/70 rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <UploadCloud className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <div className="w-11 h-11 bg-[var(--accent-soft)] rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                    <UploadCloud className="w-5 h-5 text-[var(--accent)]" />
                   </div>
                   <p className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-1 text-center">
                     Upload Entry Screenshot
@@ -1503,10 +1773,10 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 </Label>
               </div>
             )}
-          </Card>
+          </PremiumCard>
 
           {/* 2nd: Exit Screenshot (Optional) */}
-          <Card className="p-6 sm:p-8 shadow-sm">
+          <PremiumCard tone="grey" striped glow className="p-6 sm:p-8">
             <div className="flex items-center justify-between mb-4 border-b border-slate-100 dark:border-slate-800 pb-2">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -1556,7 +1826,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 className={cn(
                   "border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center transition-colors cursor-pointer group min-h-[220px]",
                   isDraggingExitScreenshot 
-                    ? "border-blue-500 bg-blue-50/70 dark:bg-blue-950/40" 
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)]" 
                     : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/70"
                 )}
               >
@@ -1580,18 +1850,18 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 </Label>
               </div>
             )}
-          </Card>
+          </PremiumCard>
         </div>
 
         {/* 3rd Attachment: Extra Images & MT5 Trade Receipts */}
         {(formData.extraImages.length > 0 || mt5ScreenshotUrl) && (
-          <Card className="p-6 sm:p-7 shadow-sm border-indigo-200/70 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-50/20 via-white to-indigo-50/10 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/20 space-y-4">
+          <PremiumCard tone="purple" striped glow className="p-6 sm:p-7 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-indigo-500" />
+                  <Layers className="w-4 h-4 text-[var(--accent)]" />
                   <span>Extra Images & Trade Receipts</span>
-                  <span className="text-xs font-mono font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-100/80 dark:bg-indigo-950/80 px-2 py-0.5 rounded-full border border-indigo-200 dark:border-indigo-800">
+                  <span className="text-xs font-mono font-semibold text-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 rounded-full border border-[var(--accent-border)]">
                     {Array.from(new Set([...(mt5ScreenshotUrl ? [mt5ScreenshotUrl] : []), ...formData.extraImages])).length} Attached
                   </span>
                 </h3>
@@ -1602,7 +1872,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
 
               <div className="flex items-center gap-2 self-start sm:self-center">
                 <Label htmlFor="extra-screenshot-upload" className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-750 shadow-2xs">
-                  <Plus className="w-3.5 h-3.5 text-indigo-500" />
+                  <Plus className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>Add Extra Image</span>
                 </Label>
                 <input
@@ -1645,7 +1915,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                     <div className="absolute top-1.5 left-1.5">
                       <span className={cn(
                         "px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider backdrop-blur-xs",
-                        isMT5Receipt ? "bg-indigo-600/90 text-white" : "bg-slate-900/80 text-white"
+                        isMT5Receipt ? "bg-[var(--accent)] text-[var(--accent-foreground)]" : "bg-slate-900/80 text-white"
                       )}>
                         {isMT5Receipt ? 'MT5 Receipt' : `Extra Image #${idx + 1}`}
                       </span>
@@ -1673,11 +1943,11 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 );
               })}
             </div>
-          </Card>
+          </PremiumCard>
         )}
 
         {/* Notes & Learning */}
-        <Card className="p-8 shadow-sm">
+        <PremiumCard tone={formData.result === 'WIN' ? 'green' : formData.result === 'LOSS' ? 'red' : 'gold'} striped glow className="p-6 sm:p-8">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200/80 dark:border-white/[0.08] pb-2">Review & Result</h3>
           <div className="space-y-6">
             
@@ -1773,7 +2043,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                         handleResultSelect('WIN');
                       }
                     }}
-                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                    className="rounded border-slate-300 text-[var(--accent)] focus:ring-[var(--accent-ring)] w-4 h-4 cursor-pointer"
                   />
                   <span>Use Take Profit ({formData.takeProfit}) as target exit price when calculating suggested WIN P&L</span>
                 </label>
@@ -1797,7 +2067,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 />
                 
                 {resultPnlNotice && (
-                  <p className="text-xs text-blue-600 dark:text-blue-400 font-medium flex items-center gap-1.5 pt-0.5">
+                  <p className="text-xs text-[var(--accent)] font-medium flex items-center gap-1.5 pt-0.5">
                     <Info className="w-3.5 h-3.5 shrink-0" />
                     <span>{resultPnlNotice}</span>
                   </p>
@@ -1828,14 +2098,14 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </div>
             </div>
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Competition Arena 2.0 Linking Card */}
-        <Card className="p-6 border-indigo-100 dark:border-indigo-950/60 bg-gradient-to-br from-white via-white to-indigo-50/20 dark:from-slate-900 dark:to-indigo-950/20">
+        <PremiumCard tone="purple" striped glow className="p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Swords className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <Swords className="w-5 h-5 text-[var(--accent)]" />
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Add this trade to Competition Data?
                 </h3>
@@ -1845,7 +2115,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               </p>
             </div>
             {selectedCompetitionIds.length > 0 && (
-              <Badge variant="neutral" className="text-indigo-600 border-indigo-200 bg-indigo-50 dark:bg-indigo-950/50">
+              <Badge variant="neutral" className="text-[var(--accent)] border-[var(--accent-border)] bg-[var(--accent-soft)]">
                 {selectedCompetitionIds.length} Selected
               </Badge>
             )}
@@ -1859,7 +2129,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                 name="competition_toggle"
                 checked={selectedCompetitionIds.length === 0}
                 onChange={() => setSelectedCompetitionIds([])}
-                className="w-4 h-4 text-indigo-600 focus:ring-indigo-500"
+                className="w-4 h-4 text-[var(--accent)] focus:ring-[var(--accent-ring)]"
               />
               <div className="text-xs">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">No Competition</span>
@@ -1876,7 +2146,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                     key={comp.id}
                     className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
                       isSelected
-                        ? 'border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 shadow-xs'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-xs'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/30 hover:border-slate-300'
                     }`}
                   >
@@ -1891,7 +2161,7 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
                             setSelectedCompetitionIds(prev => prev.filter(id => id !== comp.id));
                           }
                         }}
-                        className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                        className="w-4 h-4 rounded text-[var(--accent)] focus:ring-[var(--accent-ring)]"
                       />
                       <div>
                         <div className="flex items-center gap-2">
@@ -1913,11 +2183,26 @@ export default function AddTrade({ onSuccess, onCancel, isModal }: AddTradeProps
               })
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800 text-xs text-slate-400">
-                You haven&apos;t joined or created any active competitions yet. You can launch one anytime from the <span className="font-semibold text-indigo-600">Competition Arena</span> tab.
+                You haven&apos;t joined or created any active competitions yet. You can launch one anytime from the <span className="font-semibold text-[var(--accent)]">Competition Arena</span> tab.
               </div>
             )}
           </div>
-        </Card>
+        </PremiumCard>
+
+        {/* Risk & Schedule Guardrail Reminder Banner (non-blocking) */}
+        {settingsGuardrailWarnings.length > 0 && (
+          <div className="p-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span>Risk & Schedule Guardrail Reminder</span>
+            </div>
+            <ul className="space-y-1 text-xs pl-6 list-disc">
+              {settingsGuardrailWarnings.map((warning, idx) => (
+                <li key={idx}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Actions */}
         {isModal ? (

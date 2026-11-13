@@ -35,6 +35,7 @@ import {
   Area
 } from 'recharts';
 import { TradeDetailModal } from './TradeDetailModal';
+import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
 
 interface TraderDetailModalProps {
   member: ArenaMember | null;
@@ -63,7 +64,8 @@ export function TraderDetailModal({
   if (!isOpen || !member) return null;
 
   const isCurrentUser = member.userId === currentUserId;
-  const startingBalance = arena.startingBalance || 10000;
+  const startingBalance = arena.startingCapital || arena.startingBalance || 5000;
+  const currency = arena.currency || 'USD';
 
   // STRICT COMPETITION DATA ONLY: Filter trades strictly by this member & competition
   const memberTrades = trades
@@ -164,11 +166,11 @@ export function TraderDetailModal({
                 <img
                   src={member.photoURL}
                   alt=""
-                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-indigo-500/30 shrink-0 shadow-sm"
+                  className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover ring-2 ring-[var(--accent-border)] shrink-0 shadow-sm"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-indigo-600 text-white font-black flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-md shadow-indigo-500/20">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--accent)] text-[var(--accent-foreground)] font-black flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-md">
                   {(member.displayName || 'T').substring(0, 2).toUpperCase()}
                 </div>
               )}
@@ -179,7 +181,7 @@ export function TraderDetailModal({
                     {member.displayName || 'Competition Trader'}
                   </h2>
                   {isCurrentUser && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                       You
                     </span>
                   )}
@@ -188,7 +190,7 @@ export function TraderDetailModal({
                       Host
                     </span>
                   )}
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                     Rank #{rank}
                   </span>
                 </div>
@@ -220,9 +222,9 @@ export function TraderDetailModal({
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1 truncate">Starting Capital</span>
                 <p className="text-base sm:text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
-                  ${startingBalance.toLocaleString()}
+                  {formatCurrencyWithSymbol(startingBalance, currency, 0)}
                 </p>
-                <span className="text-[11px] text-slate-500 block mt-0.5">Fixed Base</span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">Base Balance ({currency})</span>
               </div>
 
               {/* Current Equity */}
@@ -233,10 +235,10 @@ export function TraderDetailModal({
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}>
-                  ${currentEquity.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {formatCurrencyWithSymbol(currentEquity, currency, 2)}
                 </p>
                 <span className="text-[11px] text-slate-500 block mt-0.5">
-                  Return: {returnPercent >= 0 ? `+${returnPercent.toFixed(1)}%` : `${returnPercent.toFixed(1)}%`}
+                  Return: {returnPercent >= 0 ? `+${returnPercent.toFixed(2)}%` : `${returnPercent.toFixed(2)}%`}
                 </span>
               </div>
 
@@ -247,8 +249,8 @@ export function TraderDetailModal({
                   netPnl > 0 ? 'text-emerald-600 dark:text-emerald-400' :
                   netPnl < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700'
                 }`}>
-                  {netPnl > 0 ? `+$${netPnl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` :
-                   netPnl < 0 ? `-$${Math.abs(netPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$0.00'}
+                  {netPnl > 0 ? `+${formatCurrencyWithSymbol(netPnl, currency, 2)}` :
+                   netPnl < 0 ? `-${formatCurrencyWithSymbol(Math.abs(netPnl), currency, 2)}` : formatCurrencyWithSymbol(0, currency, 2)}
                 </p>
                 <span className="text-[11px] text-slate-500 block mt-0.5">
                   {avgR !== 0 ? `Avg: ${avgR > 0 ? `+${avgR}R` : `${avgR}R`}` : '0 Trades'}
@@ -261,13 +263,59 @@ export function TraderDetailModal({
                 <p className={`text-base sm:text-xl font-bold truncate ${
                   maxDrawdownDollars > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300'
                 }`}>
-                  {maxDrawdownDollars > 0 ? `-$${maxDrawdownDollars.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '$0.00'}
+                  {maxDrawdownDollars > 0 ? `-${formatCurrencyWithSymbol(maxDrawdownDollars, currency, 2)}` : formatCurrencyWithSymbol(0, currency, 2)}
                 </p>
                 <span className="text-[11px] text-slate-500 block mt-0.5">
                   {maxDrawdownPercent > 0 ? `-${maxDrawdownPercent.toFixed(2)}% peak-to-trough` : '0.00%'}
                 </span>
               </div>
             </div>
+
+            {/* Target & Risk Progress Bar */}
+            {(() => {
+              const ptPct = arena.profitTargetPercent ?? 5;
+              const ptAmt = arena.profitTargetAmount ?? ((startingBalance * ptPct) / 100);
+              const ptProgress = ptAmt > 0 ? Math.max(0, Math.min(100, (netPnl / ptAmt) * 100)) : 0;
+              const mdPct = arena.maxDrawdownPercent ?? 5;
+              const mdAmt = arena.maxDrawdownAmount ?? ((startingBalance * mdPct) / 100);
+              const remainingDD = Math.max(0, mdAmt - maxDrawdownDollars);
+              const isDisq = member.isDisqualified || member.complianceStatus === 'DISQUALIFIED';
+
+              return (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Target className="w-4 h-4 text-emerald-500" />
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
+                        Profit Target Progress ({ptProgress.toFixed(1)}%)
+                      </span>
+                      <span className="text-slate-400">
+                        Goal: {ptPct}% ({formatCurrencyWithSymbol(ptAmt, currency, 2)})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        isDisq ? 'bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400' :
+                        maxDrawdownDollars >= mdAmt * 0.75 ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300' :
+                        'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                      }`}>
+                        {isDisq ? 'Disqualified' : maxDrawdownDollars >= mdAmt * 0.75 ? 'Caution' : 'Risk Compliant'}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500">
+                        DD Allowance: {formatCurrencyWithSymbol(remainingDD, currency, 0)} left
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5 overflow-hidden">
+                    <div
+                      className="bg-emerald-500 h-full rounded-full transition-all duration-300"
+                      style={{ width: `${ptProgress}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Secondary KPIs Row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -306,7 +354,7 @@ export function TraderDetailModal({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <Activity className="w-4 h-4 text-[var(--accent)]" />
                     <span>Participant Competition Equity Curve</span>
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -387,7 +435,7 @@ export function TraderDetailModal({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                    <Calendar className="w-4 h-4 text-[var(--accent)]" />
                     <span>Competition Trade History ({totalTrades})</span>
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -428,7 +476,7 @@ export function TraderDetailModal({
                               {t.result || 'OPEN'}
                             </span>
                             {(t.entryScreenshot || t.exitScreenshot || t.screenshot) && (
-                              <span className="flex items-center gap-1 text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                              <span className="flex items-center gap-1 text-[10px] text-[var(--accent)] font-medium">
                                 <Camera className="w-3 h-3" /> Charts
                               </span>
                             )}
@@ -476,7 +524,7 @@ export function TraderDetailModal({
           {/* Modal Footer */}
           <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between shrink-0">
             <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-indigo-500" />
+              <Shield className="w-3.5 h-3.5 text-[var(--accent)]" />
               Scoped to Competition data • Private journal not exposed
             </span>
             <Button onClick={onClose} variant="outline" size="sm">

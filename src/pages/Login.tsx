@@ -338,14 +338,14 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
       <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] z-0 pointer-events-none" />
 
       {/* Ambient gradient glow */}
-      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-blue-600/15 blur-[120px] rounded-full pointer-events-none z-0" />
+      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-[var(--accent-soft)] blur-[120px] rounded-full pointer-events-none z-0" />
 
       <div className="relative z-10 w-full max-w-md mx-auto my-auto">
         {/* Top Branding */}
         <div className="text-center mb-6">
           <div className="inline-flex items-center justify-center gap-3">
-            <div className="w-11 h-11 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/25 ring-1 ring-blue-400/30">
-              <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="w-11 h-11 bg-[var(--accent)] rounded-xl flex items-center justify-center shadow-lg ring-1 ring-[var(--accent-border)]">
+              <svg className="w-6 h-6 text-[var(--accent-foreground)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
               </svg>
             </div>
@@ -433,19 +433,19 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
 
           {/* Special Google Account Guidance & Linking Box */}
           {googleNotice && (
-            <div className="mb-6 p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-200 backdrop-blur-xs space-y-3">
+            <div className="mb-6 p-4 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-200 backdrop-blur-xs space-y-3">
               <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-full bg-blue-500/30 flex items-center justify-center flex-shrink-0 text-blue-300 mt-0.5 border border-blue-500/40">
+                <div className="w-6 h-6 rounded-full bg-[var(--accent-soft)] flex items-center justify-center flex-shrink-0 text-[var(--accent)] mt-0.5 border border-[var(--accent-border)]">
                   <Sparkles className="w-3.5 h-3.5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-blue-200">
+                  <h4 className="text-sm font-semibold text-white">
                     {googleNotice.reason === 'signup_attempt' 
                       ? 'Account Already Exists via Google' 
                       : 'Google Sign-In Account Detected'}
                   </h4>
-                  <p className="text-xs text-blue-300/80 mt-1 leading-relaxed">
-                    The email <strong className="font-semibold text-blue-100">{googleNotice.email}</strong> is registered using Google Sign-In.
+                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                    The email <strong className="font-semibold text-white">{googleNotice.email}</strong> is registered using Google Sign-In.
                     {googleNotice.reason === 'login_attempt' && ' You have not set a standalone email password yet.'}
                     {googleNotice.reason === 'signup_attempt' && ' Your existing trades and journals are safely stored under this Google account.'}
                   </p>
@@ -457,7 +457,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                   type="button"
                   onClick={handleGoogle}
                   disabled={loading || linkingPassword}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-10 flex items-center justify-center gap-2"
+                  className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs h-10 flex items-center justify-center gap-2"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -474,9 +474,9 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                     variant="outline"
                     onClick={handleLinkPasswordViaGoogle}
                     disabled={loading || linkingPassword}
-                    className="w-full text-xs h-10 border-blue-500/30 text-blue-200 hover:bg-blue-500/20 flex items-center justify-center gap-1.5"
+                    className="w-full text-xs h-10 border-[var(--accent-border)] text-slate-100 hover:bg-[var(--accent-soft)] flex items-center justify-center gap-1.5"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
                     {linkingPassword ? 'Linking Password...' : 'Verify Google & Set This Password'}
                   </Button>
                 )}
@@ -484,7 +484,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                 <button
                   type="button"
                   onClick={() => setGoogleNotice(null)}
-                  className="w-full text-center text-[11px] text-blue-400 hover:underline pt-1"
+                  className="w-full text-center text-[11px] text-[var(--accent)] hover:underline pt-1"
                 >
                   Dismiss
                 </button>
@@ -510,7 +510,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                     if (invalidCredentialHelp) setInvalidCredentialHelp(null);
                   }}
                   placeholder="name@example.com"
-                  className="bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-blue-500 focus:ring-blue-500/20"
+                  className="bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-[var(--accent)] focus:ring-[var(--accent-ring)]"
                 />
               </div>
             </div>
@@ -524,7 +524,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                   <button
                     type="button"
                     onClick={() => handleResetPassword(email)}
-                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors font-medium"
+                    className="text-xs text-[var(--accent)] hover:underline transition-colors font-medium"
                   >
                     Forgot Password?
                   </button>
@@ -542,7 +542,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                     if (invalidCredentialHelp) setInvalidCredentialHelp(null);
                   }}
                   placeholder="••••••••"
-                  className="pr-10 bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-blue-500 focus:ring-blue-500/20"
+                  className="pr-10 bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-[var(--accent)] focus:ring-[var(--accent-ring)]"
                 />
                 <button
                   type="button"
@@ -570,7 +570,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="pr-10 bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-blue-500 focus:ring-blue-500/20"
+                    className="pr-10 bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 focus:border-[var(--accent)] focus:ring-[var(--accent-ring)]"
                   />
                   <button
                     type="button"
@@ -589,7 +589,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
               <Button 
                 type="submit" 
                 disabled={loading || linkingPassword} 
-                className="w-full text-sm font-semibold h-11 bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/30 transition-all cursor-pointer" 
+                className="w-full text-sm font-semibold h-11 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-lg transition-all cursor-pointer" 
                 size="lg"
               >
                 {loading ? 'Processing...' : isSignUp ? 'Create Account' : 'Continue'}
@@ -601,7 +601,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                 <button 
                   type="button" 
                   onClick={() => handleResetPassword(email)} 
-                  className="text-xs text-blue-400 hover:text-blue-300 font-medium transition-colors"
+                  className="text-xs text-[var(--accent)] hover:underline font-medium transition-colors"
                 >
                   Forgot Password?
                 </button>
@@ -650,7 +650,7 @@ export default function Login({ defaultSignUp = false }: LoginProps) {
                   setGoogleNotice(null); 
                   setInvalidCredentialHelp(null); 
                 }} 
-                className="text-blue-400 hover:text-blue-300 font-semibold transition-colors"
+                className="text-[var(--accent)] hover:underline font-semibold transition-colors"
               >
                 {isSignUp ? 'Sign In' : 'Create Account'}
               </button>

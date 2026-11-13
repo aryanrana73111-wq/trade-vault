@@ -85,9 +85,9 @@ export function RevisionDetailsPopover({ event, onClose }: RevisionDetailsPopove
           </div>
 
           {/* Agency Reason */}
-          <div className="p-3 rounded-xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 text-xs">
-            <div className="flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200 mb-1">
-              <Info className="w-3.5 h-3.5 text-blue-600" />
+          <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs">
+            <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100 mb-1">
+              <Info className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Agency Statement / Methodology</span>
             </div>
             <p className="text-slate-600 dark:text-slate-300 leading-relaxed">

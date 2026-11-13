@@ -72,7 +72,7 @@ export function PersonalTradeVaultHistoryCard({
     <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
             <BookOpen className="w-4 h-4" />
           </div>
           <div>
@@ -88,7 +88,7 @@ export function PersonalTradeVaultHistoryCard({
         <button
           type="button"
           onClick={onOpenEventStudy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-blue-600 text-white hover:bg-blue-500 shadow-2xs transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] shadow-2xs transition-colors shrink-0"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Open My Event Study</span>
@@ -114,7 +114,7 @@ export function PersonalTradeVaultHistoryCard({
               <span className="text-[10px] font-sans text-slate-400 uppercase tracking-wider block mb-1">
                 Win Rate
               </span>
-              <span className="text-xl font-bold text-blue-600 dark:text-blue-400">
+              <span className="text-xl font-bold text-[var(--accent)]">
                 {userStats.winRate}%
               </span>
               <span className="text-[10px] font-sans text-slate-400 block mt-0.5">

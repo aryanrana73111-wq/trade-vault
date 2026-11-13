@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   format, 
@@ -34,11 +34,16 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Sparkles,
-  Info
+  Info,
+  MessageSquareText,
+  Save,
+  Star
 } from 'lucide-react';
 import { Trade } from '@/types';
 import { Card } from '@/components/ui/Input';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { getDailyReview, saveDailyReview, DailyReview } from '@/lib/debriefService';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface TradingCalendarWidgetProps {
   trades: Trade[];
@@ -89,11 +94,40 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
     return hasTradesCurrentMonth ? now : latestTradeDate;
   });
 
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [metricMode, setMetricMode] = useState<MetricDisplayMode>('pnl');
   const [showWeeklyTotals, setShowWeeklyTotals] = useState<boolean>(() => 
     typeof window !== 'undefined' ? window.innerWidth >= 640 : false
   );
+
+  // Daily Review & Debrief State (Phase 11)
+  const [dailyReview, setDailyReview] = useState<Partial<DailyReview>>({});
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewSavedToast, setReviewSavedToast] = useState(false);
+  const [showDebriefForm, setShowDebriefForm] = useState(false);
+
+  useEffect(() => {
+    if (!selectedDate) {
+      setDailyReview({});
+      setShowDebriefForm(false);
+      return;
+    }
+    const dateKey = format(selectedDate, 'yyyy-MM-dd');
+    let isMounted = true;
+    getDailyReview(dateKey, user?.uid).then(rev => {
+      if (isMounted) {
+        if (rev) {
+          setDailyReview(rev);
+          setShowDebriefForm(true);
+        } else {
+          setDailyReview({ date: dateKey });
+          setShowDebriefForm(false);
+        }
+      }
+    });
+    return () => { isMounted = false; };
+  }, [selectedDate, user?.uid]);
 
   // Group trades by "yyyy-MM-dd"
   const tradesByDate = useMemo(() => {
@@ -283,7 +317,10 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
       {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-slate-200/60 dark:border-white/[0.08] min-w-0">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-500/15 shrink-0">
+          <div
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center border shrink-0"
+          >
             <CalendarIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0">
@@ -307,9 +344,10 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
           <div className="flex items-center bg-slate-100/80 dark:bg-slate-800/60 p-0.5 rounded-xl border border-slate-200/80 dark:border-white/[0.08] text-xs font-semibold">
             <button
               onClick={() => setMetricMode('pnl')}
+              style={metricMode === 'pnl' ? { color: 'var(--accent)' } : undefined}
               className={`px-2 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer min-h-[30px] ${
                 metricMode === 'pnl'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -317,9 +355,10 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
             </button>
             <button
               onClick={() => setMetricMode('rmultiple')}
+              style={metricMode === 'rmultiple' ? { color: 'var(--accent)' } : undefined}
               className={`px-2 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer min-h-[30px] ${
                 metricMode === 'rmultiple'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -327,9 +366,10 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
             </button>
             <button
               onClick={() => setMetricMode('winloss')}
+              style={metricMode === 'winloss' ? { color: 'var(--accent)' } : undefined}
               className={`px-2 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer min-h-[30px] ${
                 metricMode === 'winloss'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -371,9 +411,14 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
           {/* Toggle Weekly Totals */}
           <button
             onClick={() => setShowWeeklyTotals(!showWeeklyTotals)}
+            style={
+              showWeeklyTotals
+                ? { backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)', color: 'var(--accent)' }
+                : undefined
+            }
             className={`p-1.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 min-h-[32px] ${
               showWeeklyTotals
-                ? 'bg-blue-500/10 border-blue-500/20 text-blue-700 dark:text-blue-300'
+                ? ''
                 : 'bg-white/70 border-slate-200/80 text-slate-600 dark:bg-slate-800/60 dark:border-white/[0.08] dark:text-slate-400'
             }`}
             title="Toggle Weekly Totals Column"
@@ -517,7 +562,7 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
       <div className="mt-2 w-full min-w-0">
         <div className="flex sm:hidden items-center justify-between text-[11px] text-slate-400 mb-1 px-1">
           <span>Monthly Grid</span>
-          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">Swipe to scroll →</span>
+          <span className="text-[10px] font-medium" style={{ color: 'var(--accent)' }}>Swipe to scroll →</span>
         </div>
         <div className="overflow-x-auto pb-1 -mx-1 sm:mx-0">
           <div className="min-w-[540px] sm:min-w-full border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/50">
@@ -529,7 +574,10 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
             </div>
           ))}
           {showWeeklyTotals && (
-            <div className="text-blue-700 dark:text-blue-400 font-bold bg-blue-50/70 dark:bg-blue-950/40 border-l border-slate-200 dark:border-slate-800">
+            <div
+              style={{ color: 'var(--accent)', backgroundColor: 'var(--accent-soft)' }}
+              className="font-bold border-l border-slate-200 dark:border-slate-800"
+            >
               Week Total
             </div>
           )}
@@ -587,7 +635,7 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
                   }
 
                   if (isSelected) {
-                    cellBg = `${cellBg} ring-2 ring-blue-500 dark:ring-blue-400 z-10`;
+                    cellBg = `${cellBg} ring-2 ring-[var(--accent)] z-10`;
                   }
 
                   return (
@@ -601,13 +649,16 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
                     >
                       {/* Top Row: Date Number & Trade Count Badge */}
                       <div className="flex items-center justify-between w-full">
-                        <span className={`text-xs font-semibold rounded-md px-1.5 py-0.5 ${
-                          isCurrentDay
-                            ? 'bg-blue-600 text-white font-bold shadow-xs'
-                            : inCurrentMonth
-                              ? 'text-slate-800 dark:text-slate-200'
-                              : 'text-slate-400 dark:text-slate-500'
-                        }`}>
+                        <span
+                          style={isCurrentDay ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                          className={`text-xs font-semibold rounded-md px-1.5 py-0.5 ${
+                            isCurrentDay
+                              ? 'font-bold shadow-xs'
+                              : inCurrentMonth
+                                ? 'text-slate-800 dark:text-slate-200'
+                                : 'text-slate-400 dark:text-slate-500'
+                          }`}
+                        >
                           {format(day, 'd')}
                         </span>
 
@@ -760,7 +811,7 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
             <span>Breakeven / Neutral</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-blue-600" />
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
             <span>Today</span>
           </div>
         </div>
@@ -768,7 +819,8 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
         {monthlyStats.totalMonthTrades === 0 && trades.length > 0 && (
           <button
             onClick={handleJumpToLatest}
-            className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400 font-semibold hover:underline cursor-pointer"
+            style={{ color: 'var(--accent)' }}
+            className="flex items-center gap-1.5 font-semibold hover:underline cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Jump to latest recorded trading month ({format(latestTradeDate, 'MMM yyyy')})</span>
@@ -778,10 +830,16 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
 
       {/* Day Details Drawer / Expansion (Shown when a date is selected) */}
       {selectedDate && selectedDaySummary && (
-        <div className="mt-4 sm:mt-5 p-3.5 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-blue-200 dark:border-blue-900/60 shadow-xs animate-in fade-in slide-in-from-top-2 duration-200 min-w-0">
+        <div
+          style={{ borderColor: 'var(--accent-border)' }}
+          className="mt-4 sm:mt-5 p-3.5 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border shadow-xs animate-in fade-in slide-in-from-top-2 duration-200 min-w-0"
+        >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-200/80 dark:border-slate-700 min-w-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
+              <div
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-bold text-sm sm:text-base shrink-0"
+              >
                 {format(selectedDate, 'dd')}
               </div>
               <div className="min-w-0">
@@ -836,7 +894,7 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
                   <div
                     key={trade.id}
                     onClick={() => navigate(`/journal?search=${encodeURIComponent(trade.market || '')}`)}
-                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2"
+                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[var(--accent-border)] hover:shadow-xs transition-all cursor-pointer flex flex-col justify-between gap-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -914,7 +972,8 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
               <div className="flex justify-end pt-2">
                 <button
                   onClick={() => navigate('/journal')}
-                  className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+                  style={{ color: 'var(--accent)' }}
+                  className="text-xs font-semibold hover:opacity-80 flex items-center gap-1 cursor-pointer"
                 >
                   <span>Open Full Journal</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -929,13 +988,151 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
               </div>
               <button
                 onClick={() => navigate(`/add?date=${format(selectedDate, 'yyyy-MM-dd')}`)}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer flex-shrink-0"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+                className="flex items-center gap-1.5 px-3 py-1.5 hover:opacity-90 rounded-lg text-xs font-semibold shadow-xs transition-all cursor-pointer flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Log Trade for this Date</span>
               </button>
             </div>
           )}
+          {/* Daily Debrief & Journal Review Section (Phase 11) */}
+          <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-700/80">
+            <div className="flex items-center justify-between mb-3">
+              <button
+                type="button"
+                onClick={() => setShowDebriefForm(!showDebriefForm)}
+                className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider hover:text-[var(--accent)] transition-colors cursor-pointer"
+              >
+                <MessageSquareText className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <span>Daily Debrief & Psychology Review</span>
+                <span
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  className="text-[10px] font-normal normal-case px-2 py-0.5 rounded-full"
+                >
+                  {showDebriefForm ? 'Hide' : (dailyReview.lessonsLearned || dailyReview.mainMistake ? 'View/Edit' : '+ Add Debrief')}
+                </span>
+              </button>
+
+              {reviewSavedToast && (
+                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 animate-in fade-in">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+                </span>
+              )}
+            </div>
+
+            {showDebriefForm && (
+              <div className="p-3.5 sm:p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      Main Mistake / Deviation
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Moved stop loss too early, revenge trade..."
+                      value={dailyReview.mainMistake || ''}
+                      onChange={(e) => setDailyReview(prev => ({ ...prev, mainMistake: e.target.value }))}
+                      className="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-200"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      Best Decision / Discipline Highlight
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Followed risk limit, waited for session open..."
+                      value={dailyReview.bestDecision || ''}
+                      onChange={(e) => setDailyReview(prev => ({ ...prev, bestDecision: e.target.value }))}
+                      className="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Key Lessons Learned
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="Extract the core lesson to carry into tomorrow's session..."
+                    value={dailyReview.lessonsLearned || ''}
+                    onChange={(e) => setDailyReview(prev => ({ ...prev, lessonsLearned: e.target.value }))}
+                    className="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-200 resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      Tomorrow's Focus & Goal
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Execute only A+ setups during NY session..."
+                      value={dailyReview.tomorrowGoal || ''}
+                      onChange={(e) => setDailyReview(prev => ({ ...prev, tomorrowGoal: e.target.value }))}
+                      className="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-800 dark:text-slate-200"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-1">
+                    {/* Rating 1 to 5 */}
+                    <div className="flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setDailyReview(prev => ({ ...prev, disciplineRating: star }))}
+                          className="p-1 hover:scale-110 transition-transform cursor-pointer"
+                          title={`Discipline Rating: ${star} / 5`}
+                        >
+                          <Star className={`w-4 h-4 ${
+                            (dailyReview.disciplineRating || 0) >= star
+                              ? 'text-amber-500 fill-amber-500'
+                              : 'text-slate-300 dark:text-slate-600'
+                          }`} />
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isSavingReview}
+                      onClick={async () => {
+                        if (!selectedDate) return;
+                        setIsSavingReview(true);
+                        try {
+                          const dateKey = format(selectedDate, 'yyyy-MM-dd');
+                          await saveDailyReview({
+                            date: dateKey,
+                            tradesCount: selectedDaySummary.totalTrades,
+                            netPnl: selectedDaySummary.netPnl,
+                            mainMistake: dailyReview.mainMistake || '',
+                            bestDecision: dailyReview.bestDecision || '',
+                            lessonsLearned: dailyReview.lessonsLearned || '',
+                            tomorrowGoal: dailyReview.tomorrowGoal || '',
+                            disciplineRating: dailyReview.disciplineRating || 5
+                          }, user?.uid);
+                          setReviewSavedToast(true);
+                          setTimeout(() => setReviewSavedToast(false), 3000);
+                        } finally {
+                          setIsSavingReview(false);
+                        }
+                      }}
+                      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:opacity-90 text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{isSavingReview ? 'Saving...' : 'Save Debrief'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </Card>

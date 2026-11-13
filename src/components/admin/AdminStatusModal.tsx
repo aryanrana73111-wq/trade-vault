@@ -93,7 +93,7 @@ export function AdminStatusModal({
               placeholder="e.g., Requested by user, Policy review, Inactivity..."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             />
           </div>
 

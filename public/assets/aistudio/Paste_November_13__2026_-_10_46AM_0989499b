@@ -1,0 +1,1297 @@
+TRADEVAULT — MASTER UPDATE
+
+Competition Arena Rebuild + Winning Criteria Fix + Dedicated Feature Pages + News Cleanup + Settings Repair + Mobile Account Management + Premium Global Market Session Timeline
+
+Act as a Principal FinTech Software Architect, Senior React Engineer, Trading Competition Platform Designer, and Senior UI/UX Designer with 15+ years of professional product design experience.
+
+You are working on my existing TradeVault trading platform.
+
+I want to implement all the following improvements in one carefully controlled update.
+
+This is an upgrade to the existing application, NOT a new application.
+
+First inspect the current codebase, Firebase/Firestore schemas, Competition Arena implementation, routing architecture, settings system, Dashboard, News widgets, account management, and global session calculations.
+
+Do not rewrite the entire application. Do not remove existing user data. Do not break existing functionality.
+
+Use the existing premium striped card system, vertical navigation design, theme system, and responsive layout.
+
+---
+
+PART 1 — FIX COMPETITION WINNING CRITERIA SAVE AND EDIT BUG
+
+This is the highest priority.
+
+Currently, when the host enters percentage or fixed-dollar winning criteria and attempts to save the rules, incorrect behavior occurs. Editing the existing winning criteria is also not working properly.
+
+Investigate the actual cause before changing the code.
+
+Inspect:
+
+- Competition creation form state.
+- Winning criteria state.
+- Percentage/fixed amount conversion.
+- Input validation.
+- Save button handler.
+- Edit Rules modal/page.
+- React state synchronization.
+- Firestore document structure.
+- Backend validation.
+- Old competition data compatibility.
+- Currency conversion and number formatting.
+
+Do not just redesign the form. Fix the actual data and state-management problem.
+
+A. Winning Criteria Configuration
+
+Support these three methods:
+
+1. Profit Target.
+2. Highest Return at Competition End.
+3. Profit Target + Risk Compliance.
+
+The host must be able to configure the criteria while creating or editing a competition, where rule changes are permitted.
+
+B. Percentage and Fixed Amount Modes
+
+Each applicable rule must support:
+
+- Percentage (%).
+- Fixed Amount.
+
+Example:
+
+Starting Capital = $5,000.
+
+Profit Target:
+
+- 5% = $250.
+- 10% = $500.
+- 15% = $750.
+
+Maximum Drawdown:
+
+- 5% = $250.
+- 10% = $500.
+
+Daily Drawdown:
+
+- 2% = $100.
+- 3% = $150.
+
+These amounts must calculate automatically when percentages change.
+
+Input behavior
+
+When the host enters 5%:
+
+- Display the calculated $250.
+- Update the preview immediately.
+- Save the actual percentage and derived amount.
+
+When the host enters $250:
+
+- Calculate the equivalent 5%.
+- Display the percentage.
+- Save the configured value correctly.
+
+When changing input mode:
+
+- Preserve the equivalent value.
+- Do not unexpectedly reset the field.
+- Do not lose unsaved changes.
+
+C. Calculation code
+
+Use one centralized financial calculation function.
+
+Represent monetary inputs using currency minor units wherever possible to reduce floating-point errors.
+
+Example:
+
+type MoneyInput = {
+  amountMinor: number;
+  currency: string;
+};
+
+export function percentageToMoneyMinor(
+  startingCapitalMinor: number,
+  percentage: number
+): number {
+  if (
+    !Number.isSafeInteger(startingCapitalMinor) ||
+    startingCapitalMinor <= 0 ||
+    !Number.isFinite(percentage) ||
+    percentage < 0
+  ) {
+    throw new Error("Invalid capital or percentage");
+  }
+
+  return Math.round(
+    startingCapitalMinor * percentage / 100
+  );
+}
+
+export function moneyToPercentage(
+  startingCapitalMinor: number,
+  amountMinor: number
+): number {
+  if (
+    !Number.isSafeInteger(startingCapitalMinor) ||
+    startingCapitalMinor <= 0 ||
+    !Number.isSafeInteger(amountMinor) ||
+    amountMinor < 0
+  ) {
+    throw new Error("Invalid capital or amount");
+  }
+
+  return (amountMinor / startingCapitalMinor) * 100;
+}
+
+Adapt the calculation to each currency's permitted decimal precision.
+
+Do not assume every competition uses USD.
+
+D. Save and Edit reliability
+
+Implement:
+
+- Create rule.
+- Save rule.
+- Load existing rule.
+- Edit rule.
+- Update rule.
+- Cancel edit.
+- Validation errors.
+- Save success feedback.
+- Save failure feedback.
+
+Do not claim the save succeeded until Firestore or the appropriate backend confirms it.
+
+When opening Edit Rules:
+
+- Load the actual stored values.
+- Populate every field correctly.
+- Do not replace existing settings with defaults.
+- Save updates without creating duplicate records.
+
+E. Backward compatibility
+
+For existing competitions:
+
+- Preserve existing fixed-dollar rules.
+- Preserve existing percentage rules where available.
+- Do not silently reinterpret old values.
+- If the existing schema is incomplete, display a legacy-rule warning.
+- Allow explicit correction by the authorized host.
+
+Store the original starting capital and a rule snapshot at competition creation.
+
+Do not silently change the percentage calculation base after the competition starts.
+
+F. Rule locking
+
+After a competition starts, lock eligibility-related rules unless the existing competition system explicitly supports controlled amendments.
+
+Record all permitted rule changes in the audit history.
+
+---
+
+PART 2 — WINNER SPOTLIGHT AND RULE VIOLATION SPOTLIGHT
+
+I want the Competition Arena detail page to prominently identify the highest-ranked participant and participants who violate important competition rules.
+
+Use a premium but minimal UI.
+
+Do not overload the page with too many large panels.
+
+A. Winner Spotlight
+
+When a participant qualifies under the configured winning criteria:
+
+Show a prominent card near the top of the competition detail page.
+
+Display:
+
+- Large profile picture.
+- Participant name.
+- Rank.
+- Winner status.
+- Verified profit or return.
+- Achievement badge.
+- Competition name.
+- Achievement timestamp.
+- Winning criterion satisfied.
+
+Suggested design:
+
+COMPETITION WINNER
+
+[Large participant profile image]
+
+Participant Name
+
+<gold trophy icon> Winner / Target Achieved
+
+Verified Result: +5.4%
+
+Use a premium gold and blue striped card with restrained glowing border.
+
+B. Live leader vs final winner
+
+Do not confuse a current leader with a final winner.
+
+Support these separate statuses:
+
+- Current Leader.
+- Profit Target Achieved.
+- Provisional Winner.
+- Final Winner.
+
+During a live competition, a participant who reaches the profit target may be displayed as Target Achieved or Provisional Leader.
+
+Declare Final Winner only when the competition's configured completion and eligibility conditions are satisfied.
+
+If the competition uses highest return at the end, do not finalize a winner before the competition ends unless the rules explicitly permit early termination.
+
+C. Rule Violation Spotlight
+
+When a participant violates an applicable, verifiable rule, show a separate card.
+
+Display:
+
+- Participant's actual profile image or initials.
+- Participant name.
+- Violation status.
+- Rule violated.
+- Violation timestamp.
+- Relevant verified value.
+- Current eligibility status.
+
+Examples:
+
+- Daily drawdown breached.
+- Maximum drawdown breached.
+- Minimum trade requirement not fulfilled at completion.
+- Restricted trading rule violated, where verified.
+
+Use restrained red/orange striped design.
+
+Do not label someone as disqualified based on incomplete data.
+
+Separate statuses:
+
+- Warning.
+- Rule Breach.
+- Under Review.
+- Disqualified.
+- Eligible.
+
+D. Privacy and permissions
+
+- Show only information permitted by competition visibility settings.
+- Restrict sensitive violation evidence to authorized hosts.
+- Do not reveal private user information.
+- Never fabricate a violation.
+- Never generate an imaginary winner.
+- Use verified competition records only.
+
+If no participant has qualified:
+
+Show:
+
+"No winner declared yet."
+
+If no violations exist:
+
+Do not show a fake violation card.
+
+---
+
+PART 3 — EVERY COMPETITION FEATURE MUST OPEN ITS OWN PAGE
+
+This is a critical navigation requirement.
+
+Previously, feature content was being displayed below the Competition Arena overview inside the same page.
+
+I do not want that behavior.
+
+When a user clicks a Competition Arena feature, it must open a dedicated page with its own route.
+
+Do not simply scroll down or render the feature beneath the overview card.
+
+Dedicated page routes
+
+Use the following routes, adapting them to the existing router where necessary:
+
+/competitions/:competitionId/overview
+/competitions/:competitionId/leaderboard
+/competitions/:competitionId/rules
+/competitions/:competitionId/participants
+/competitions/:competitionId/tradebook
+/competitions/:competitionId/performance
+/competitions/:competitionId/head-to-head
+/competitions/:competitionId/mini-challenge
+/competitions/:competitionId/competition-ai
+/competitions/:competitionId/audit-log
+
+Each page must:
+
+- Have its own route.
+- Have its own title.
+- Have the correct competition context.
+- Load only relevant data.
+- Have a Back arrow.
+- Support browser Back and Forward.
+- Preserve relevant filter and selection state.
+- Respect user permissions.
+- Work on desktop, tablet, and mobile.
+
+Competition navigation interface
+
+Inside each dedicated page:
+
+- Display a compact competition header.
+- Show competition name and status.
+- Provide a way to return to Competition Overview.
+- Provide vertical navigation to other competition sections where practical.
+- Highlight the active page.
+- Do not use horizontal scrolling tabs.
+
+The vertical feature cards on the Competition Overview should navigate to these dedicated routes.
+
+No feature content should automatically expand below the Competition Overview.
+
+---
+
+PART 4 — PERFORMANCE CURVE MUST HAVE ITS OWN PAGE AND 10 INTERNAL FEATURES
+
+When a user clicks Performance Curve, open:
+
+"/competitions/:competitionId/performance"
+
+Inside this dedicated page, create vertical sub-navigation.
+
+Do not place 10 charts in one giant page without navigation.
+
+Each selected feature should open its own internal view or nested route.
+
+Support these 10 sections:
+
+1. Equity Curve.
+2. Cumulative P&L.
+3. Percentage Return.
+4. R-Multiple Progress.
+5. Drawdown Curve.
+6. Daily Performance.
+7. Weekly Performance.
+8. Monthly Performance.
+9. Participant Comparison.
+10. Trade Distribution.
+
+Suggested nested routes:
+
+/performance/equity
+/performance/cumulative-pnl
+/performance/percentage-return
+/performance/r-multiple
+/performance/drawdown
+/performance/daily
+/performance/weekly
+/performance/monthly
+/performance/participants
+/performance/trade-distribution
+
+Adapt actual paths to the existing routing architecture.
+
+Performance page design
+
+Use:
+
+- Vertical colored feature cards.
+- Separate chart content panel.
+- Clear page titles.
+- Time-range filters.
+- Chart legends.
+- Explanations of calculation methods.
+- Responsive charts.
+- Premium striped navigation.
+
+Colour mapping:
+
+- Equity Curve: Blue.
+- Cumulative P&L: Green.
+- Percentage Return: Teal.
+- R-Multiple: Purple.
+- Drawdown: Red.
+- Daily Performance: Orange.
+- Weekly Performance: Gold.
+- Monthly Performance: Pink.
+- Participant Comparison: Violet.
+- Trade Distribution: Grey.
+
+Data integrity
+
+All charts must use actual competition trade records and equity snapshots.
+
+Never generate random chart values.
+
+If no eligible performance records exist, show:
+
+"No performance data available yet."
+
+Use the competition's configured scoring method and original starting capital.
+
+---
+
+PART 5 — COMPETITION CREATION MUST OPEN A DEDICATED PAGE
+
+Currently, competition creation appears in a small box or modal.
+
+I want a dedicated full-page competition creation experience.
+
+Route:
+
+"/competitions/create"
+
+It must work as a proper page, not a small modal.
+
+Creation page layout
+
+Create a clean step-by-step wizard:
+
+Step 1 — Basic Information
+
+- Competition Name.
+- Description.
+- Start Date.
+- End Date.
+- Competition Visibility.
+- Public or Private.
+
+Step 2 — Capital & Account Rules
+
+- Starting Capital.
+- Currency.
+- Profit Target.
+- Maximum Drawdown.
+- Daily Drawdown.
+- Percentage / Fixed Amount mode.
+
+Display calculated dollar amounts immediately.
+
+Step 3 — Winning Criteria
+
+- Profit Target.
+- Highest Return at Competition End.
+- Profit Target + Risk Compliance.
+- Minimum Trade Requirement.
+- Tie-break rules.
+
+Step 4 — Competition Rules
+
+- Fair Play Rules.
+- Restricted Activities.
+- Weekend Holding.
+- News Trading.
+- Copy Trading.
+- Other existing rule options.
+
+Only include rules that the platform actually supports.
+
+Step 5 — Review & Create
+
+Show a complete summary of:
+
+- Starting capital.
+- Profit target.
+- Drawdown.
+- Winning criteria.
+- Duration.
+- Participant settings.
+- Entry requirements.
+
+Allow the host to return to previous steps and edit fields.
+
+Final action:
+
+Create Competition
+
+Creation behavior
+
+- Validate each step.
+- Preserve data while moving between steps.
+- Prevent accidental double submission.
+- Save only after final confirmation.
+- Show success/failure.
+- Generate the four-digit join code through the existing secure code-generation mechanism.
+- Do not create duplicate competitions.
+
+Keep old competitions intact.
+
+---
+
+PART 6 — NEWS: MOBILE IMPACT SECTION REDESIGN
+
+The Impact section in News is currently difficult to use on mobile.
+
+Redesign only the Impact section without damaging other News features.
+
+Mobile layout
+
+Display economic events as vertical cards rather than wide tables.
+
+Each event card should contain:
+
+- Event name.
+- Country/market.
+- Scheduled time.
+- Impact level.
+- Actual value.
+- Forecast.
+- Previous value.
+- Source.
+- Last updated time.
+
+Use a clear visual hierarchy.
+
+Impact colours
+
+- High Impact: Red/Orange.
+- Medium Impact: Amber.
+- Low Impact: Blue/Grey.
+
+These colours should represent impact severity, not market direction.
+
+Filters
+
+Add usable mobile filters:
+
+- Impact level.
+- Country.
+- Date range.
+- Event category.
+- Upcoming/Released.
+
+Use a compact filter drawer or bottom sheet.
+
+Do not require horizontal scrolling.
+
+Event expansion
+
+When an event is selected:
+
+- Open its detail view.
+- Show available historical information.
+- Show actual, forecast, and previous values separately.
+- Explain whether actual release data is available.
+- Display source timestamps.
+
+Do not fabricate future or released economic values.
+
+Desktop should keep a readable table or structured grid if that is already useful.
+
+---
+
+PART 7 — REMOVE TWO UNWANTED NEWS WIDGETS ONLY
+
+I want to remove these two elements from News:
+
+1. S&P 500 Performance widget from TradingView.
+2. Forex Exchange Cross Rates widget from TradingView.
+
+Remove only these two widgets and their dedicated imports/rendering/configuration where exclusively used.
+
+Do not delete:
+
+- Other TradingView widgets.
+- News feed.
+- Forex market overview.
+- Economic calendar.
+- Market heatmap.
+- Other existing News panels.
+- Other charts and market data.
+
+After removing these two widgets:
+
+- Rebalance the remaining News layout.
+- Remove unnecessary empty spaces.
+- Preserve responsive behavior.
+- Check for unused imports and broken components.
+
+Do not remove an entire TradingView integration simply because two of its widgets are being removed.
+
+---
+
+PART 8 — SETTINGS FUNCTIONALITY AUDIT AND REPAIR
+
+The Settings interface looks simple, but some settings may not be performing their actual actions.
+
+Audit all existing Settings categories.
+
+Do not just improve their appearance.
+
+For each setting, determine:
+
+1. What the setting is supposed to do.
+2. Where its value is stored.
+3. Whether the control is connected to application state.
+4. Whether changes are persisted.
+5. Whether other modules actually respect the preference.
+6. Whether its Save action works.
+7. Whether its reset action works.
+
+Required Settings areas
+
+Preserve and verify existing settings for:
+
+- Profile.
+- Dashboard Preferences.
+- Risk Management.
+- Trade Entry.
+- Strategy Defaults.
+- Trading Schedule.
+- Appearance.
+- Accent Color.
+- Notifications.
+- Journal Preferences.
+- Account Preferences.
+- Other existing settings.
+
+Functional requirements
+
+Appearance
+
+- Light.
+- Dark.
+- System.
+- Persist correctly.
+- Work across the entire application.
+
+Accent Color
+
+- Blue.
+- Green.
+- Purple.
+- Orange.
+- Red.
+- Pink.
+- Teal.
+- Other supported existing options.
+
+Apply accent colors correctly in both Light and Dark themes.
+
+Risk Management
+
+Verify that configured rules are actually reflected in supported risk calculations and warnings.
+
+Do not imply enforcement if the application only provides a visual reminder.
+
+Trade Entry
+
+Verify that default markets, direction, sessions, and other configured preferences are used in Add Trade where appropriate.
+
+Dashboard Preferences
+
+Verify that dashboard selections actually change the relevant dashboard interface.
+
+Trading Schedule
+
+Verify that the selected timezone, trading days, and preferred session settings are used correctly.
+
+Non-functional settings
+
+If any control is purely decorative or has no supported underlying behavior:
+
+- Do not pretend it works.
+- Connect it to the correct application functionality if feasible.
+- Otherwise clearly mark it as unavailable or remove only the false interactive appearance with an appropriate explanation.
+
+Do not delete existing settings categories unnecessarily.
+
+Do not overwrite existing user preferences.
+
+---
+
+PART 9 — MOBILE DASHBOARD ACCOUNT SWITCHER + CREATE ACCOUNT
+
+The mobile Dashboard already has an account-switching shortcut.
+
+I want to add a Create Account option beside it.
+
+This enhancement is for phone screens only.
+
+Do not modify the desktop account selector.
+
+Mobile Dashboard layout
+
+At the top of the Dashboard:
+
+- Active account selector.
+- Small Create Account button.
+
+Example:
+
+ACTIVE ACCOUNT
+
+[ prop firm account ▼ ]  [ + Create Account ]
+
+Adapt this compactly for 360px to 430px screens.
+
+Account switching
+
+When a user selects an account:
+
+- Update the existing active-account context.
+- Refresh account-dependent metrics.
+- Refresh relevant charts.
+- Update account-specific Journal and summary filters where currently supported.
+- Do not combine account data accidentally.
+
+Do not introduce a second unrelated account-state system.
+
+Create Account workflow
+
+When user clicks Create Account:
+
+- Open the existing account creation page or a dedicated responsive workflow.
+- Ask for the supported account details.
+- Save the record using the existing account management system.
+- After successful creation, optionally switch to the newly created account.
+- Show success or error feedback.
+
+Do not create duplicate accounts.
+
+Do not add broker connection or order-execution functionality.
+
+Do not fabricate initial balance values.
+
+Do not change the desktop header or desktop account-switching experience.
+
+Only display the new shortcut on the mobile Dashboard.
+
+---
+
+PART 10 — PREMIUM 3D GLOBAL MARKET SESSION TIMELINE
+
+The existing Dashboard Global Sessions display is too simple and sometimes identifies the wrong session.
+
+I have attached an image showing a session timeline with:
+
+- Sydney.
+- Tokyo.
+- London.
+- New York.
+- A 24-hour time ruler.
+- Overlapping session bars.
+- A vertical current-time marker.
+
+I want a more premium version of this.
+
+Build an interactive, animated, timezone-aware Global Market Session Timeline.
+
+A. Required sessions
+
+Show four separate sessions:
+
+1. Sydney.
+2. Tokyo / Asian Session.
+3. London.
+4. New York.
+
+IMPORTANT:
+
+The Asian Session must explicitly appear.
+
+Do not hide Tokyo inside an unnamed group.
+
+Use display names:
+
+- Sydney Session.
+- Asian Session (Tokyo).
+- London Session.
+- New York Session.
+
+B. Session schedule architecture
+
+Use configurable local session hours and IANA timezones.
+
+Suggested baseline configurations:
+
+type GlobalSession = {
+  id: string;
+  name: string;
+  timezone: string;
+  startHour: number;
+  endHour: number;
+  color: string;
+};
+
+export const GLOBAL_SESSIONS: GlobalSession[] = [
+  {
+    id: "sydney",
+    name: "Sydney Session",
+    timezone: "Australia/Sydney",
+    startHour: 8,
+    endHour: 17,
+    color: "#38BDF8",
+  },
+  {
+    id: "tokyo",
+    name: "Asian Session (Tokyo)",
+    timezone: "Asia/Tokyo",
+    startHour: 9,
+    endHour: 18,
+    color: "#A78BFA",
+  },
+  {
+    id: "london",
+    name: "London Session",
+    timezone: "Europe/London",
+    startHour: 8,
+    endHour: 17,
+    color: "#22C55E",
+  },
+  {
+    id: "new-york",
+    name: "New York Session",
+    timezone: "America/New_York",
+    startHour: 8,
+    endHour: 17,
+    color: "#F59E0B",
+  },
+];
+
+These are configurable reference windows, not universal exchange hours.
+
+Allow administrators or trusted application configuration to change session windows if necessary.
+
+C. Accurate timezone calculations
+
+Use IANA timezone data.
+
+Do not hardcode one fixed UTC offset for London, New York, or Sydney.
+
+Correctly handle:
+
+- Daylight Saving Time.
+- DST transitions.
+- User timezone.
+- UTC conversion.
+- Session overlap.
+- Midnight-crossing windows.
+- Weekends and session dates where applicable.
+
+Use an existing reliable timezone library if available.
+
+If the project needs a new timezone utility, evaluate a suitable library such as "date-fns-tz" or Luxon before adding it.
+
+Never calculate session status by comparing the user's local hour to a fixed timezone schedule.
+
+D. Premium timeline design
+
+Create a 24-hour horizontal timeline.
+
+Display:
+
+- Hour markers.
+- Time ruler.
+- Four separate session tracks.
+- Colored session bars.
+- Session labels.
+- Vertical current-time indicator.
+- Current local market time for each session.
+- Open/closed status.
+
+Example visual structure:
+
+GLOBAL MARKET SESSIONS
+
+00   02   04   06   08   10   12   14   16   18   20   22   24
+
+Sydney       [==========]
+Asian             [==========]
+London                      [==========]
+New York                           [==========]
+
+                         ▲
+                    YOUR CURRENT TIME
+
+The actual bar positions must be calculated from real session time conversions into the selected display timeline timezone.
+
+Do not use the example's fixed positions.
+
+E. Premium 3D and glowing visual effects
+
+Use:
+
+- Dark navy track background.
+- Colored session bars.
+- Subtle 3D depth using layered gradients.
+- Thin glowing borders.
+- A restrained luminous line.
+- Soft shadows.
+- Animated active-session glow.
+- Animated current-time indicator.
+- Different colors for each session.
+
+Use a premium visual treatment without excessive neon or distracting animation.
+
+Example SVG glow and running-line styling
+
+.session-track {
+  position: relative;
+  height: 34px;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.08);
+  overflow: hidden;
+}
+
+.session-bar {
+  position: absolute;
+  height: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--session-color);
+
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255,255,255,0.18),
+      var(--session-color),
+      rgba(0,0,0,0.18)
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.25),
+    0 0 12px color-mix(
+      in srgb,
+      var(--session-color) 42%,
+      transparent
+    );
+}
+
+.session-bar.is-active {
+  animation: sessionPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes sessionPulse {
+  0%, 100% {
+    filter: brightness(0.92);
+    box-shadow: 0 0 9px var(--session-color);
+  }
+
+  50% {
+    filter: brightness(1.15);
+    box-shadow:
+      0 0 18px var(--session-color),
+      0 0 28px color-mix(
+        in srgb,
+        var(--session-color) 35%,
+        transparent
+      );
+  }
+}
+
+.current-time-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  box-shadow:
+    0 0 8px #ffffff,
+    0 0 18px #60a5fa;
+}
+
+Adapt this styling to the existing theme architecture.
+
+Do not assume CSS "color-mix()" is supported by every target environment without providing a sensible fallback.
+
+F. Current-time marker
+
+The current-time indicator must:
+
+- Reflect actual current time.
+- Use the selected display timezone.
+- Move smoothly at an appropriate update interval.
+- Display a small tooltip with exact time.
+- Never drift because of accumulated timer increments.
+
+Calculate its position from the current timestamp on each update.
+
+Do not animate the time marker independently in a way that makes it display false time.
+
+G. Session details
+
+When a user taps a session bar, show:
+
+- Session name.
+- Current status.
+- Session opening time.
+- Session closing time.
+- Current local time in that market.
+- Time until close if open.
+- Time until next open if closed.
+- Whether it overlaps another active session.
+
+H. Overlap detection
+
+Detect and display:
+
+- Sydney/Asian overlap where applicable.
+- Asian/London overlap where applicable.
+- London/New York overlap.
+- Any additional overlap based on configured hours.
+
+When two sessions are active simultaneously:
+
+- Both session bars must remain visible.
+- Highlight the overlapping time range.
+- Show the active overlap names.
+- Display a special overlap indicator.
+
+Do not force overlapping sessions into mutually exclusive categories.
+
+I. Responsive design
+
+Desktop:
+
+- Wide 24-hour timeline.
+- Four session tracks.
+- Detailed hour ruler.
+- Full labels.
+
+Mobile:
+
+- Compact time ruler.
+- Four stacked session rows.
+- Horizontal timeline scroll only inside the timeline component if absolutely required.
+- Show all session names.
+- Keep session status readable.
+- No page-wide horizontal scrolling.
+
+Tablet:
+
+- Responsive timeline and readable labels.
+
+J. Dark and Light theme support
+
+Dark Theme:
+
+- Deep navy track.
+- Premium luminous session bars.
+- High contrast time ruler.
+
+Light Theme:
+
+- Clean neutral surface.
+- Soft colored session bars.
+- Subtle shadows.
+- Clearly visible current-time marker.
+
+The selected global Accent Color must not replace the four session-specific colors.
+
+Respect the user's Reduced Motion preference.
+
+---
+
+PART 11 — RESPONSIVE AND REGRESSION TESTING
+
+Test all updates at:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1366px.
+- 1920px.
+
+Competition testing
+
+Verify:
+
+1. Winning criteria create.
+2. Winning criteria save.
+3. Winning criteria edit.
+4. Percentage-to-fixed conversion.
+5. Fixed-to-percentage conversion.
+6. Existing competition compatibility.
+7. Winner Spotlight.
+8. Provisional vs final winner status.
+9. Rule Violation Spotlight.
+10. Dedicated competition feature routes.
+11. Dedicated Performance Curve page.
+12. Ten internal performance sections.
+13. Full-page Competition Creation.
+14. Browser Back/Forward.
+15. Mobile vertical navigation.
+
+News testing
+
+Verify:
+
+- Impact cards mobile layout.
+- Filters.
+- Event details.
+- Source and timestamp.
+- S&P 500 Performance widget removed.
+- Forex Exchange Cross Rates widget removed.
+- All unrelated News widgets retained.
+
+Settings testing
+
+Verify:
+
+- Actual save behavior.
+- Appearance persistence.
+- Accent color persistence.
+- Trading schedule persistence.
+- Risk settings behavior.
+- Dashboard preferences.
+- Profile settings.
+
+Account testing
+
+Verify:
+
+- Mobile Dashboard switcher.
+- Create Account workflow.
+- Switch to newly created account.
+- Desktop account switcher unaffected.
+- No duplicate account records.
+
+Global Sessions testing
+
+Test deterministic timestamps for:
+
+- Sydney only active.
+- Asian only active.
+- London only active.
+- New York only active.
+- London/New York overlap.
+- No major session active.
+- Weekend.
+- London DST change.
+- New York DST change.
+- Sydney DST change.
+- Asian Session unaffected by DST.
+
+Use the session definitions configured by the application in every test.
+
+---
+
+PART 12 — SAFETY, DATA PRESERVATION AND IMPLEMENTATION RULES
+
+Before implementation:
+
+1. Make a code checkpoint or project backup.
+2. Audit existing competition schemas.
+3. Audit existing routes.
+4. Audit existing rule calculation logic.
+5. Audit News widget configuration.
+6. Audit Settings persistence.
+7. Audit Dashboard account context.
+8. Audit Global Session calculations.
+
+Preserve:
+
+- Existing competition records.
+- Existing participant data.
+- Existing trade records.
+- Existing account records.
+- Existing user profiles.
+- Existing Settings preferences.
+- Existing News widgets other than the two explicitly requested for removal.
+- Existing Dashboard calculations.
+
+Do not delete collections.
+
+Do not reset Firebase.
+
+Do not introduce mock competition data.
+
+Do not introduce fake market sessions.
+
+Do not change trading calculations unrelated to the requested features.
+
+Do not create duplicate routes or duplicate components.
+
+Use backend validation for competition rule changes, invite joining, winner determination, and violation status where appropriate.
+
+---
+
+PART 13 — FINAL IMPLEMENTATION REPORT
+
+After the update, provide a detailed report:
+
+Competition Arena
+
+- Winning criteria save bug cause and fix.
+- Winning criteria edit functionality.
+- Percentage and fixed amount conversion.
+- Winner Spotlight status.
+- Rule Violation Spotlight status.
+- Dedicated page routes.
+- Performance Curve sub-navigation.
+- Competition Creation full-page workflow.
+
+News
+
+- Impact section mobile improvements.
+- S&P 500 Performance widget removal.
+- Forex Cross Rates widget removal.
+- Remaining News widgets preserved.
+
+Settings
+
+- Categories audited.
+- Non-functional controls repaired.
+- Persistence tested.
+
+Mobile Dashboard
+
+- Account switcher.
+- Create Account workflow.
+- Desktop unchanged verification.
+
+Global Sessions
+
+- Sydney status.
+- Asian Session status.
+- London status.
+- New York status.
+- DST verification.
+- Overlap detection.
+- Timeline animation and responsive behavior.
+
+Quality
+
+- Build status.
+- Functional test results.
+- Regression test results.
+- Known limitations.
+- Remaining external dependencies.
+
+Use accurate statuses:
+
+- Fully implemented.
+- Partially implemented.
+- Requires provider.
+- Requires configuration.
+- Blocked.
+- Not implemented.
+
+Do not claim a feature works unless it has been tested.
+
+FINAL GOAL:
+
+Make TradeVault Competition Arena feel like a professional competition product with reliable rule calculations, clear winner recognition, dedicated feature pages, and a proper competition creation experience.
+
+Make News and Settings genuinely usable.
+
+Make mobile account management easier.
+
+Create a premium, accurate, animated global trading session timeline with Sydney, Asian, London, and New York sessions.
+
+Preserve the existing application, user records, and trading functionality.

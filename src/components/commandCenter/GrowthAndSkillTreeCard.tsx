@@ -164,7 +164,7 @@ export function GrowthAndSkillTreeCard({ traderLevel, userId = 'default' }: Grow
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           {/* Week 1 */}
           <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-2">
-            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 block uppercase">
+            <span className="text-[11px] font-bold text-[var(--accent)] block uppercase">
               Week 1: Observation
             </span>
             <div className="space-y-1.5">
@@ -174,7 +174,7 @@ export function GrowthAndSkillTreeCard({ traderLevel, userId = 'default' }: Grow
                     type="checkbox"
                     checked={task.done}
                     onChange={() => toggleTask('week1Observation', i)}
-                    className="mt-0.5 rounded text-blue-600"
+                    className="mt-0.5 rounded accent-[var(--accent)]"
                   />
                   <span className={task.done ? 'line-through opacity-70' : ''}>{task.task}</span>
                 </label>

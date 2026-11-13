@@ -129,7 +129,7 @@ export const EconomicReleasesView: React.FC<EconomicReleasesViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search release (e.g., CPI, NFP, GDP, FOMC)..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary-500 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400"
+              className="w-full pl-9 pr-4 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] text-neutral-900 dark:text-neutral-100 placeholder-neutral-400"
             />
           </div>
 
@@ -138,7 +138,7 @@ export const EconomicReleasesView: React.FC<EconomicReleasesViewProps> = ({
             id="select-country-releases"
             value={selectedCountry}
             onChange={(e) => setSelectedCountry(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-full sm:w-auto px-3 py-2 rounded-xl text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)]"
           >
             <option value="ALL">All Jurisdictions</option>
             <option value="US">United States (US)</option>
@@ -298,7 +298,7 @@ export const EconomicReleasesView: React.FC<EconomicReleasesViewProps> = ({
                   <button
                     id={`btn-inspect-release-${event.id}`}
                     onClick={() => onSelectEvent(event.id)}
-                    className="inline-flex items-center gap-1 font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                   >
                     View History & Detail →
                   </button>

@@ -28,7 +28,7 @@ export const RuleVersionHistoryModal: React.FC<RuleVersionHistoryModalProps> = (
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <History className="w-5 h-5" />
             </div>
             <div>
@@ -51,10 +51,10 @@ export const RuleVersionHistoryModal: React.FC<RuleVersionHistoryModalProps> = (
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Current Active Version */}
-          <div className="p-4 rounded-xl border-2 border-blue-500/30 bg-blue-50/40 dark:bg-blue-950/20">
+          <div className="p-4 rounded-xl border-2 border-[var(--accent-border)] bg-[var(--accent-soft)]">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[var(--accent)] animate-pulse" />
                 Current Active Version (v{currentVersion})
               </span>
             </div>
@@ -80,7 +80,7 @@ export const RuleVersionHistoryModal: React.FC<RuleVersionHistoryModalProps> = (
                     key={v.version}
                     className="relative pl-8 group"
                   >
-                    <div className="absolute left-2 top-3 w-3 h-3 -translate-x-1/2 rounded-full border-2 border-white dark:border-slate-900 bg-slate-400 dark:bg-slate-600 group-hover:bg-blue-500 transition-colors" />
+                    <div className="absolute left-2 top-3 w-3 h-3 -translate-x-1/2 rounded-full border-2 border-white dark:border-slate-900 bg-slate-400 dark:bg-slate-600 group-hover:bg-[var(--accent)] transition-colors" />
                     <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
                         <span className="font-semibold text-slate-700 dark:text-slate-300">

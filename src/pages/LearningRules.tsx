@@ -95,7 +95,7 @@ export default function LearningRules() {
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-5">
         <div>
-          <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold text-xs uppercase tracking-wider mb-1">
+          <div className="flex items-center gap-2 text-[var(--accent)] font-semibold text-xs uppercase tracking-wider mb-1">
             <BookOpenCheck className="w-4 h-4" />
             <span>Discipline & Continuous Improvement</span>
           </div>
@@ -131,7 +131,7 @@ export default function LearningRules() {
           className={cn(
             "flex items-center gap-2.5 px-4 sm:px-6 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer relative",
             activeTab === 'learning'
-              ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+              ? "border-[var(--accent)] text-[var(--accent)]"
               : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
           )}
         >
@@ -141,7 +141,7 @@ export default function LearningRules() {
             className={cn(
               "text-xs px-2 py-0.5 rounded-full font-medium transition-colors",
               activeTab === 'learning'
-                ? "bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300"
+                ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
             )}
           >
@@ -159,7 +159,7 @@ export default function LearningRules() {
           className={cn(
             "flex items-center gap-2.5 px-4 sm:px-6 py-3 text-sm font-semibold border-b-2 transition-all cursor-pointer relative",
             activeTab === 'rules'
-              ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+              ? "border-[var(--accent)] text-[var(--accent)]"
               : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
           )}
         >
@@ -169,7 +169,7 @@ export default function LearningRules() {
             className={cn(
               "text-xs px-2 py-0.5 rounded-full font-medium transition-colors",
               activeTab === 'rules'
-                ? "bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300"
+                ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
             )}
           >

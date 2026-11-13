@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart2,
@@ -8,6 +8,11 @@ import {
   Layers,
   Globe,
   TrendingUp,
+  Monitor,
+  Tablet,
+  LayoutDashboard,
+  Calculator,
+  ArrowRight
 } from 'lucide-react';
 import { TradingViewAdvancedChart } from '@/components/charts/TradingViewAdvancedChart';
 import {
@@ -16,69 +21,135 @@ import {
   TradingViewMarketData,
   TradingViewWorldMarketSummary,
 } from '@/components/charts/TradingViewWidgets';
+import { PageHeader } from '@/components/navigation/PageHeader';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 
 /**
- * ChartsPage - Clean Multi-Asset Market Viewing Workspace
+ * ChartsPage - Multi-Asset Market Viewing Workspace
  *
- * Dedicated to institutional technical analysis, market surveillance,
- * and cross-asset analytics using official TradingView Web Components.
- *
- * Layout Hierarchy:
- * 1. Charts Workspace Header
- * 2. Horizontal Market Summary
- * 3. Primary Advanced Chart (NASDAQ:NDX, 15m, full height)
- * 4. Market Overview (Indices, Tech Stocks, Crypto)
- * 5. Cross-Asset Market Data Table (Indices, Futures, Bonds, Forex)
- * 6. World Market Summary (Interactive Global Map & Asset Views)
+ * Responsive Device Rule (Phase 1):
+ * - Phone screens (< 768px): Displays clean mobile-friendly message explaining
+ *   that Charts are available on tablet and desktop viewports.
+ * - Tablet and Desktop (>= 768px): Full TradingView multi-asset technical ecosystem.
  */
 export default function ChartsPage() {
+  const [isPhoneViewport, setIsPhoneViewport] = useState(() => {
+    return typeof window !== 'undefined' ? window.innerWidth < 768 : false;
+  });
+
+  useEffect(() => {
+    const checkViewport = () => {
+      setIsPhoneViewport(window.innerWidth < 768);
+    };
+    window.addEventListener('resize', checkViewport);
+    return () => window.removeEventListener('resize', checkViewport);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#020617] text-slate-100 flex flex-col pb-16">
-      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-6">
+      {/* =================================================================== */}
+      {/* PHONE VIEWPORT ADVISORY (< 768px)                                   */}
+      {/* =================================================================== */}
+      {isPhoneViewport && (
+        <PremiumCard tone="accent" striped glow className="md:hidden p-6 my-auto flex flex-col items-center justify-center text-center max-w-lg mx-auto">
+          <div className="w-16 h-16 rounded-3xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center mb-5 shadow-xl">
+            <Monitor className="w-8 h-8" />
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] mb-3">
+            <Tablet className="w-3.5 h-3.5" />
+            <span>Tablet & Desktop Optimized</span>
+          </div>
+
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white mb-2">
+            Charts Available on Tablet & Desktop
+          </h2>
+
+          <p className="text-xs sm:text-sm text-slate-400 mb-6 leading-relaxed max-w-md">
+            TradeVault's multi-asset technical charting workspace, drawing tools, and cross-asset surveillance matrices require at least 768px of screen width for accurate execution and candlestick study.
+          </p>
+
+          <div className="w-full space-y-2.5">
+            <Link
+              to="/dashboard"
+              className="w-full py-3 px-4 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition shadow-lg active:scale-98"
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Go to Performance Dashboard</span>
+              <ArrowRight className="w-4 h-4 ml-auto opacity-70" />
+            </Link>
+
+            <Link
+              to="/journal"
+              className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition border border-white/[0.08]"
+            >
+              <BookOpen className="w-4 h-4 text-blue-400" />
+              <span>Open Trade Journal</span>
+              <ArrowRight className="w-4 h-4 ml-auto opacity-50" />
+            </Link>
+
+            <Link
+              to="/calculator"
+              className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition border border-white/[0.08]"
+            >
+              <Calculator className="w-4 h-4 text-indigo-400" />
+              <span>Risk & Position Calculator</span>
+              <ArrowRight className="w-4 h-4 ml-auto opacity-50" />
+            </Link>
+
+            <Link
+              to="/add"
+              className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition border border-white/[0.08]"
+            >
+              <PlusCircle className="w-4 h-4 text-emerald-400" />
+              <span>Log a New Trade</span>
+              <ArrowRight className="w-4 h-4 ml-auto opacity-50" />
+            </Link>
+          </div>
+
+          <div className="mt-8 pt-4 border-t border-white/[0.06] text-[11px] text-slate-500 flex items-center gap-2">
+            <span>Minimum viewport width: 768 CSS px</span>
+            <span>•</span>
+            <span>Current: {typeof window !== 'undefined' ? `${window.innerWidth}px` : 'Mobile'}</span>
+          </div>
+        </PremiumCard>
+      )}
+
+      {/* =================================================================== */}
+      {/* TABLET & DESKTOP CHARTS WORKSPACE (>= 768px)                        */}
+      {/* =================================================================== */}
+      <div className={`w-full max-w-[1720px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-6 ${isPhoneViewport ? 'hidden md:block' : 'block'}`}>
         {/* =================================================================== */}
         {/* 1. CHARTS WORKSPACE HEADER                                          */}
         {/* =================================================================== */}
-        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-white/[0.08]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0 shadow-lg shadow-blue-500/10">
-              <BarChart2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                  Trading Workspace
-                </h1>
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live TradingView Ecosystem
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Real-time technical analysis, cross-asset analytics, and global market surveillance.
-              </p>
-            </div>
-          </div>
+        {/* Universal Page Header */}
+        <PageHeader
+          title="Trading Workspace"
+          subtitle="Real-time technical analysis, cross-asset analytics, and global market surveillance."
+          fallbackPath="/features"
+          badge="TradingView Live"
+          actions={
+            <div className="flex items-center gap-2.5">
+              <Link
+                to="/journal"
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/[0.08] text-xs font-semibold flex items-center gap-2 transition shadow-sm"
+                title="Open Trade Journal"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+                <span>Trade Journal</span>
+              </Link>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
-            <Link
-              to="/journal"
-              className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/[0.08] text-xs font-semibold flex items-center gap-2 transition shadow-sm"
-              title="Open Trade Journal"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-blue-400" />
-              <span>Trade Journal</span>
-            </Link>
-
-            <Link
-              to="/add-trade"
-              className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-2 transition shadow-lg shadow-blue-600/25 active:scale-95"
-              title="Log Trade Execution"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Log Trade</span>
-            </Link>
-          </div>
-        </header>
+              <Link
+                to="/add"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold flex items-center gap-2 transition shadow-lg active:scale-95"
+                title="Log Trade Execution"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Log Trade</span>
+              </Link>
+            </div>
+          }
+        />
 
         {/* =================================================================== */}
         {/* 2. MARKET SUMMARY (Horizontal Ticker Bar)                           */}
@@ -90,9 +161,11 @@ export default function ChartsPage() {
         {/* =================================================================== */}
         {/* 3. PRIMARY ADVANCED CHART WORKSPACE                                 */}
         {/* =================================================================== */}
-        <section
-          aria-label="Technical Chart Workstation"
-          className="w-full rounded-2xl bg-[#0b0f19] border border-white/[0.08] overflow-hidden shadow-2xl flex flex-col"
+        <PremiumCard
+          tone="blue"
+          striped
+          glow
+          className="w-full overflow-hidden flex flex-col p-0"
         >
           <div className="px-5 py-3 border-b border-white/[0.06] bg-slate-900/60 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
@@ -125,7 +198,7 @@ export default function ChartsPage() {
               className="w-full h-full"
             />
           </div>
-        </section>
+        </PremiumCard>
 
         {/* =================================================================== */}
         {/* 4. MARKET OVERVIEW (Indices, Stocks, Crypto)                        */}

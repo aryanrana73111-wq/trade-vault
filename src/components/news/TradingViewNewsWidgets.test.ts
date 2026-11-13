@@ -1,15 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import {
-  TICKER_TAPE_SYMBOLS,
-  TradingViewTickerTape,
-  TradingViewForexTable,
-  TradingViewStockHeatmap,
-  TradingViewEconomicMap,
-  TradingViewNewsFeed,
-  useResolvedTheme
-} from './TradingViewNewsWidgets';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import * as Widgets from './TradingViewNewsWidgets';
 
-describe('TradingViewNewsWidgets Configuration and Specification', () => {
+describe('TradingViewNewsWidgets Configuration and Exports', () => {
   describe('TradingView Ticker Tape Symbols', () => {
     it('matches the exact provider symbols required by the specification', () => {
       const requiredSymbols = [
@@ -19,54 +12,30 @@ describe('TradingViewNewsWidgets Configuration and Specification', () => {
         'FX:EURUSD',
         'BITSTAMP:BTCUSD',
         'BITSTAMP:ETHUSD',
-        'CMCMARKETS:GOLD'
+        'CMCMARKETS:GOLD',
       ];
 
-      expect(TICKER_TAPE_SYMBOLS).toBe(requiredSymbols.join(','));
+      assert.equal(Widgets.TICKER_TAPE_SYMBOLS, requiredSymbols.join(','));
 
-      const parsedSymbols = TICKER_TAPE_SYMBOLS.split(',');
-      expect(parsedSymbols).toHaveLength(7);
-      requiredSymbols.forEach(sym => {
-        expect(parsedSymbols).toContain(sym);
-      });
+      const parsedSymbols = Widgets.TICKER_TAPE_SYMBOLS.split(',');
+      assert.equal(parsedSymbols.length, 7);
+      for (const sym of requiredSymbols) {
+        assert.ok(parsedSymbols.includes(sym));
+      }
     });
   });
 
-  describe('Widget Component Exports', () => {
-    it('exports all 5 required TradingView news widgets and the theme hook', () => {
-      expect(TradingViewTickerTape).toBeDefined();
-      expect(typeof TradingViewTickerTape).toBe('function');
-
-      expect(TradingViewForexTable).toBeDefined();
-      expect(typeof TradingViewForexTable).toBe('function');
-
-      expect(TradingViewStockHeatmap).toBeDefined();
-      expect(typeof TradingViewStockHeatmap).toBe('function');
-
-      expect(TradingViewEconomicMap).toBeDefined();
-      expect(typeof TradingViewEconomicMap).toBe('function');
-
-      expect(TradingViewNewsFeed).toBeDefined();
-      expect(typeof TradingViewNewsFeed).toBe('function');
-
-      expect(useResolvedTheme).toBeDefined();
-      expect(typeof useResolvedTheme).toBe('function');
+  describe('Retained Widget Component Exports', () => {
+    it('exports TradingViewTickerTape, TradingViewEconomicMap, TradingViewNewsFeed, and useResolvedTheme', () => {
+      assert.equal(typeof Widgets.TradingViewTickerTape, 'function');
+      assert.equal(typeof Widgets.TradingViewEconomicMap, 'function');
+      assert.equal(typeof Widgets.TradingViewNewsFeed, 'function');
+      assert.equal(typeof Widgets.useResolvedTheme, 'function');
     });
-  });
 
-  describe('Stock Heatmap default configuration', () => {
-    it('defines standard S&P 500 sector parameters for the web component', () => {
-      const expectedParams = {
-        dataSource: 'SPX500',
-        grouping: 'sector',
-        blockSize: 'market_cap_basic',
-        blockColor: 'change'
-      };
-
-      expect(expectedParams.dataSource).toBe('SPX500');
-      expect(expectedParams.grouping).toBe('sector');
-      expect(expectedParams.blockSize).toBe('market_cap_basic');
-      expect(expectedParams.blockColor).toBe('change');
+    it('does not export removed S&P 500 Stock Heatmap or Forex Exchange Cross Rates widgets', () => {
+      assert.equal('TradingViewForexTable' in Widgets, false);
+      assert.equal('TradingViewStockHeatmap' in Widgets, false);
     });
   });
 });

@@ -205,8 +205,11 @@ export function HighImpactNewsWidget() {
       {/* 1. Header with Live Pulse + Title + Refresh Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-600/10 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-500/20 shrink-0 shadow-2xs relative">
-            <Radio className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-pulse" />
+          <div
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
+            className="p-2.5 rounded-xl border shrink-0 shadow-2xs relative"
+          >
+            <Radio className="w-5 h-5 animate-pulse" style={{ color: 'var(--accent)' }} />
             <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-slate-900" />
           </div>
           <div className="min-w-0">
@@ -231,9 +234,10 @@ export function HighImpactNewsWidget() {
             <button
               type="button"
               onClick={() => setActiveTab('releases')}
-              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+              style={activeTab === 'releases' ? { color: 'var(--accent)' } : undefined}
+              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'releases'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -243,9 +247,10 @@ export function HighImpactNewsWidget() {
             <button
               type="button"
               onClick={() => setActiveTab('news')}
-              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+              style={activeTab === 'news' ? { color: 'var(--accent)' } : undefined}
+              className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                 activeTab === 'news'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-xs'
+                  ? 'bg-white dark:bg-slate-700 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -259,9 +264,9 @@ export function HighImpactNewsWidget() {
             onClick={() => loadTodayData(true)}
             disabled={isRefreshing}
             title="Refresh Today's News"
-            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all disabled:opacity-50"
+            className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 text-blue-600 dark:text-blue-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} style={{ color: 'var(--accent)' }} />
           </button>
         </div>
       </div>
@@ -270,14 +275,14 @@ export function HighImpactNewsWidget() {
       {activeBreakingStory && (
         <div 
           onClick={() => navigate(`/news?date=${todayDateStr}`)}
-          className="p-2.5 sm:p-3 rounded-xl bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white border border-slate-800 flex items-center justify-between gap-3 shadow-xs cursor-pointer hover:border-blue-500/60 transition-all group"
+          className="p-2.5 sm:p-3 rounded-xl bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 text-white border border-slate-800 flex items-center justify-between gap-3 shadow-xs cursor-pointer hover:border-[var(--accent-border)] transition-all group"
         >
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white shrink-0 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               BREAKING TODAY
             </span>
-            <span className="text-xs font-semibold text-slate-200 truncate group-hover:text-blue-300 transition-colors">
+            <span className="text-xs font-semibold text-slate-200 truncate group-hover:text-[var(--accent)] transition-colors">
               {activeBreakingStory.headline}
             </span>
           </div>
@@ -285,7 +290,7 @@ export function HighImpactNewsWidget() {
             <span className="hidden md:inline text-[11px] font-bold text-slate-400">
               {activeBreakingStory.sourceName}
             </span>
-            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all" />
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all" />
           </div>
         </div>
       )}
@@ -294,7 +299,7 @@ export function HighImpactNewsWidget() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none touch-pan-x">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1 shrink-0 flex items-center gap-1">
-            <SlidersHorizontal className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+            <SlidersHorizontal className="w-3 h-3" style={{ color: 'var(--accent)' }} />
             Impact:
           </span>
           <button
@@ -354,9 +359,14 @@ export function HighImpactNewsWidget() {
               key={curr}
               type="button"
               onClick={() => setSelectedCurrency(curr)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold transition-all ${
+              style={
                 selectedCurrency === curr
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }
+                  : undefined
+              }
+              className={`px-2 py-0.5 rounded-md text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                selectedCurrency === curr
+                  ? 'shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -369,7 +379,7 @@ export function HighImpactNewsWidget() {
       {/* 4. Main Body Content: Tab 1 (Economic Releases) vs Tab 2 (Market News Stories) */}
       {isLoading ? (
         <div className="py-12 text-center space-y-3">
-          <RefreshCw className="w-7 h-7 text-blue-600 dark:text-blue-400 animate-spin mx-auto" />
+          <RefreshCw className="w-7 h-7 animate-spin mx-auto" style={{ color: 'var(--accent)' }} />
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Connecting to live market wire & economic indicators...</p>
         </div>
       ) : activeTab === 'releases' ? (
@@ -383,7 +393,7 @@ export function HighImpactNewsWidget() {
               <div
                 key={evt.id}
                 onClick={() => navigate(`/news?tab=calendar&date=${todayDateStr}`)}
-                className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-850 hover:border-blue-500/70 dark:hover:border-blue-500/60 transition-all cursor-pointer group shadow-2xs space-y-3"
+                className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-850 hover:border-[var(--accent-border)] transition-all cursor-pointer group shadow-2xs space-y-3"
               >
                 {/* Top Row: Time, Currency, Impact, Real-time Status */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -431,10 +441,10 @@ export function HighImpactNewsWidget() {
 
                 {/* Event Name */}
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors leading-snug">
                     {evt.event}
                   </h3>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
 
                 {/* Economic Figures: Previous, Forecast, Actual */}
@@ -489,7 +499,8 @@ export function HighImpactNewsWidget() {
               <button
                 type="button"
                 onClick={() => { setSelectedImpact('ALL'); setSelectedCurrency('ALL'); }}
-                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                style={{ color: 'var(--accent)' }}
+                className="text-xs font-bold hover:underline cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -513,7 +524,7 @@ export function HighImpactNewsWidget() {
               <div
                 key={art.id}
                 onClick={() => navigate(`/news?date=${todayDateStr}`)}
-                className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-850 hover:border-blue-500/70 dark:hover:border-blue-500/60 transition-all cursor-pointer group shadow-2xs space-y-2.5"
+                className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 hover:bg-white dark:hover:bg-slate-850 hover:border-[var(--accent-border)] transition-all cursor-pointer group shadow-2xs space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2">
@@ -540,7 +551,7 @@ export function HighImpactNewsWidget() {
                   </span>
                 </div>
 
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors leading-snug">
                   {art.headline}
                 </h3>
 
@@ -575,7 +586,8 @@ export function HighImpactNewsWidget() {
               <button
                 type="button"
                 onClick={() => { setSelectedImpact('ALL'); setSelectedCurrency('ALL'); }}
-                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                style={{ color: 'var(--accent)' }}
+                className="text-xs font-bold hover:underline cursor-pointer"
               >
                 Reset Filters
               </button>
@@ -591,16 +603,16 @@ export function HighImpactNewsWidget() {
           <button
             type="button"
             onClick={() => setIsExpanded(prev => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold transition-all shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold transition-all shadow-2xs cursor-pointer"
           >
             {isExpanded ? (
               <>
-                <ChevronUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ChevronUp className="w-4 h-4" style={{ color: 'var(--accent)' }} />
                 <span>Show Top 4 Only</span>
               </>
             ) : (
               <>
-                <ChevronDown className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ChevronDown className="w-4 h-4" style={{ color: 'var(--accent)' }} />
                 <span>Show All Today's {activeTab === 'releases' ? `${filteredEvents.length} Releases` : `${filteredArticles.length} Stories`}</span>
               </>
             )}
@@ -610,14 +622,15 @@ export function HighImpactNewsWidget() {
         <div className="flex items-center gap-3 ml-auto">
           <button
             onClick={() => navigate('/news?tab=news')}
-            className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 py-1 transition-colors"
+            className="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[var(--accent)] flex items-center gap-1 py-1 transition-colors cursor-pointer"
           >
             <span>Market News Wire</span>
           </button>
           <span>•</span>
           <button
             onClick={() => navigate('/news?tab=calendar')}
-            className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 py-1 transition-colors"
+            style={{ color: 'var(--accent)' }}
+            className="text-xs font-bold hover:opacity-80 flex items-center gap-1 py-1 transition-opacity cursor-pointer"
           >
             <span>Full Economic Calendar</span>
             <ArrowRight className="w-3.5 h-3.5" />

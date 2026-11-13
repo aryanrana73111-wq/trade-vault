@@ -27,6 +27,7 @@ export function MiniChallengeModal({
   const [market, setMarket] = useState('');
   const [targetValue, setTargetValue] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -35,6 +36,7 @@ export function MiniChallengeModal({
     if (!title.trim() || !user) return;
 
     setIsSubmitting(true);
+    setErrorMsg(null);
     try {
       const member = arena.members[user.uid];
       await createMiniChallenge(arena.id, {
@@ -53,7 +55,7 @@ export function MiniChallengeModal({
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err.message || 'Failed to create challenge.');
+      setErrorMsg(err.message || 'Failed to create challenge.');
     } finally {
       setIsSubmitting(false);
     }
@@ -87,6 +89,11 @@ export function MiniChallengeModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+              {errorMsg}
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label>Challenge Title *</Label>
             <Input

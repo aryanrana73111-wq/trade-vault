@@ -139,7 +139,7 @@ export function NewsAcademyView({
                   >
                     ← Back to Catalog
                   </Button>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                  <span className="text-xs font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)]">
                     {selectedArticle.category}
                   </span>
                   <span className="text-xs text-slate-500">• {selectedArticle.difficulty}</span>
@@ -194,21 +194,21 @@ export function NewsAcademyView({
                 <button
                   type="button"
                   onClick={() => setMode('beginner')}
-                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'beginner' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
+                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'beginner' ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
                 >
                   Beginner Guide
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('trader')}
-                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'trader' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
+                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'trader' ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
                 >
                   Active Trader
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode('professional')}
-                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'professional' ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
+                  className={`px-3 py-1 rounded-md transition-colors ${mode === 'professional' ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-xs' : 'text-slate-600 dark:text-slate-400'}`}
                 >
                   Institutional / Pro
                 </button>
@@ -221,35 +221,35 @@ export function NewsAcademyView({
             <button
               type="button"
               onClick={() => setActiveTab('content')}
-              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'content' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
+              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'content' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
             >
               Curriculum Core
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('transmission')}
-              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'transmission' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
+              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'transmission' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
             >
               Transmission & Real Case
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('mistakes')}
-              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'mistakes' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
+              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'mistakes' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
             >
               Common Pitfalls & Risks
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('quiz')}
-              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'quiz' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
+              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'quiz' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
             >
               Test Me (Quiz)
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('notes')}
-              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'notes' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
+              className={`py-3 border-b-2 whitespace-nowrap transition-colors ${activeTab === 'notes' ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}
             >
               My Notes
             </button>
@@ -261,10 +261,10 @@ export function NewsAcademyView({
             {activeTab === 'content' && (
               <div className="space-y-8">
                 {/* Mode-Specific Executive Summary */}
-                <div className="p-5 bg-blue-50/60 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-900/60 space-y-2">
+                <div className="p-5 bg-[var(--accent-soft)] rounded-2xl border border-[var(--accent-border)] space-y-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <span className="font-bold text-xs uppercase tracking-wider text-blue-900 dark:text-blue-300">
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="font-bold text-xs uppercase tracking-wider text-[var(--accent)]">
                       {mode.toUpperCase()} PERSPECTIVE SUMMARY
                     </span>
                   </div>
@@ -301,7 +301,7 @@ export function NewsAcademyView({
                       <div key={idx} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60">
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-bold text-slate-900 dark:text-white">{m.asset}</span>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)]">
                             {m.sensitivity}
                           </span>
                         </div>
@@ -349,10 +349,10 @@ export function NewsAcademyView({
                   <h3 className="font-bold text-base text-slate-900 dark:text-white">Intermarket Transmission Channel</h3>
                   <p className="text-xs text-slate-500">{selectedArticle.transmissionFlow.description}</p>
                   
-                  <div className="space-y-3 pl-4 border-l-2 border-blue-500">
+                  <div className="space-y-3 pl-4 border-l-2 border-[var(--accent)]">
                     {selectedArticle.transmissionFlow.steps.map((step, idx) => (
                       <div key={idx} className="relative">
-                        <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-blue-600 ring-4 ring-white dark:ring-slate-900" />
+                        <div className="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full bg-[var(--accent)] ring-4 ring-white dark:ring-slate-900" />
                         <p className="text-xs text-slate-800 dark:text-slate-200 font-medium">{step}</p>
                       </div>
                     ))}
@@ -371,7 +371,7 @@ export function NewsAcademyView({
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     <strong>Outcome:</strong> {selectedArticle.realWorldExample.outcome}
                   </p>
-                  <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-200 dark:border-blue-900/50 text-xs text-blue-900 dark:text-blue-300 font-medium">
+                  <div className="p-3 bg-[var(--accent-soft)] rounded-xl border border-[var(--accent-border)] text-xs text-slate-900 dark:text-slate-100 font-medium">
                     Key Lesson: {selectedArticle.realWorldExample.lesson}
                   </div>
                 </div>
@@ -398,7 +398,7 @@ export function NewsAcademyView({
                   <div className="space-y-2">
                     {selectedArticle.riskConsiderations.map((r, i) => (
                       <div key={i} className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
-                        <ShieldCheck className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+                        <ShieldCheck className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
                         <span>{r}</span>
                       </div>
                     ))}
@@ -416,7 +416,7 @@ export function NewsAcademyView({
                     <p className="text-xs text-slate-500">Answer all questions to test your comprehension of this economic catalyst.</p>
                   </div>
                   {quizSubmitted && (
-                    <span className="font-bold text-xs text-blue-600 dark:text-blue-400">
+                    <span className="font-bold text-xs text-[var(--accent)]">
                       Score: {Object.entries(quizAnswers).filter(([qIdx, aIdx]) => selectedArticle.quiz[Number(qIdx)]?.correctIndex === aIdx).length} / {selectedArticle.quiz.length}
                     </span>
                   )}
@@ -439,7 +439,7 @@ export function NewsAcademyView({
                             if (isCorrect) btnStyle = 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200';
                             else if (isSelected && !isCorrect) btnStyle = 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-900 dark:text-rose-200';
                           } else if (isSelected) {
-                            btnStyle = 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-900 dark:text-blue-200';
+                            btnStyle = 'bg-[var(--accent-soft)] border-[var(--accent)] text-slate-900 dark:text-white';
                           }
 
                           return (
@@ -484,7 +484,7 @@ export function NewsAcademyView({
                       size="sm"
                       onClick={() => setQuizSubmitted(true)}
                       disabled={Object.keys(quizAnswers).length < selectedArticle.quiz.length}
-                      className="bg-blue-600 hover:bg-blue-700 text-white"
+                      className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                     >
                       Submit Answers
                     </Button>
@@ -505,7 +505,7 @@ export function NewsAcademyView({
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="Write down how you plan to incorporate this economic catalyst into your risk plans or trade execution..."
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
                   />
                 </div>
                 <div className="flex items-center justify-between">
@@ -544,7 +544,7 @@ export function NewsAcademyView({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search curriculum by title, concept, or indicator..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
               />
             </div>
 
@@ -558,8 +558,8 @@ export function NewsAcademyView({
                     onClick={() => setSelectedDifficulty(diff)}
                     className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
                       selectedDifficulty === diff 
-                        ? 'bg-blue-600 text-white' 
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)]' 
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {diff}
@@ -579,11 +579,11 @@ export function NewsAcademyView({
                 <div
                   key={art.id}
                   onClick={() => handleSelectArticle(art)}
-                  className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-blue-400 dark:hover:border-blue-600 transition-all cursor-pointer flex flex-col justify-between group"
+                  className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-[var(--accent-border)] transition-all cursor-pointer flex flex-col justify-between group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)]">
                         {art.category}
                       </span>
                       <div className="flex items-center gap-1">
@@ -599,7 +599,7 @@ export function NewsAcademyView({
                     </div>
 
                     <div>
-                      <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                      <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors">
                         {art.title}
                       </h3>
                       <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
@@ -614,7 +614,7 @@ export function NewsAcademyView({
                     </p>
                   </div>
 
-                  <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600 dark:text-blue-400">
+                  <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-[var(--accent)]">
                     <span>Study 30-Part Lesson</span>
                     <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </div>

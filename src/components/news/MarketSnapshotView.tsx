@@ -70,7 +70,7 @@ export const MarketSnapshotView: React.FC<MarketSnapshotViewProps> = ({
               onClick={() => setSelectedCategory(cat)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors shrink-0 ${
                 selectedCategory === cat
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-sm'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm'
                   : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
               }`}
             >
@@ -88,7 +88,7 @@ export const MarketSnapshotView: React.FC<MarketSnapshotViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search symbol (e.g. Gold, BTC, DXY)..."
-            className="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-full pl-9 pr-3 py-1.5 rounded-xl text-xs bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
           />
         </div>
       </div>
@@ -183,7 +183,7 @@ export const MarketSnapshotView: React.FC<MarketSnapshotViewProps> = ({
                 {onFilterNewsByAsset && (
                   <button
                     onClick={() => onFilterNewsByAsset(asset.symbol)}
-                    className="inline-flex items-center gap-1 font-medium text-neutral-600 dark:text-neutral-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors"
+                    className="inline-flex items-center gap-1 font-medium text-neutral-600 dark:text-neutral-400 hover:text-[var(--accent)] transition-colors"
                   >
                     <Newspaper className="w-3.5 h-3.5" />
                     Related News
@@ -193,7 +193,7 @@ export const MarketSnapshotView: React.FC<MarketSnapshotViewProps> = ({
                 {onFilterCalendarByAsset && (
                   <button
                     onClick={() => onFilterCalendarByAsset(asset.symbol)}
-                    className="inline-flex items-center gap-1 font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     View Catalysts →

@@ -184,7 +184,7 @@ export const MultiSourceComparisonModal: React.FC<MultiSourceComparisonModalProp
               <div className="relative pl-6 space-y-3 border-l-2 border-neutral-200 dark:border-neutral-800">
                 {cluster.timeline.map((item, idx) => (
                   <div key={idx} className="relative group">
-                    <div className="absolute -left-[31px] top-1.5 w-3 h-3 rounded-full bg-neutral-300 dark:bg-neutral-700 border-2 border-white dark:border-neutral-900 group-hover:bg-primary-500 transition-colors" />
+                    <div className="absolute -left-[31px] top-1.5 w-3 h-3 rounded-full bg-neutral-300 dark:bg-neutral-700 border-2 border-white dark:border-neutral-900 group-hover:bg-[var(--accent)] transition-colors" />
                     <div className="flex items-baseline gap-2 text-xs">
                       <span className="font-semibold text-neutral-900 dark:text-neutral-200">
                         {item.source}
@@ -229,7 +229,7 @@ export const MultiSourceComparisonModal: React.FC<MultiSourceComparisonModalProp
                     onClose();
                     onSelectEvent(cluster.relatedEventId!);
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 transition-colors"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:opacity-90 transition-all cursor-pointer"
                 >
                   View Calendar Event →
                 </button>

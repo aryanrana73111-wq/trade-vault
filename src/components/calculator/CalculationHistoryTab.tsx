@@ -36,7 +36,7 @@ export const CalculationHistoryTab: React.FC<CalculationHistoryTabProps> = ({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-          <History className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <History className="w-4 h-4 text-[var(--accent)]" />
           <span>Saved Position Size Calculations ({history.length})</span>
         </h3>
         <span className="text-xs text-slate-400">Scoped to this dashboard</span>
@@ -77,7 +77,7 @@ export const CalculationHistoryTab: React.FC<CalculationHistoryTabProps> = ({
 
                 <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300 flex-wrap">
                   <span>
-                    Size: <strong className="text-blue-600 dark:text-blue-400 font-mono text-sm">{item.positionSize} {item.unitLabel}</strong>
+                    Size: <strong className="text-[var(--accent)] font-mono text-sm">{item.positionSize} {item.unitLabel}</strong>
                   </span>
                   <span>
                     Risk: <strong className="text-slate-900 dark:text-slate-100 font-mono">{item.currency} {item.riskAmount.toFixed(2)} ({item.riskPercent}%)</strong>
@@ -95,7 +95,7 @@ export const CalculationHistoryTab: React.FC<CalculationHistoryTabProps> = ({
                   )}
                   {item.riskRewardRatio && (
                     <span>
-                      R:R: <strong className="font-mono text-blue-600 dark:text-blue-400">1:{item.riskRewardRatio}</strong>
+                      R:R: <strong className="font-mono text-[var(--accent)]">1:{item.riskRewardRatio}</strong>
                     </span>
                   )}
                 </div>
@@ -116,7 +116,7 @@ export const CalculationHistoryTab: React.FC<CalculationHistoryTabProps> = ({
                 <Button
                   type="button"
                   onClick={() => onUseInAddTrade(item)}
-                  className="h-8 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-8 px-3 text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-medium flex items-center gap-1.5 cursor-pointer shadow-sm"
                   title="Transfer to Add Trade form"
                 >
                   <span>Use in Trade</span>

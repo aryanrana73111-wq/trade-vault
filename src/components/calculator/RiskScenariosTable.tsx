@@ -21,7 +21,7 @@ export const RiskScenariosTable: React.FC<RiskScenariosTableProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Table className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Table className="w-4 h-4 text-[var(--accent)]" />
             Risk Scenario Comparison Matrix
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -50,7 +50,7 @@ export const RiskScenariosTable: React.FC<RiskScenariosTableProps> = ({
                 <tr
                   key={sc.percent}
                   className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors ${
-                    isCurrent ? 'bg-blue-50/60 dark:bg-blue-950/30' : ''
+                    isCurrent ? 'bg-[var(--accent-soft)]' : ''
                   }`}
                 >
                   <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
@@ -62,7 +62,7 @@ export const RiskScenariosTable: React.FC<RiskScenariosTableProps> = ({
                         </span>
                       )}
                       {isCurrent && (
-                        <span className="px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.2 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] text-[10px] font-bold">
                           Active
                         </span>
                       )}
@@ -96,8 +96,8 @@ export const RiskScenariosTable: React.FC<RiskScenariosTableProps> = ({
                       disabled={isCurrent}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'bg-blue-600 text-white cursor-default'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950 hover:text-blue-600'
+                          ? 'bg-[var(--accent)] text-[var(--accent-foreground)] cursor-default'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]'
                       }`}
                     >
                       {isCurrent ? (

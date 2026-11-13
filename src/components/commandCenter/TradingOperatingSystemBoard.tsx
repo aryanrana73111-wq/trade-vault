@@ -51,7 +51,7 @@ export function TradingOperatingSystemBoard({
           </div>
         </div>
 
-        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-blue-950/80 text-blue-300 border border-blue-800/60 self-start sm:self-auto">
+        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] self-start sm:self-auto">
           Active OS Protocol
         </span>
       </div>
@@ -89,7 +89,7 @@ export function TradingOperatingSystemBoard({
           </p>
           <div className="pt-2 border-t border-slate-700/60 flex justify-between items-center text-[11px]">
             <span className="text-slate-400">Strategy attribution required</span>
-            <button type="button" onClick={onOpenStrategies} className="text-blue-400 font-bold cursor-pointer">
+            <button type="button" onClick={onOpenStrategies} className="text-[var(--accent)] hover:underline font-bold cursor-pointer">
               View
             </button>
           </div>

@@ -65,7 +65,7 @@ export function ScenarioLabView({
             <select
               value={activeEventId}
               onChange={(e) => setActiveEventId(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             >
               {events.map(ev => (
                 <option key={ev.id} value={ev.id}>
@@ -104,8 +104,8 @@ export function ScenarioLabView({
               onClick={() => setSelectedScenarioKey('inLine')}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
                 selectedScenarioKey === 'inLine' 
-                  ? 'bg-blue-600 text-white shadow-xs' 
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               In-Line Consensus
@@ -133,7 +133,7 @@ export function ScenarioLabView({
               <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded ${
                 selectedScenarioKey === 'hawkish' ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300' :
                 selectedScenarioKey === 'dovish' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' :
-                selectedScenarioKey === 'inLine' ? 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300' :
+                selectedScenarioKey === 'inLine' ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]' :
                 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
               }`}>
                 {selectedScenarioKey.toUpperCase()} SCENARIO
@@ -164,7 +164,7 @@ export function ScenarioLabView({
               {currentScenario.transmission.map((step, idx) => (
                 <div key={idx} className="p-4 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 relative flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center font-mono">
+                    <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] text-xs font-bold flex items-center justify-center font-mono">
                       {idx + 1}
                     </span>
                     {idx < currentScenario.transmission.length - 1 && (
@@ -180,8 +180,8 @@ export function ScenarioLabView({
           </div>
 
           {/* Observed Tendency */}
-          <div className="p-4 bg-blue-50/50 dark:bg-blue-950/20 rounded-xl border border-blue-200 dark:border-blue-900/40">
-            <span className="text-xs font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wider block mb-1">
+          <div className="p-4 bg-[var(--accent-soft)] rounded-xl border border-[var(--accent-border)]">
+            <span className="text-xs font-bold text-[var(--accent)] uppercase tracking-wider block mb-1">
               Historically Observed Market Tendency:
             </span>
             <p className="text-sm text-slate-800 dark:text-slate-200">

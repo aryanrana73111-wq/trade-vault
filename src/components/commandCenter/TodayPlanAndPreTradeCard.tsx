@@ -16,6 +16,7 @@ import {
   FileText 
 } from 'lucide-react';
 import { TodayTradingPlan, PreTradeCheckItem } from '@/types/commandCenter';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 
 const DEFAULT_PRE_TRADE_CHECKS: PreTradeCheckItem[] = [
   { id: 'c1', label: 'Market & pair selected and aligned with current volatility', checked: false, category: 'setup' },
@@ -80,11 +81,16 @@ export function TodayPlanAndPreTradeCard({ userId = 'default', onOpenAddTrade }:
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-5 min-w-0">
       {/* 1. Today's Trading Plan */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs flex flex-col justify-between">
+      <PremiumCard
+        tone="blue"
+        striped={true}
+        glow={true}
+        className="p-4 sm:p-5 flex flex-col justify-between"
+      >
         <div>
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/60">
+              <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                 <Calendar className="w-4 h-4" />
               </div>
               <div>
@@ -110,7 +116,7 @@ export function TodayPlanAndPreTradeCard({ userId = 'default', onOpenAddTrade }:
             >
               {isEditingPlan ? (
                 <>
-                  <Save className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <Save className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>Save Plan</span>
                 </>
               ) : (
@@ -183,8 +189,8 @@ export function TodayPlanAndPreTradeCard({ userId = 'default', onOpenAddTrade }:
             </div>
           ) : (
             <div className="space-y-3 text-xs">
-              <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/50">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300 block mb-0.5">
+              <div className="p-3 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)] block mb-0.5">
                   Today&apos;s Focus
                 </span>
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
@@ -223,10 +229,15 @@ export function TodayPlanAndPreTradeCard({ userId = 'default', onOpenAddTrade }:
           <span>Active Plan</span>
           <span className="text-slate-500 font-mono">Customized per session</span>
         </div>
-      </div>
+      </PremiumCard>
 
       {/* 2. Pre-Trade Checkpoint */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs flex flex-col justify-between">
+      <PremiumCard
+        tone={allChecksPassed ? "green" : "gold"}
+        striped={true}
+        glow={true}
+        className="p-4 sm:p-5 flex flex-col justify-between"
+      >
         <div>
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
@@ -287,14 +298,14 @@ export function TodayPlanAndPreTradeCard({ userId = 'default', onOpenAddTrade }:
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
               allChecksPassed
                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
-                : 'bg-blue-600 hover:bg-blue-700 text-white'
+                : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]'
             }`}
           >
             <span>Launch Add Trade</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
+      </PremiumCard>
     </div>
   );
 }

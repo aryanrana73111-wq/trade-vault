@@ -96,14 +96,14 @@ export function CompetitionFilterModal({
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex-shrink-0 gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center flex-shrink-0">
               <Filter className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                 Filter Tradebook
               </h2>
-              <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold truncate block">
+              <span className="text-xs text-[var(--accent)] font-semibold truncate block">
                 {activeCount > 0 ? `${activeCount} filters applied` : 'No filters applied'}
               </span>
             </div>
@@ -171,7 +171,7 @@ export function CompetitionFilterModal({
                   onClick={() => setLocalFilters({ ...localFilters, direction: dir as any })}
                   className={`h-11 rounded-xl font-bold transition-colors ${
                     localFilters.direction === dir
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                       : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -199,7 +199,7 @@ export function CompetitionFilterModal({
                   onClick={() => setLocalFilters({ ...localFilters, result: res.key as any })}
                   className={`h-11 rounded-xl font-bold transition-colors text-center px-2 ${
                     localFilters.result === res.key
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                       : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -222,7 +222,7 @@ export function CompetitionFilterModal({
                   onClick={() => setLocalFilters({ ...localFilters, session: sess })}
                   className={`h-11 rounded-xl font-semibold transition-colors ${
                     localFilters.session === sess
-                      ? 'bg-indigo-600 text-white font-bold'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-bold'
                       : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -250,7 +250,7 @@ export function CompetitionFilterModal({
                   onClick={() => setLocalFilters({ ...localFilters, dateRange: d.key as any })}
                   className={`h-11 rounded-xl font-bold transition-colors text-center ${
                     localFilters.dateRange === d.key
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                       : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -298,7 +298,7 @@ export function CompetitionFilterModal({
                   onClick={() => setLocalFilters({ ...localFilters, holdingDuration: dur.key as any })}
                   className={`h-11 rounded-xl font-bold transition-colors text-center ${
                     localFilters.holdingDuration === dur.key
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                       : 'border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -324,7 +324,7 @@ export function CompetitionFilterModal({
           <Button
             type="button"
             onClick={handleApply}
-            className="flex-1 h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2 text-xs shadow-md shadow-indigo-500/20"
+            className="flex-1 h-12 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold flex items-center justify-center gap-2 text-xs shadow-md"
           >
             <Check className="w-4 h-4" />
             Apply Filters

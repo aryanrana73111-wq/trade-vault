@@ -131,7 +131,7 @@ export const SavedIntelligenceView: React.FC<SavedIntelligenceViewProps> = ({
           {activeSubTab === 'NOTES' && (
             <button
               onClick={() => setIsAddingNote(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               New Note
@@ -186,7 +186,7 @@ export const SavedIntelligenceView: React.FC<SavedIntelligenceViewProps> = ({
                     </div>
                     <button
                       onClick={() => onOpenArticleModal(article)}
-                      className="font-semibold text-primary-600 dark:text-primary-400 hover:underline"
+                      className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                     >
                       Read Briefing →
                     </button>
@@ -212,7 +212,7 @@ export const SavedIntelligenceView: React.FC<SavedIntelligenceViewProps> = ({
       {activeSubTab === 'NOTES' && (
         <div className="space-y-4">
           {isAddingNote && (
-            <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-primary-500 shadow-sm space-y-3">
+            <div className="p-5 rounded-2xl bg-white dark:bg-neutral-900 border border-[var(--accent-border)] shadow-sm space-y-3">
               <h4 className="font-bold text-sm text-neutral-900 dark:text-white">
                 Create Macro Intelligence Note
               </h4>
@@ -239,7 +239,7 @@ export const SavedIntelligenceView: React.FC<SavedIntelligenceViewProps> = ({
                 </button>
                 <button
                   onClick={handleSaveNote}
-                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-primary-600 text-white hover:bg-primary-700"
+                  className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
                 >
                   Save Note
                 </button>
@@ -256,7 +256,7 @@ export const SavedIntelligenceView: React.FC<SavedIntelligenceViewProps> = ({
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-xs font-mono font-bold text-primary-600 dark:text-primary-400">
+                      <span className="text-xs font-mono font-bold text-[var(--accent)]">
                         {key}
                       </span>
                     </div>

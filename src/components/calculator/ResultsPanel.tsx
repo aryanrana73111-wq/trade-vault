@@ -218,7 +218,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           type="button"
           onClick={onUseInAddTrade}
           disabled={!result.isValid || result.roundedPositionSize <= 0}
-          className="flex-1 h-11 bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 text-sm rounded-xl cursor-pointer"
+          className="flex-1 h-11 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold shadow-md flex items-center justify-center gap-2 text-sm rounded-xl cursor-pointer"
         >
           <span>Use in Add Trade</span>
           <ArrowRight className="w-4 h-4" />
@@ -253,7 +253,7 @@ export const ResultsPanel: React.FC<ResultsPanelProps> = ({
           className="w-full flex items-center justify-between p-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
         >
           <div className="flex items-center gap-2">
-            <HelpCircle className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <HelpCircle className="w-4 h-4 text-[var(--accent)]" />
             <span>How was this position size calculated?</span>
           </div>
           {showFormulaSteps ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}

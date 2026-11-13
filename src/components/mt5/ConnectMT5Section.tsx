@@ -65,12 +65,15 @@ export function ConnectMT5Section({
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Overview Banner */}
-      <div className="bg-gradient-to-r from-blue-950/40 via-slate-900 to-indigo-950/40 border border-blue-900/40 rounded-3xl p-6 relative overflow-hidden">
+      <div
+        style={{ borderColor: 'var(--accent-border)' }}
+        className="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-900/95 border rounded-3xl p-6 relative overflow-hidden"
+      >
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-xl">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span className="text-[11px] font-mono uppercase tracking-wider text-blue-400 font-bold">
+              <span className="text-[11px] font-mono uppercase tracking-wider font-bold" style={{ color: 'var(--accent)' }}>
                 MetaTrader 5 Automatic Import
               </span>
             </div>
@@ -88,7 +91,7 @@ export function ConnectMT5Section({
                 setModalTab('connect');
                 setIsModalOpen(true);
               }}
-              className="gap-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs"
+              className="gap-2 font-semibold py-2.5 px-4 rounded-xl shadow-xs"
             >
               <Zap className="w-4 h-4" /> Connect Existing MT5
             </Button>
@@ -134,7 +137,10 @@ export function ConnectMT5Section({
               disabled={loading}
               className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition-colors"
             >
-              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+              <RefreshCw
+                style={loading ? { color: 'var(--accent)' } : undefined}
+                className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`}
+              />
               <span>Refresh Accounts</span>
             </button>
           )}
@@ -142,12 +148,18 @@ export function ConnectMT5Section({
 
         {loading ? (
           <div className="py-12 text-center space-y-2">
-            <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <div
+              style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
+              className="w-6 h-6 border-2 rounded-full animate-spin mx-auto"
+            ></div>
             <p className="text-xs text-slate-400">Loading connected accounts...</p>
           </div>
         ) : accounts.length === 0 ? (
           <div className="py-14 text-center space-y-4 bg-slate-900/60 border border-dashed border-slate-800 rounded-3xl p-6">
-            <div className="w-14 h-14 rounded-2xl bg-blue-600/10 text-blue-400 border border-blue-500/20 flex items-center justify-center mx-auto">
+            <div
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
+              className="w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto"
+            >
               <Zap className="w-7 h-7" />
             </div>
 
@@ -164,7 +176,7 @@ export function ConnectMT5Section({
                   setModalTab('connect');
                   setIsModalOpen(true);
                 }}
-                className="gap-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold"
+                className="gap-2 font-semibold"
               >
                 <Zap className="w-4 h-4" /> Connect Existing MT5
               </Button>
@@ -195,7 +207,7 @@ export function ConnectMT5Section({
                 <span>Investor Read-Only</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <CheckCircle2 className="w-4 h-4 text-blue-400" />
+                <CheckCircle2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
                 <span>Zero Duplicates</span>
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -226,7 +238,7 @@ export function ConnectMT5Section({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-            <BookOpen className="w-4 h-4 text-blue-400" />
+            <BookOpen className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             <span>How MT5 Trade Sync Works</span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">

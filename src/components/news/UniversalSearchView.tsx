@@ -61,7 +61,7 @@ export function UniversalSearchView({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search economic indicators, central banks, academy lessons, notes..."
-            className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             autoFocus
           />
         </div>
@@ -106,7 +106,7 @@ export function UniversalSearchView({
                       onNavigateToTab(item.targetTab, item.targetId);
                     }
                   }}
-                  className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-blue-400 dark:hover:border-blue-600 cursor-pointer transition-all flex items-center justify-between gap-4 group"
+                  className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-[var(--accent-border)] cursor-pointer transition-all flex items-center justify-between gap-4 group"
                 >
                   <div className="flex items-start gap-3">
                     <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0 mt-0.5">
@@ -114,7 +114,7 @@ export function UniversalSearchView({
                     </div>
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors">
                           {item.title}
                         </h4>
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${getBadgeStyle(item.badge)}`}>
@@ -128,7 +128,7 @@ export function UniversalSearchView({
                     </div>
                   </div>
 
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-1 transition-all shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] group-hover:translate-x-1 transition-all shrink-0" />
                 </div>
               ))}
             </div>

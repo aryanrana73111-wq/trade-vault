@@ -51,7 +51,7 @@ export function HeroStoryCard({ article, onClick }: Props) {
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-slate-200 to-slate-100 dark:from-slate-800 dark:via-slate-850 dark:to-slate-900 p-6 text-center">
-            <div className="p-3 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 mb-2">
+            <div className="p-3 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] mb-2">
               <Tag className="w-8 h-8" />
             </div>
             <span className="text-slate-800 dark:text-slate-200 font-bold text-lg">{article.category}</span>
@@ -65,7 +65,7 @@ export function HeroStoryCard({ article, onClick }: Props) {
         {/* Floating entity chip over image if available */}
         {article.personEntity && (
           <div className="absolute bottom-3 left-3 md:bottom-4 md:left-4 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/75 backdrop-blur-md text-white border border-white/20 text-xs font-semibold shadow-lg">
-            <User className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <User className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span>Key Entity: {article.personEntity}</span>
           </div>
         )}
@@ -81,13 +81,13 @@ export function HeroStoryCard({ article, onClick }: Props) {
             </span>
             {getImpactBadge()}
             {article.country && (
-              <span className="px-2.5 py-1 text-xs font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 rounded-md border border-blue-200 dark:border-blue-900">
+              <span className="px-2.5 py-1 text-xs font-semibold bg-[var(--accent-soft)] text-[var(--accent)] rounded-md border border-[var(--accent-border)]">
                 {article.country}
               </span>
             )}
           </div>
 
-          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 dark:text-white leading-tight mb-3 sm:mb-4 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 dark:text-white leading-tight mb-3 sm:mb-4 group-hover:text-[var(--accent)] transition-colors">
             {article.headline}
           </h2>
           
@@ -118,7 +118,7 @@ export function HeroStoryCard({ article, onClick }: Props) {
           
           <button 
             type="button"
-            className="flex items-center justify-center px-5 py-2.5 min-h-[44px] bg-blue-50 dark:bg-blue-600/15 hover:bg-blue-100 dark:hover:bg-blue-600/25 text-blue-700 dark:text-blue-400 rounded-xl font-medium transition-colors border border-blue-200 dark:border-blue-600/30 whitespace-nowrap text-sm self-stretch sm:self-auto shadow-2xs"
+            className="flex items-center justify-center px-5 py-2.5 min-h-[44px] bg-[var(--accent-soft)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)] text-[var(--accent)] rounded-xl font-medium transition-colors border border-[var(--accent-border)] whitespace-nowrap text-sm self-stretch sm:self-auto shadow-2xs cursor-pointer"
           >
             <span>Read Story</span> 
             <ArrowRight className="w-4 h-4 ml-2" />

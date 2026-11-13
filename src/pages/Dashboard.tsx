@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getSettings } from '@/lib/settings';
+import { getSettings, mapChartSettingToDashboardMode, mapPeriodSettingToDashboardRange } from '@/lib/settings';
 import { Trade } from '@/types';
 import { Card } from '@/components/ui/Input';
 import { formatCurrency, formatNumber, dedupById, cn } from '@/lib/utils';
@@ -13,9 +13,9 @@ import {
 } from 'recharts';
 import { 
   ArrowUpRight, ArrowDownRight, Activity, Target, TrendingUp, DollarSign, Crosshair, TrendingDown, 
-  Shield, Pin, Plus, ArrowRight, GraduationCap, Zap, 
+  Shield, Pin, Plus, ArrowRight, Zap, 
   Filter, X, SlidersHorizontal, Newspaper, BookOpenCheck,
-  Clock, Globe, Sparkles, CheckCircle2, AlertCircle, RefreshCw
+  Clock, Globe, Sparkles, CheckCircle2, RefreshCw
 } from 'lucide-react';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,6 +24,10 @@ import { TradingCalendarWidget } from '@/components/dashboard/TradingCalendarWid
 import { HighImpactNewsWidget } from '@/components/dashboard/HighImpactNewsWidget';
 import { AdvancedAnalyticsProgressSection } from '@/components/dashboard/milestones/AdvancedAnalyticsProgressSection';
 import { MilestoneUnlockCelebrationModal } from '@/components/dashboard/milestones/MilestoneUnlockCelebrationModal';
+import { PremiumCard } from '@/components/ui/PremiumCard';
+import { MobileDashboardAccountSwitcher } from '@/components/dashboard/MobileDashboardAccountSwitcher';
+import { GlobalMarketSessionTimeline } from '@/components/dashboard/GlobalMarketSessionTimeline';
+import { getGlobalMarketSessionsState } from '@/lib/marketSessions';
 import { 
   MILESTONE_FEATURES, 
   MilestoneFeatureDef, 
@@ -56,41 +60,27 @@ function safeFormatDate(d: any, formatStr: string = 'MMM dd'): string {
   }
 }
 
-// Global market sessions status helper
-function getSessionStatus() {
-  const now = new Date();
-  const utcHour = now.getUTCHours() + now.getUTCMinutes() / 60;
-  // Tokyo / Asian: 00:00 - 09:00 UTC
-  // London: 08:00 - 16:30 UTC
-  // New York: 13:00 - 21:00 UTC
-  // Overlap (London + NY): 13:00 - 16:30 UTC
-  const isAsian = utcHour >= 0 && utcHour < 9;
-  const isLondon = utcHour >= 8 && utcHour < 16.5;
-  const isNY = utcHour >= 13 && utcHour < 21;
-  const isOverlap = utcHour >= 13 && utcHour < 16.5;
-
-  return { isAsian, isLondon, isNY, isOverlap, utcHour };
-}
+// Global market sessions now handled dynamically with DST via @/lib/marketSessions
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, profile } = useAuth();
+  const { user, profile, activeDashboard, dashboards, setActiveDashboard } = useAuth();
   const { trades: rawTrades, learnings, rules, saveTrade } = useData();
   const [trades, setTrades] = useState<Trade[]>([]);
   const [settings, setSettings] = useState(getSettings());
   const [isSeeding, setIsSeeding] = useState(false);
   const [seedSuccess, setSeedSuccess] = useState(false);
 
-  // Interactive filtering states
-  const [timeRange, setTimeRange] = useState<string>('ALL');
+  // Interactive filtering states (initialized from Analytics Settings)
+  const [timeRange, setTimeRange] = useState<string>(() => mapPeriodSettingToDashboardRange(getSettings().analytics.defaultPeriod));
   const [selectedAccount, setSelectedAccount] = useState<string>('ALL');
   const [selectedMarket, setSelectedMarket] = useState<string>('ALL');
   const [selectedStrategy, setSelectedStrategy] = useState<string>('ALL');
   const [crossFilterMarket, setCrossFilterMarket] = useState<string | null>(null);
 
-  // Chart modes
-  const [chartMode, setChartMode] = useState<'Equity' | 'Return' | 'R-Multiple'>('Equity');
+  // Chart modes (initialized from Analytics Settings)
+  const [chartMode, setChartMode] = useState<'Equity' | 'Return' | 'R-Multiple'>(() => mapChartSettingToDashboardMode(getSettings().analytics.defaultChart));
 
 
   // Milestone Progression & Unlock Celebration State
@@ -98,8 +88,17 @@ export default function Dashboard() {
   const [showMilestoneCelebration, setShowMilestoneCelebration] = useState(false);
   const [exploreFeatureId, setExploreFeatureId] = useState<string | null>(null);
 
-  // Live session status
-  const sessionStatus = useMemo(() => getSessionStatus(), []);
+  // Live global trading session status (DST-aware, updates every 15s)
+  const [sessionNow, setSessionNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      setSessionNow(new Date());
+    }, 15000);
+    return () => clearInterval(intervalId);
+  }, []);
+
+  const globalSessions = useMemo(() => getGlobalMarketSessionsState(sessionNow), [sessionNow]);
 
   // Qualifying trades for milestone calculation in current scope
   const qualifyingTrades = useMemo(() => {
@@ -149,14 +148,26 @@ export default function Dashboard() {
   useEffect(() => {
     const sorted = [...rawTrades].sort((a, b) => safeDate(a.date) - safeDate(b.date));
     setTrades(sorted);
-    
-    const handleSettingsUpdate = () => setSettings(getSettings());
-    window.addEventListener('tradevault_settings_updated', handleSettingsUpdate);
+  }, [rawTrades]);
 
+  useEffect(() => {
+    const handleSettingsUpdate = () => {
+      const next = getSettings();
+      setSettings(next);
+      setTimeRange(mapPeriodSettingToDashboardRange(next.analytics.defaultPeriod));
+      setChartMode(mapChartSettingToDashboardMode(next.analytics.defaultChart));
+    };
+    window.addEventListener('tradevault_settings_updated', handleSettingsUpdate);
     return () => {
       window.removeEventListener('tradevault_settings_updated', handleSettingsUpdate);
     };
-  }, [rawTrades]);
+  }, []);
+
+  const enabledWidgets = settings?.dashboard?.widgets;
+  const isWidgetVisible = (key: string, legacyAliases: string[] = []) => {
+    if (!Array.isArray(enabledWidgets)) return true;
+    return enabledWidgets.includes(key) || legacyAliases.some(alias => enabledWidgets.includes(alias));
+  };
 
   // Filtered closed trades for analytics & charts
   const filteredTrades = useMemo(() => {
@@ -483,12 +494,26 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 animate-in fade-in pb-12">
+      {/* Mobile Account Switcher — Phone screens only (< 768px / md:hidden) */}
+      <MobileDashboardAccountSwitcher
+        dashboards={dashboards || []}
+        activeDashboard={activeDashboard}
+        selectedAccountId={selectedAccount}
+        onSelectAccount={(accId, dash) => {
+          setSelectedAccount(accId);
+          if (dash) {
+            setActiveDashboard(dash);
+          }
+        }}
+        availableAccounts={accounts}
+      />
+
       {/* Top Welcome Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2 min-w-0">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <button
             onClick={() => navigate('/settings?tab=profile')}
-            className="group relative rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 shrink-0"
+            className="group relative rounded-full focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:ring-offset-2 shrink-0"
             title="Edit Profile Settings"
           >
             <UserAvatar 
@@ -505,7 +530,7 @@ export default function Dashboard() {
                 {profile?.fullName || user?.displayName || 'Trader Dashboard'}
               </h1>
               {profile?.tradingStyle && (
-                <span className="text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full bg-blue-100/80 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 font-semibold uppercase tracking-wider shrink-0 border border-blue-500/20 backdrop-blur-xs">
+                <span className="text-[10px] sm:text-xs px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] font-semibold uppercase tracking-wider shrink-0 border border-[var(--accent-border)] backdrop-blur-xs">
                   {profile.tradingStyle}
                 </span>
               )}
@@ -520,70 +545,141 @@ export default function Dashboard() {
 
       </div>
 
-      {/* Global Trading Sessions & Market Hours Radar Banner (Transparent Glass) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/10 dark:bg-black/30 backdrop-blur-md border border-slate-200/20 dark:border-white/[0.08] text-white shadow-lg shadow-black/20 min-w-0">
-        <div className="flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <Globe className="w-4 h-4 text-blue-400 shrink-0 animate-pulse" />
-            <span className="font-semibold text-white">Global Markets:</span>
-          </div>
-          <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 sm:hidden">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>UTC {format(new Date(), 'HH:mm')}</span>
-          </div>
-        </div>
+      {/* Global Trading Sessions & Market Hours Radar Banner (DST-aware) */}
+      <PremiumCard
+        tone="accent"
+        striped={true}
+        glow={true}
+        className="p-3.5 sm:p-4"
+      >
+        <div className="space-y-3 min-w-0">
+          {/* Header Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                <Globe className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                <span>Global Markets Radar</span>
+              </div>
 
-        <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar pb-0.5 max-w-full">
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors shrink-0 ${
-            sessionStatus.isAsian 
-              ? 'bg-emerald-950/80 border-emerald-600 text-emerald-300' 
-              : 'bg-slate-800/60 border-slate-700 text-slate-400'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${sessionStatus.isAsian ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'}`} />
-            <span>Tokyo</span>
-            <span className="text-[9px] opacity-70 hidden xs:inline">00:00-09:00 UTC</span>
-          </div>
+              {globalSessions.isOverlap ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                  <Zap className="w-3 h-3 text-amber-500 dark:text-amber-400 shrink-0" />
+                  <span>{globalSessions.overlapLabel}</span>
+                </span>
+              ) : globalSessions.noneOpen ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-semibold">
+                  <Clock className="w-3 h-3 shrink-0" />
+                  <span>Off-Hours / Between Sessions</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{globalSessions.headline}</span>
+                </span>
+              )}
+            </div>
 
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors shrink-0 ${
-            sessionStatus.isLondon 
-              ? 'bg-blue-950/80 border-blue-500 text-blue-300' 
-              : 'bg-slate-800/60 border-slate-700 text-slate-400'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${sessionStatus.isLondon ? 'bg-blue-400 animate-ping' : 'bg-slate-500'}`} />
-            <span>London</span>
-            <span className="text-[9px] opacity-70 hidden xs:inline">08:00-16:30 UTC</span>
-          </div>
-
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors shrink-0 ${
-            sessionStatus.isNY 
-              ? 'bg-indigo-950/80 border-indigo-500 text-indigo-300' 
-              : 'bg-slate-800/60 border-slate-700 text-slate-400'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${sessionStatus.isNY ? 'bg-indigo-400 animate-ping' : 'bg-slate-500'}`} />
-            <span>New York</span>
-            <span className="text-[9px] opacity-70 hidden xs:inline">13:00-21:00 UTC</span>
+            <div className="flex items-center gap-1.5 text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/70 px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-slate-700/70 shrink-0">
+              <Clock className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>{globalSessions.utcTimeFormatted}</span>
+              <span className="hidden sm:inline text-slate-400 dark:text-slate-500">· {globalSessions.utcDateFormatted}</span>
+            </div>
           </div>
 
-          {sessionStatus.isOverlap && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-500 text-amber-300 text-[11px] font-bold animate-pulse shrink-0">
-              <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>London/NY Overlap</span>
+          {/* Explicit Notice When Zero Major Sessions Are Open */}
+          {globalSessions.noneOpen && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 text-xs">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                No major Forex session currently open.
+              </span>
+              {globalSessions.nextMarketOpenSession && (
+                <span className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
+                  Next open: <strong className="text-slate-800 dark:text-slate-200">{globalSessions.nextMarketOpenSession.name}</strong> at {globalSessions.nextMarketOpenSession.nextTransitionUtcFormatted} (in {globalSessions.nextMarketOpenSession.nextTransitionCountdown})
+                </span>
+              )}
             </div>
           )}
-        </div>
 
-        <div className="text-[11px] text-slate-400 font-mono hidden sm:flex items-center gap-1.5 ml-auto shrink-0">
-          <Clock className="w-3.5 h-3.5 text-slate-500" />
-          <span>UTC {format(new Date(), 'HH:mm')}</span>
+          {/* Interactive 24h 3D Market Session Timeline */}
+          <GlobalMarketSessionTimeline
+            now={sessionNow}
+            defaultTimeZone={settings?.profile?.timezone}
+          />
+
+          {/* Session Cards (4 Global Sessions) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {globalSessions.sessions.map((sess) => (
+              <div
+                key={sess.id}
+                className={cn(
+                  "rounded-xl border px-3 py-2.5 transition-colors flex flex-col justify-between gap-1.5 min-w-0",
+                  sess.isOpen
+                    ? "bg-emerald-50/70 dark:bg-emerald-950/35 border-emerald-300/70 dark:border-emerald-500/40 shadow-[0_0_14px_rgba(16,185,129,0.12)]"
+                    : "bg-slate-50/80 dark:bg-slate-800/55 border-slate-200/80 dark:border-slate-700/70"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      style={{ backgroundColor: sess.isOpen ? sess.color : undefined }}
+                      className={cn(
+                        "w-2.5 h-2.5 rounded-full shrink-0",
+                        sess.isOpen ? "animate-pulse" : "bg-slate-400 dark:bg-slate-500"
+                      )}
+                    />
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                      {sess.shortName}
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                      {sess.timeZoneAbbr}
+                    </span>
+                  </div>
+
+                  <span
+                    className={cn(
+                      "px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0",
+                      sess.isOpen
+                        ? "bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-500/40"
+                        : "bg-slate-200/80 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300"
+                    )}
+                  >
+                    {sess.isOpen ? 'Open' : 'Closed'}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <span className="text-slate-800 dark:text-slate-200 font-semibold">
+                    {sess.localTimeFormatted} <span className="text-slate-500 dark:text-slate-400 font-normal">{sess.timeZoneAbbr}</span>
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 truncate">
+                    {sess.utcWindowLabel}
+                  </span>
+                </div>
+
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 border-t border-slate-200/60 dark:border-white/[0.06] pt-1">
+                  <span>
+                    {sess.nextTransitionType === 'closes' ? 'Closes' : 'Opens'} {sess.nextTransitionUtcFormatted}
+                  </span>
+                  <span className={cn(
+                    "font-mono font-semibold",
+                    sess.isOpen ? "text-emerald-700 dark:text-emerald-300" : "text-slate-600 dark:text-slate-300"
+                  )}>
+                    in {sess.nextTransitionCountdown}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      </PremiumCard>
+
 
       {/* First-Time Welcome / Empty State Banner */}
       {trades.length === 0 && (
-        <Card className="p-5 sm:p-6 border-blue-200 dark:border-blue-900 bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-white dark:from-blue-950/40 dark:via-slate-900 dark:to-slate-900 shadow-sm relative overflow-hidden">
+        <PremiumCard tone="accent" striped glow className="p-5 sm:p-6 shadow-sm relative overflow-hidden">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-2xl">
-              <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400 font-bold text-sm">
+              <div className="flex items-center gap-2 text-[var(--accent)] font-bold text-sm">
                 <Sparkles className="w-4 h-4" />
                 <span>Welcome to Your TradeVault Operating System</span>
               </div>
@@ -598,7 +694,7 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
               <button
                 onClick={() => navigate('/add')}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-all"
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold shadow-sm transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Log First Trade</span>
@@ -608,7 +704,7 @@ export default function Dashboard() {
                 disabled={isSeeding}
                 className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold shadow-xs transition-all disabled:opacity-50"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isSeeding ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[var(--accent)] ${isSeeding ? 'animate-spin' : ''}`} />
                 <span>{isSeeding ? 'Importing...' : 'Load Sample Data'}</span>
               </button>
             </div>
@@ -620,14 +716,14 @@ export default function Dashboard() {
               <span>Sample trades imported successfully! Enjoy exploring your dynamic analytics below.</span>
             </div>
           )}
-        </Card>
+        </PremiumCard>
       )}
 
       {/* Interactive Global Time & Dimension Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl glass-card shadow-xs min-w-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1 shrink-0">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Range:</span>
           </div>
           <div className="flex items-center bg-slate-100/80 dark:bg-slate-800/60 rounded-xl p-0.5 border border-slate-200/80 dark:border-white/[0.08] overflow-x-auto no-scrollbar max-w-full">
@@ -638,7 +734,7 @@ export default function Dashboard() {
                 onClick={() => setTimeRange(range)}
                 className={`px-2 sm:px-2.5 py-1 text-xs font-bold rounded-lg transition-all shrink-0 ${
                   timeRange === range
-                    ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -651,7 +747,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => setCrossFilterMarket(null)}
-              className="px-2.5 py-1 rounded-xl bg-blue-50/80 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/80 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center gap-1.5 hover:bg-blue-100 dark:hover:bg-blue-900/60 transition-colors shrink-0"
+              className="px-2.5 py-1 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] text-xs font-bold flex items-center gap-1.5 hover:opacity-90 transition-opacity shrink-0"
             >
               <Filter className="w-3 h-3" />
               <span>{crossFilterMarket}</span>
@@ -664,7 +760,7 @@ export default function Dashboard() {
           <select
             value={selectedAccount}
             onChange={e => setSelectedAccount(e.target.value)}
-            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-blue-500"
+            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
           >
             <option value="ALL">Account: All Accounts</option>
             <option value="MANUAL">Manual Journal Trades</option>
@@ -676,7 +772,7 @@ export default function Dashboard() {
           <select
             value={selectedMarket}
             onChange={e => setSelectedMarket(e.target.value)}
-            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-blue-500"
+            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
           >
             <option value="ALL">Market: All</option>
             {markets.map((m, idx) => <option key={`dash-mkt-${m}-${idx}`} value={m}>{m}</option>)}
@@ -685,7 +781,7 @@ export default function Dashboard() {
           <select
             value={selectedStrategy}
             onChange={e => setSelectedStrategy(e.target.value)}
-            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-blue-500"
+            className="w-full lg:w-auto px-3 py-2 min-h-[40px] rounded-xl bg-white/70 dark:bg-slate-800/60 border border-slate-200/80 dark:border-white/[0.08] text-xs font-medium text-slate-700 dark:text-slate-300 outline-none cursor-pointer focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
           >
             <option value="ALL">Strategy: All</option>
             {strategies.map((s, idx) => <option key={`dash-strat-${s}-${idx}`} value={s}>{s}</option>)}
@@ -710,73 +806,86 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Stats Row 1 */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
-        <StatCard 
-          title="Net P&L" 
-          value={formatCurrency(filteredTrades.length > 0 ? advKpis.netPnl : kpis.netPnl)}
-          icon={<DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />}
-          trend={(filteredTrades.length > 0 ? advKpis.netPnl : kpis.netPnl) >= 0 ? 'up' : 'down'}
-          subtitle={hasActiveFilters ? 'Filtered Range' : 'Cumulative'}
-        />
-        <StatCard 
-          title="Win Rate" 
-          value={`${formatNumber(filteredTrades.length > 0 ? advKpis.winRate * 100 : kpis.winRate, 1)}%`}
-          icon={<Target className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />}
-          trend={(filteredTrades.length > 0 ? advKpis.winRate * 100 : kpis.winRate) >= 50 ? 'up' : 'down'}
-          subtitle={`${filteredTrades.filter(t => (t.pnl || 0) > 0).length} wins / ${filteredTrades.length} trades`}
-        />
-        <StatCard 
-          title="Total Trades" 
-          value={filteredTrades.length.toString()}
-          icon={<Activity className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />}
-          trend="neutral"
-          subtitle={`${trades.length} recorded across all time`}
-        />
-        <StatCard 
-          title="Profit Factor" 
-          value={filteredTrades.length === 0 ? '--' : (advKpis.profitFactor >= 99 ? 'Max (No Loss)' : (advKpis.profitFactor > 0 ? formatNumber(advKpis.profitFactor, 2) : '0.00'))}
-          icon={<TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />}
-          trend={filteredTrades.length === 0 ? 'neutral' : (advKpis.profitFactor >= 1 ? 'up' : 'down')}
-          subtitle="Gross Gains / Losses"
-        />
-      </div>
+      {(isWidgetVisible('Total P&L') || isWidgetVisible('Win Rate') || isWidgetVisible('Total Trades') || isWidgetVisible('Profit Factor')) && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
+          {isWidgetVisible('Total P&L') && (
+            <StatCard 
+              title="Net P&L" 
+              value={formatCurrency(filteredTrades.length > 0 ? advKpis.netPnl : kpis.netPnl)}
+              icon={<DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />}
+              trend={(filteredTrades.length > 0 ? advKpis.netPnl : kpis.netPnl) >= 0 ? 'up' : 'down'}
+              subtitle={hasActiveFilters ? 'Filtered Range' : 'Cumulative'}
+            />
+          )}
+          {isWidgetVisible('Win Rate') && (
+            <StatCard 
+              title="Win Rate" 
+              value={`${formatNumber(filteredTrades.length > 0 ? advKpis.winRate * 100 : kpis.winRate, 1)}%`}
+              icon={<Target className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />}
+              trend={(filteredTrades.length > 0 ? advKpis.winRate * 100 : kpis.winRate) >= 50 ? 'up' : 'down'}
+              subtitle={`${filteredTrades.filter(t => (t.pnl || 0) > 0).length} wins / ${filteredTrades.length} trades`}
+            />
+          )}
+          {isWidgetVisible('Total Trades') && (
+            <StatCard 
+              title="Total Trades" 
+              value={filteredTrades.length.toString()}
+              icon={<Activity className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />}
+              trend="neutral"
+              subtitle={`${trades.length} recorded across all time`}
+            />
+          )}
+          {isWidgetVisible('Profit Factor') && (
+            <StatCard 
+              title="Profit Factor" 
+              value={filteredTrades.length === 0 ? '--' : (advKpis.profitFactor >= 99 ? 'Max (No Loss)' : (advKpis.profitFactor > 0 ? formatNumber(advKpis.profitFactor, 2) : '0.00'))}
+              icon={<TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />}
+              trend={filteredTrades.length === 0 ? 'neutral' : (advKpis.profitFactor >= 1 ? 'up' : 'down')}
+              subtitle="Gross Gains / Losses"
+            />
+          )}
+        </div>
+      )}
 
       {/* KPI Stats Row 2: Advanced Quant Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
-        <StatCard 
-          title="Sharpe Ratio" 
-          value={filteredTrades.length > 2 && Number.isFinite(advKpis?.sharpeRatio) && advKpis.sharpeRatio !== 0 ? advKpis.sharpeRatio.toFixed(2) : '--'}
-          icon={<Activity className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400" />}
-          trend={Number.isFinite(advKpis?.sharpeRatio) && advKpis.sharpeRatio >= 1 ? 'up' : 'neutral'}
-          subtitle="Risk-adjusted return"
-        />
-        <StatCard 
-          title="Sortino Ratio" 
-          value={filteredTrades.length > 2 && Number.isFinite(advKpis?.sortinoRatio) && advKpis.sortinoRatio !== 0 ? advKpis.sortinoRatio.toFixed(2) : '--'}
-          icon={<TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400" />}
-          trend={Number.isFinite(advKpis?.sortinoRatio) && advKpis.sortinoRatio >= 1.5 ? 'up' : 'neutral'}
-          subtitle="Downside adjusted"
-        />
-        <StatCard 
-          title="Expectancy" 
-          value={filteredTrades.length > 0 && Number.isFinite(advKpis?.expectancy) ? `${advKpis.expectancy > 0 ? '+' : ''}${advKpis.expectancy.toFixed(2)}R` : '--'}
-          icon={<Crosshair className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400" />}
-          trend={Number.isFinite(advKpis?.expectancy) && advKpis.expectancy >= 0 && filteredTrades.length > 0 ? 'up' : (filteredTrades.length > 0 ? 'down' : 'neutral')}
-          subtitle="Average R yield per trade"
-        />
-        <StatCard 
-          title="Max Drawdown" 
-          value={(kpis?.closedTradesCount ?? 0) > 0 ? ((kpis?.maxDrawdown ?? 0) > 0 ? `-${formatCurrency(kpis.maxDrawdown)}` : '$0.00') : '--'}
-          icon={<TrendingDown className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 dark:text-rose-400" />}
-          trend={(kpis?.closedTradesCount ?? 0) > 0 && (kpis?.maxDrawdown ?? 0) > 0 ? 'down' : 'neutral'}
-          subtitle="Peak to valley drawdown"
-        />
-      </div>
+      {isWidgetVisible('Quant Metrics', ['Expectancy', 'Average R', 'Maximum Drawdown']) && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 min-w-0">
+          <StatCard 
+            title="Sharpe Ratio" 
+            value={filteredTrades.length > 2 && Number.isFinite(advKpis?.sharpeRatio) && advKpis.sharpeRatio !== 0 ? advKpis.sharpeRatio.toFixed(2) : '--'}
+            icon={<Activity className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400" />}
+            trend={Number.isFinite(advKpis?.sharpeRatio) && advKpis.sharpeRatio >= 1 ? 'up' : 'neutral'}
+            subtitle="Risk-adjusted return"
+          />
+          <StatCard 
+            title="Sortino Ratio" 
+            value={filteredTrades.length > 2 && Number.isFinite(advKpis?.sortinoRatio) && advKpis.sortinoRatio !== 0 ? advKpis.sortinoRatio.toFixed(2) : '--'}
+            icon={<TrendingUp className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400" />}
+            trend={Number.isFinite(advKpis?.sortinoRatio) && advKpis.sortinoRatio >= 1.5 ? 'up' : 'neutral'}
+            subtitle="Downside adjusted"
+          />
+          <StatCard 
+            title="Expectancy" 
+            value={filteredTrades.length > 0 && Number.isFinite(advKpis?.expectancy) ? `${advKpis.expectancy > 0 ? '+' : ''}${advKpis.expectancy.toFixed(2)}R` : '--'}
+            icon={<Crosshair className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)]" />}
+            trend={Number.isFinite(advKpis?.expectancy) && advKpis.expectancy >= 0 && filteredTrades.length > 0 ? 'up' : (filteredTrades.length > 0 ? 'down' : 'neutral')}
+            subtitle="Average R yield per trade"
+          />
+          <StatCard 
+            title="Max Drawdown" 
+            value={(kpis?.closedTradesCount ?? 0) > 0 ? ((kpis?.maxDrawdown ?? 0) > 0 ? `-${formatCurrency(kpis.maxDrawdown)}` : '$0.00') : '--'}
+            icon={<TrendingDown className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 dark:text-rose-400" />}
+            trend={(kpis?.closedTradesCount ?? 0) > 0 && (kpis?.maxDrawdown ?? 0) > 0 ? 'down' : 'neutral'}
+            subtitle="Peak to valley drawdown"
+          />
+        </div>
+      )}
 
       {/* Row 3: Advanced Equity Curve & Rolling Performance Windows */}
+      {isWidgetVisible('Equity Curve') && (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6 min-w-0">
         {/* Advanced Equity Curve */}
-        <Card className="lg:col-span-2 p-3.5 sm:p-5 lg:p-6 min-w-0 w-full flex flex-col justify-between rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs">
+        <PremiumCard tone="accent" striped glow className="lg:col-span-2 p-3.5 sm:p-5 lg:p-6 min-w-0 w-full flex flex-col justify-between">
           {/* Header & Mode Switcher (Laptop & Mobile Friendly) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-3.5 sm:mb-5 min-w-0">
             <div className="min-w-0">
@@ -784,7 +893,7 @@ export default function Dashboard() {
                 <h2 className="text-sm sm:text-base lg:text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">
                   Advance Equity Curve
                 </h2>
-                <span className="text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60 shrink-0">
+                <span className="text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] shrink-0">
                   {chartMode === 'Equity' ? 'USD $' : chartMode === 'Return' ? 'RETURN %' : 'R-MULTIPLE'}
                 </span>
               </div>
@@ -801,7 +910,7 @@ export default function Dashboard() {
                   onClick={() => setChartMode('Equity')}
                   className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all text-center flex items-center justify-center text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.98] ${
                     chartMode === 'Equity'
-                      ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -812,7 +921,7 @@ export default function Dashboard() {
                   onClick={() => setChartMode('Return')}
                   className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all text-center flex items-center justify-center text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.98] ${
                     chartMode === 'Return'
-                      ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -823,7 +932,7 @@ export default function Dashboard() {
                   onClick={() => setChartMode('R-Multiple')}
                   className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all text-center flex items-center justify-center text-[11px] sm:text-xs font-bold cursor-pointer active:scale-[0.98] ${
                     chartMode === 'R-Multiple'
-                      ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                      ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                   }`}
                 >
@@ -926,10 +1035,10 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Rolling Performance Windows */}
-        <Card className="p-3.5 sm:p-5 lg:p-6 min-w-0 w-full flex flex-col justify-between rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs">
+        <PremiumCard tone="purple" striped glow className="p-3.5 sm:p-5 lg:p-6 min-w-0 w-full flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3.5 sm:mb-4">
               <div>
@@ -978,16 +1087,18 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 text-[10px] sm:text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+            <Activity className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
             <span className="truncate">Measures execution consistency across rolling holding periods</span>
           </div>
-        </Card>
+        </PremiumCard>
       </div>
+      )}
 
       {/* Row 4: Advance PnL Distribution & R-Multiple Distribution */}
+      {isWidgetVisible('Distribution Charts') && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
         {/* Advance PnL Distribution Histogram */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
+        <PremiumCard tone="green" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Advance P&L Distribution</h3>
@@ -1023,10 +1134,10 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* R-Multiple Distribution */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
+        <PremiumCard tone="purple" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">R-Multiple Distribution</h3>
@@ -1058,13 +1169,15 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-        </Card>
+        </PremiumCard>
       </div>
+      )}
 
       {/* Row 5: Session Heatmap & Instrument Performance Table */}
+      {isWidgetVisible('Session & Instruments') && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
         {/* Session Performance Heatmap */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
+        <PremiumCard tone="gold" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Session Performance Heatmap</h3>
@@ -1103,10 +1216,10 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Instrument Performance Table */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
+        <PremiumCard tone="teal" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Instrument Breakdown</h3>
@@ -1131,11 +1244,11 @@ export default function Dashboard() {
                     key={`inst-row-${d.pair}-${idx}`} 
                     onClick={() => setCrossFilterMarket(crossFilterMarket === d.pair ? null : d.pair)}
                     className={`hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors ${
-                      crossFilterMarket === d.pair ? 'bg-blue-50/70 dark:bg-blue-950/40 font-semibold' : ''
+                      crossFilterMarket === d.pair ? 'bg-[var(--accent-soft)] font-semibold' : ''
                     }`}
                   >
                     <td className="py-2.5 text-slate-900 dark:text-slate-100 font-medium flex items-center gap-1.5">
-                      <Filter className={`w-3 h-3 ${crossFilterMarket === d.pair ? 'text-blue-600' : 'text-slate-400 opacity-40'}`} />
+                      <Filter className={`w-3 h-3 ${crossFilterMarket === d.pair ? 'text-[var(--accent)]' : 'text-slate-400 opacity-40'}`} />
                       <span>{d.pair}</span>
                     </td>
                     <td className="py-2.5 text-slate-500 dark:text-slate-400">{d.count}</td>
@@ -1157,13 +1270,15 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </PremiumCard>
       </div>
+      )}
 
       {/* Row 6: Strategy Attribution & Monte Carlo Simulation */}
+      {isWidgetVisible('Strategy & Monte Carlo', ['Best Strategy', 'Worst Strategy']) && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
         {/* Strategy Attribution */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col justify-between">
+        <PremiumCard tone="purple" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -1202,10 +1317,10 @@ export default function Dashboard() {
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
             Categorized via Strategy Setup tag on each trade entry
           </div>
-        </Card>
+        </PremiumCard>
 
         {/* Monte Carlo Simulation */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
+        <PremiumCard tone="blue" striped glow className="p-4 sm:p-6 min-w-0 w-full flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">Monte Carlo Simulation</h3>
@@ -1236,27 +1351,34 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-        </Card>
+        </PremiumCard>
       </div>
+      )}
 
       {/* Row 7: Trading Calendar View */}
-      <TradingCalendarWidget trades={trades} />
+      {isWidgetVisible('Trading Calendar') && (
+        <TradingCalendarWidget trades={trades} />
+      )}
 
       {/* Row 8: High-Impact News Radar */}
-      <HighImpactNewsWidget />
+      {isWidgetVisible('High Impact News') && (
+        <HighImpactNewsWidget />
+      )}
 
       {/* Row 9: Secondary Insights - Daily Learning & Discipline Rules */}
+      {(isWidgetVisible('Today Learning') || isWidgetVisible('Discipline Rules', ['My Rules'])) && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 min-w-0">
         {/* Today Learning Widget */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full">
+        {isWidgetVisible('Today Learning') && (
+        <PremiumCard tone="purple" striped glow className="p-4 sm:p-6 min-w-0 w-full">
           <div className="flex items-center justify-between mb-3 sm:mb-4 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <BookOpenCheck className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <BookOpenCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--accent)] shrink-0" />
               <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">Today's Learning</h2>
             </div>
             <button
               onClick={() => navigate('/learning-rules?tab=learning')}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent)] hover:opacity-80 flex items-center gap-1 shrink-0"
             >
               View All <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -1268,9 +1390,9 @@ export default function Dashboard() {
 
             return (
               <div className="space-y-2.5 sm:space-y-3 min-w-0">
-                <div className="flex items-center justify-between p-2.5 sm:p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/50 min-w-0">
-                  <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate">Today's Insights Logged</span>
-                  <span className="text-xs sm:text-sm font-bold text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-950 px-2.5 py-0.5 rounded-full shrink-0">
+                <div className="flex items-center justify-between p-2.5 sm:p-3 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] min-w-0">
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">Today's Insights Logged</span>
+                  <span className="text-xs sm:text-sm font-bold text-[var(--accent)] bg-white/80 dark:bg-slate-900/70 px-2.5 py-0.5 rounded-full shrink-0 border border-[var(--accent-border)]">
                     {todayLearnings.length}
                   </span>
                 </div>
@@ -1293,7 +1415,7 @@ export default function Dashboard() {
 
                 <button
                   onClick={() => navigate('/learning-rules?tab=learning')}
-                  className="w-full flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 rounded-lg transition-colors min-h-[38px]"
+                  className="w-full flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-[var(--accent)] bg-[var(--accent-soft)] hover:opacity-90 border border-[var(--accent-border)] rounded-lg transition-all min-h-[38px]"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Record Daily Learning
@@ -1301,10 +1423,12 @@ export default function Dashboard() {
               </div>
             );
           })()}
-        </Card>
+        </PremiumCard>
+        )}
 
         {/* My Rules Widget */}
-        <Card className="p-4 sm:p-6 min-w-0 w-full">
+        {isWidgetVisible('Discipline Rules', ['My Rules']) && (
+        <PremiumCard tone="gold" striped glow className="p-4 sm:p-6 min-w-0 w-full">
           <div className="flex items-center justify-between mb-3 sm:mb-4 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <Shield className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -1312,7 +1436,7 @@ export default function Dashboard() {
             </div>
             <button
               onClick={() => navigate('/learning-rules?tab=rules')}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 shrink-0"
+              className="text-xs font-semibold text-[var(--accent)] hover:opacity-80 flex items-center gap-1 shrink-0"
             >
               View Rules <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -1361,11 +1485,14 @@ export default function Dashboard() {
               </div>
             );
           })()}
-        </Card>
+        </PremiumCard>
+        )}
       </div>
+      )}
 
       {/* Row 10: Recent Executions */}
-      <Card className="p-4 sm:p-6 min-w-0 w-full">
+      {isWidgetVisible('Recent Trades') && (
+      <PremiumCard tone="neutral" striped glow className="p-4 sm:p-6 min-w-0 w-full">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100">Recent Executions</h2>
@@ -1373,7 +1500,7 @@ export default function Dashboard() {
           </div>
           <button
             onClick={() => navigate('/journal')}
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 flex items-center gap-1"
+            className="text-xs font-semibold text-[var(--accent)] hover:opacity-80 flex items-center gap-1"
           >
             Full Journal <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -1393,7 +1520,7 @@ export default function Dashboard() {
                     </span>
                   )}
                   {trade.session && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 truncate hidden sm:inline-block">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] truncate hidden sm:inline-block">
                       {trade.session}
                     </span>
                   )}
@@ -1413,7 +1540,9 @@ export default function Dashboard() {
             </div>
           )}
         </div>
-      </Card>
+      </PremiumCard>
+      )}
+
 
       {/* Row 11: Advanced Trade Milestone Progression & Unlocked Analytics System */}
       <AdvancedAnalyticsProgressSection
@@ -1453,26 +1582,44 @@ function StatCard({
   value, 
   icon, 
   trend,
-  subtitle 
+  subtitle,
+  tone
 }: { 
   title: string; 
   value: React.ReactNode; 
   icon: React.ReactNode; 
   trend: 'up' | 'down' | 'neutral';
   subtitle?: string;
+  tone?: import('@/components/ui/PremiumCard').PremiumCardTone;
 }) {
   const displayTitle = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+  
+  // Resolve semantic tone based on metric identity and trend
+  const computedTone = tone || (
+    title === 'Net P&L' ? (trend === 'up' ? 'green' : trend === 'down' ? 'red' : 'blue') :
+    title === 'Win Rate' ? (trend === 'up' ? 'green' : 'blue') :
+    title === 'Profit Factor' ? (trend === 'up' ? 'green' : 'gold') :
+    title === 'Total Trades' ? 'purple' :
+    title === 'Sharpe Ratio' ? 'purple' :
+    title === 'Sortino Ratio' ? 'green' :
+    title === 'Expectancy' ? (trend === 'up' ? 'blue' : 'orange') :
+    title === 'Max Drawdown' ? 'red' :
+    'neutral'
+  );
 
   return (
-    <Card className="p-3 sm:p-4 lg:p-4.5 flex flex-col justify-between min-h-[92px] sm:min-h-[112px] lg:h-32 w-full min-w-0 overflow-hidden group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500 transition-all duration-200 relative">
-      {/* Top accent highlight on hover */}
-      <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-blue-500/0 to-transparent group-hover:via-blue-500/60 transition-all" />
-
+    <PremiumCard
+      tone={computedTone}
+      striped={true}
+      glow={true}
+      interactive={true}
+      className="p-3 sm:p-4 lg:p-4.5 flex flex-col justify-between min-h-[92px] sm:min-h-[112px] lg:h-32 w-full min-w-0"
+    >
       <div className="flex justify-between items-start gap-1.5 sm:gap-2 min-w-0">
         <span className="text-[11px] sm:text-xs lg:text-sm font-semibold text-slate-600 dark:text-slate-300 truncate tracking-tight">
           {title}
         </span>
-        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-200/60 dark:border-blue-800/60 shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
+        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center border border-[var(--accent-border)] shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
           {icon}
         </div>
       </div>
@@ -1480,7 +1627,7 @@ function StatCard({
       <div className="flex flex-col mt-1 sm:mt-1.5 min-w-0">
         <div className="flex items-baseline justify-between gap-1 overflow-hidden">
           <span 
-            className="text-base sm:text-xl lg:text-2xl xl:text-[26px] font-extrabold font-mono tracking-tight text-slate-900 dark:text-slate-50 truncate block leading-tight" 
+            className="text-base sm:text-xl lg:text-2xl xl:text-[26px] font-extrabold font-mono tabular-nums tracking-tight text-slate-900 dark:text-slate-50 truncate block leading-tight" 
             title={displayTitle}
           >
             {value}
@@ -1502,6 +1649,6 @@ function StatCard({
           </span>
         )}
       </div>
-    </Card>
+    </PremiumCard>
   );
 }

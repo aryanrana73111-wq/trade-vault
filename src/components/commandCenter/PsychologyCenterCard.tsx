@@ -149,7 +149,7 @@ export function PsychologyCenterCard({ trades, patterns, onInvestigatePattern }:
                   <button
                     type="button"
                     onClick={() => onInvestigatePattern(pat)}
-                    className="text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 font-bold flex items-center gap-1 cursor-pointer"
+                    className="text-[11px] text-[var(--accent)] hover:underline font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <span>Inspect Trades</span>
                     <ArrowRight className="w-3 h-3" />

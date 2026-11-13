@@ -221,11 +221,11 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
             : statusMessage.type === 'error'
             ? 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800'
-            : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+            : 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent-border)]'
         }`}>
           {statusMessage.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />}
           {statusMessage.type === 'error' && <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />}
-          {statusMessage.type === 'info' && <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />}
+          {statusMessage.type === 'info' && <Info className="w-5 h-5 text-[var(--accent)] shrink-0 mt-0.5" />}
           <div className="flex-1 font-medium leading-relaxed">{statusMessage.text}</div>
         </div>
       )}
@@ -234,7 +234,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
-            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">Security Posture</span>
+            <span className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider block">Security Posture</span>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">Account Security Status</h3>
           </div>
           <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
               <Mail className="w-5 h-5" />
             </div>
             <div>
@@ -371,7 +371,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
         <div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <KeyRound className="w-4 h-4 text-[var(--accent)]" />
             Connected Sign-In Methods
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -469,7 +469,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
               ) : (
                 <Button
                   size="sm"
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs"
+                  className="text-xs"
                   onClick={() => {
                     setShowPasswordModal('set');
                     setNewPassword('');
@@ -518,7 +518,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
         <div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Laptop className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Laptop className="w-4 h-4 text-[var(--accent)]" />
             Active Session & Device Information
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -549,7 +549,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
           </div>
         </div>
 
-        <div className="p-3.5 bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-800/40 rounded-xl text-xs text-slate-600 dark:text-slate-400 space-y-1">
+        <div className="p-3.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl text-xs text-slate-600 dark:text-slate-300 space-y-1">
           <span className="font-semibold text-slate-800 dark:text-slate-200 block">Session Revocation Policy:</span>
           <span>
             Firebase client sessions utilize secure JWT tokens with 1-hour validity and continuous rolling refresh. To immediately invalidate all active sessions across all remote devices, use "Change Password" or "Send Password Reset".
@@ -585,7 +585,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 font-semibold text-lg">
-              <KeyRound className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              <KeyRound className="w-5 h-5 text-[var(--accent)]" />
               {showPasswordModal === 'set' ? 'Set Account Password' : 'Change Account Password'}
             </div>
 
@@ -607,7 +607,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pr-10 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pr-10 focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] text-slate-900 dark:text-slate-100"
                   />
                   <button
                     type="button"
@@ -630,7 +630,7 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repeat new password"
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pr-10 focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3.5 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pr-10 focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] text-slate-900 dark:text-slate-100"
                   />
                   <button
                     type="button"
@@ -654,7 +654,6 @@ export function SecurityCenterTab({ user, onRefreshUser }: SecurityCenterTabProp
                 <Button
                   type="submit"
                   disabled={passwordLoading}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
                 >
                   {passwordLoading ? 'Saving...' : (showPasswordModal === 'set' ? 'Set Password' : 'Update Password')}
                 </Button>

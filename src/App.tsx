@@ -3,30 +3,76 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import Home from '@/pages/Home';
 import Login from '@/pages/Login';
+import Dashboard from '@/pages/Dashboard';
 import { useAuth } from '@/contexts/AuthContext';
+import { NavigationHistoryProvider } from '@/contexts/NavigationHistoryContext';
 import { Loader2 } from 'lucide-react';
 
-// Safe lazy loading of authenticated and heavy modules
-const Dashboard = lazy(() => import('@/pages/Dashboard'));
-const ArenaPage = lazy(() => import('@/pages/Arena'));
-const AddTrade = lazy(() => import('@/pages/AddTrade'));
-const Journal = lazy(() => import('@/pages/Journal'));
-const Strategies = lazy(() => import('@/pages/Strategies'));
-const CreateStrategy = lazy(() => import('@/pages/CreateStrategy'));
-const StrategyDetail = lazy(() => import('@/pages/StrategyDetail'));
-const RiskCalculator = lazy(() => import('@/pages/RiskCalculator'));
-const LearningRules = lazy(() => import('@/pages/LearningRules'));
-const CommandCenter = lazy(() => import('@/pages/CommandCenter'));
-const Charts = lazy(() => import('@/pages/Charts'));
-const Settings = lazy(() => import('@/pages/Settings'));
+// Resilient lazy loader that retries on dynamic import network hiccups
+function safeLazy<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T } | { [key: string]: any }>,
+  retries = 2
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    let lastError: any;
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const mod = await factory();
+        if ('default' in mod && mod.default) {
+          return { default: mod.default as T };
+        }
+        const candidate = (mod as any).default || Object.values(mod).find((v) => typeof v === 'function');
+        if (candidate) {
+          return { default: candidate as T };
+        }
+        return mod as { default: T };
+      } catch (err) {
+        lastError = err;
+        if (i < retries) {
+          await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+        }
+      }
+    }
+    // If dynamic chunk fetch failed after retries, attempt recovery reload once
+    const isDynamicImportError =
+      lastError?.message?.includes('Failed to fetch dynamically imported module') ||
+      lastError?.message?.includes('error loading dynamically imported module') ||
+      lastError?.name === 'ChunkLoadError';
+    if (isDynamicImportError && typeof window !== 'undefined') {
+      const retryKey = 'tv_module_reload_' + window.location.pathname;
+      const count = parseInt(sessionStorage.getItem(retryKey) || '0', 10);
+      if (count < 2) {
+        sessionStorage.setItem(retryKey, String(count + 1));
+        window.location.reload();
+      }
+    }
+    throw lastError;
+  });
+}
 
-// Named export lazy loaders
-const NewsIntelligence = lazy(async () => {
+// Resilient lazy loading of secondary modules
+const ArenaPage = safeLazy(() => import('@/pages/Arena'));
+const CreateCompetitionPage = safeLazy(() => import('@/pages/CreateCompetitionPage'));
+const CompetitionDetailPage = safeLazy(() => import('@/pages/CompetitionDetailPage'));
+const AddTrade = safeLazy(() => import('@/pages/AddTrade'));
+const Journal = safeLazy(() => import('@/pages/Journal'));
+const Strategies = safeLazy(() => import('@/pages/Strategies'));
+const CreateStrategy = safeLazy(() => import('@/pages/CreateStrategy'));
+const StrategyDetail = safeLazy(() => import('@/pages/StrategyDetail'));
+const RiskCalculator = safeLazy(() => import('@/pages/RiskCalculator'));
+const LearningRules = safeLazy(() => import('@/pages/LearningRules'));
+const CommandCenter = safeLazy(() => import('@/pages/CommandCenter'));
+const Charts = safeLazy(() => import('@/pages/Charts'));
+const Settings = safeLazy(() => import('@/pages/Settings'));
+const AllFeaturesHub = safeLazy(() => import('@/pages/AllFeaturesHub'));
+
+// Named export lazy loaders with safeLazy
+const NewsIntelligence = safeLazy(async () => {
   const module = await import('@/pages/NewsIntelligence');
   return { default: module.NewsIntelligence };
 });
 
-const AdminDashboard = lazy(async () => {
+const AdminDashboard = safeLazy(async () => {
   const module = await import('@/pages/AdminDashboard');
   return { default: module.AdminDashboard };
 });
@@ -146,7 +192,9 @@ export default function App() {
         <Route
           element={
             <ProtectedRoute>
-              <Layout />
+              <NavigationHistoryProvider>
+                <Layout />
+              </NavigationHistoryProvider>
             </ProtectedRoute>
           }
         >
@@ -154,6 +202,10 @@ export default function App() {
           <Route path="/charts" element={<Charts />} />
           <Route path="/command-center" element={<CommandCenter />} />
           <Route path="/arena" element={<ArenaPage />} />
+          <Route path="/competitions/create" element={<CreateCompetitionPage />} />
+          <Route path="/competitions/:competitionId/performance/:subView" element={<CompetitionDetailPage />} />
+          <Route path="/competitions/:competitionId/:section" element={<CompetitionDetailPage />} />
+          <Route path="/competitions/:competitionId" element={<CompetitionDetailPage />} />
           <Route path="/add" element={<AddTrade />} />
           <Route path="/calculator" element={<RiskCalculator />} />
           <Route path="/journal" element={<Journal />} />
@@ -172,6 +224,8 @@ export default function App() {
           <Route path="/news" element={<NewsIntelligence />} />
           <Route path="/news-intelligence" element={<Navigate to="/news" replace />} />
           <Route path="/economic-calendar" element={<Navigate to="/news?tab=calendar" replace />} />
+          <Route path="/features" element={<AllFeaturesHub />} />
+          <Route path="/all-features" element={<Navigate to="/features" replace />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
 

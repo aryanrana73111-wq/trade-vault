@@ -4,6 +4,7 @@ import { useData } from '@/contexts/DataContext';
 import { Strategy, Trade } from '@/types';
 import { Card, Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { calculateKPIs } from '@/lib/calculations';
 import { formatCurrency, formatNumber, cn } from '@/lib/utils';
 import { Search, Plus, MoreVertical, FileText, ArrowRight, Activity, Archive, LayoutTemplate, BookOpen, Sparkles, Scale, Sliders } from 'lucide-react';
@@ -47,13 +48,21 @@ export default function Strategies() {
     setTrades(Array.from(new Map(rawTrades.map(t => [t.id, t])).values()));
   }, [rawStrategies, rawTrades]);
 
+  const [deletingStrategy, setDeletingStrategy] = useState<Strategy | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const handleUpdateStatus = async (id: string, newStatus: 'Active' | 'Archived') => {
     await updateStrategy(id, { status: newStatus });
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm("Are you sure you want to delete this strategy? This will not delete the historical trades, but they may lose their reference name if you used ID binding. Archiving is recommended instead.")) {
-      await deleteStrategy(id);
+  const confirmDelete = async () => {
+    if (!deletingStrategy) return;
+    setIsDeleting(true);
+    try {
+      await deleteStrategy(deletingStrategy.id);
+      setDeletingStrategy(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -121,9 +130,9 @@ export default function Strategies() {
         <button
           onClick={() => handleStratTabChange('custom')}
           className={cn(
-            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2",
+            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer",
             activeMainTab === 'custom'
-              ? "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
               : "bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-white/[0.08]"
           )}
         >
@@ -133,9 +142,9 @@ export default function Strategies() {
         <button
           onClick={() => handleStratTabChange('recommended')}
           className={cn(
-            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2",
+            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer",
             activeMainTab === 'recommended'
-              ? "bg-blue-600 text-white shadow-xs"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
               : "bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-white/[0.08]"
           )}
         >
@@ -145,9 +154,9 @@ export default function Strategies() {
         <button
           onClick={() => handleStratTabChange('research')}
           className={cn(
-            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2",
+            "px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer",
             activeMainTab === 'research'
-              ? "bg-blue-600 text-white shadow-xs"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs"
               : "bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800 border border-slate-200/80 dark:border-white/[0.08]"
           )}
         >
@@ -165,7 +174,7 @@ export default function Strategies() {
 
       {activeMainTab === 'custom' && (
         <>
-          <Card className="p-4">
+          <PremiumCard tone="purple" striped glow className="p-4">
             <div className="flex flex-col lg:flex-row gap-4">
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -174,7 +183,7 @@ export default function Strategies() {
                   placeholder="Search strategies..." 
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-200/80 dark:border-white/[0.08] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
+                  className="w-full pl-10 pr-4 py-2 border border-slate-200/80 dark:border-white/[0.08] rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
                 />
               </div>
               
@@ -182,7 +191,7 @@ export default function Strategies() {
                 <select 
                   value={statusFilter} 
                   onChange={(e) => setStatusFilter(e.target.value as any)}
-                  className="border border-slate-200/80 dark:border-white/[0.08] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
+                  className="border border-slate-200/80 dark:border-white/[0.08] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
                 >
                   <option value="Active">Active</option>
                   <option value="Archived">Archived</option>
@@ -192,7 +201,7 @@ export default function Strategies() {
                 <select 
                   value={sortOption} 
                   onChange={(e) => setSortOption(e.target.value as any)}
-                  className="border border-slate-200/80 dark:border-white/[0.08] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
+                  className="border border-slate-200/80 dark:border-white/[0.08] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] bg-white/70 dark:bg-slate-800/60 backdrop-blur-xs text-slate-900 dark:text-slate-100"
                 >
                   <option value="Recently Updated">Recently Updated</option>
                   <option value="Name">Name</option>
@@ -203,7 +212,7 @@ export default function Strategies() {
                 </select>
               </div>
             </div>
-          </Card>
+          </PremiumCard>
 
           {filteredAndSortedStrategies.length === 0 ? (
             <div className="flex flex-col items-center justify-center p-16 text-center border border-dashed border-slate-200/80 dark:border-white/[0.1] rounded-2xl glass-card">
@@ -226,7 +235,14 @@ export default function Strategies() {
                 const hasData = kpis && kpis.closedTradesCount > 0;
                 
                 return (
-                  <Card key={strategy.id} className="flex flex-col hover:shadow-md transition-shadow overflow-hidden">
+                  <PremiumCard 
+                    key={strategy.id} 
+                    tone={hasData ? (kpis.netPnl >= 0 ? 'teal' : 'purple') : 'neutral'}
+                    striped
+                    glow
+                    interactive
+                    className="flex flex-col overflow-hidden"
+                  >
                     <div className="p-6 flex-1 flex flex-col">
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex items-center gap-3">
@@ -246,7 +262,7 @@ export default function Strategies() {
                             <button onClick={() => handleUpdateStatus(strategy.id, strategy.status === 'Active' ? 'Archived' : 'Active')} className="px-4 py-2 text-sm text-left hover:bg-slate-50/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200">
                               {strategy.status === 'Active' ? 'Archive' : 'Unarchive'} Strategy
                             </button>
-                            <button onClick={() => handleDelete(strategy.id)} className="px-4 py-2 text-sm text-left hover:bg-red-500/10 text-rose-600 dark:text-rose-400">Delete Strategy</button>
+                            <button onClick={() => setDeletingStrategy(strategy)} className="px-4 py-2 text-sm text-left hover:bg-red-500/10 text-rose-600 dark:text-rose-400">Delete Strategy</button>
                           </div>
                         </div>
                       </div>
@@ -292,7 +308,7 @@ export default function Strategies() {
                         View <ArrowRight className="w-4 h-4" />
                       </Button>
                     </div>
-                  </Card>
+                  </PremiumCard>
                 );
               })}
             </div>
@@ -301,7 +317,7 @@ export default function Strategies() {
       )}
 
       {/* Educational Disclaimer */}
-      <div className="mt-16 bg-blue-500/10 border border-blue-500/20 backdrop-blur-xs rounded-2xl p-6 sm:p-8">
+      <PremiumCard tone="blue" striped glow className="mt-16 p-6 sm:p-8">
         <h3 className="text-lg font-semibold text-blue-900 dark:text-blue-200 mb-3 flex items-center gap-2">
           <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           An important reminder
@@ -313,7 +329,66 @@ export default function Strategies() {
           <br /><br />
           Use TradeVault to study your own data, test your assumptions, and improve your process — not to chase a guaranteed winning strategy.
         </p>
-      </div>
+      </PremiumCard>
+
+      {/* Delete Strategy Confirmation Modal */}
+      {deletingStrategy && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-150"
+          onClick={() => !isDeleting && setDeletingStrategy(null)}
+        >
+          <div
+            className="w-full max-w-md glass-modal rounded-2xl p-6 shadow-2xl border border-slate-200 dark:border-white/[0.1] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 shrink-0">
+                <Archive className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  Delete "{deletingStrategy.name}"?
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                  Historical trades linked to this strategy will not be deleted, though they may lose their strategy reference if bound by ID. Archiving is recommended instead.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200/70 dark:border-white/[0.08]">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDeletingStrategy(null)}
+                disabled={isDeleting}
+              >
+                Cancel
+              </Button>
+              {deletingStrategy.status === 'Active' && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    await handleUpdateStatus(deletingStrategy.id, 'Archived');
+                    setDeletingStrategy(null);
+                  }}
+                  disabled={isDeleting}
+                  className="border-[var(--accent-border)] text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                >
+                  Archive Instead
+                </Button>
+              )}
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={confirmDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Forever'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -46,7 +46,7 @@ export function CountryAndCentralBankContext({
               <button
                 type="button"
                 onClick={() => onOpenCountryProfile(currency)}
-                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+                className="text-xs font-semibold text-[var(--accent)] hover:underline"
               >
                 Full Profile →
               </button>
@@ -120,7 +120,7 @@ export function CountryAndCentralBankContext({
             </div>
             <div className="flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400 font-medium">Next Rate Decision:</span>
-              <span className="font-mono font-bold text-blue-600 dark:text-blue-400">{centralBank.nextDecisionDate}</span>
+              <span className="font-mono font-bold text-[var(--accent)]">{centralBank.nextDecisionDate}</span>
             </div>
             <p className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed italic">
               "{centralBank.recentSpeechOrStatement}"
@@ -135,7 +135,7 @@ export function CountryAndCentralBankContext({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+            <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
               <Compass className="w-4 h-4" />
             </div>
             <div>

@@ -74,7 +74,7 @@ export function DataIntegrityTab({ trades, dashboards, activeDashboard, userId }
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider">
                 Database Diagnostics
               </span>
               <span className="text-slate-400">•</span>
@@ -94,7 +94,7 @@ export function DataIntegrityTab({ trades, dashboards, activeDashboard, userId }
             <Button
               onClick={handleTriggerScan}
               disabled={isScanning}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-2"
+              className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs flex items-center gap-2"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isScanning ? 'animate-spin' : ''}`} />
               {isScanning ? 'Inspecting Records...' : 'Run Integrity Scan'}
@@ -178,7 +178,7 @@ export function DataIntegrityTab({ trades, dashboards, activeDashboard, userId }
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <FileSearch className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <FileSearch className="w-4 h-4 text-[var(--accent)]" />
                 Detected Diagnostics ({report.issues.length})
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400">

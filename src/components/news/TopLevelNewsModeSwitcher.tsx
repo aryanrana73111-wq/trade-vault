@@ -83,14 +83,22 @@ export function TopLevelNewsModeSwitcher({
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => onModeChange(mode.id)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
+                style={
+                  isActive
+                    ? { color: 'var(--accent)', borderColor: 'var(--accent-border)' }
+                    : undefined
+                }
                 className={`relative flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all duration-150 whitespace-nowrap cursor-pointer select-none ${
                   isActive
-                    ? 'bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-2xs border border-slate-200/80 dark:border-slate-700'
+                    ? 'bg-white dark:bg-slate-800 shadow-2xs border'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-900/50 border border-transparent'
                 }`}
                 title={`${mode.label} (${mode.sublabel})`}
               >
-                <span className={`transition-colors ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`}>
+                <span
+                  style={isActive ? { color: 'var(--accent)' } : undefined}
+                  className={`transition-colors ${isActive ? '' : 'text-slate-400'}`}
+                >
                   {mode.icon}
                 </span>
                 <span>{mode.label}</span>

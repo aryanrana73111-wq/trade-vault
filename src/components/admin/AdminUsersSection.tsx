@@ -155,7 +155,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
           disabled={loading}
           className="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 shadow-xs"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--accent)]' : ''}`} />
           <span>Refresh</span>
         </button>
       </div>
@@ -174,7 +174,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             />
           </div>
 
@@ -231,7 +231,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
       {/* Users Content */}
       {loading ? (
         <div className="p-16 text-center space-y-3 bg-slate-900/40 border border-slate-800 rounded-2xl">
-          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
           <p className="text-xs text-slate-400">Loading verified users from Firebase...</p>
         </div>
       ) : error ? (
@@ -287,7 +287,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
                               className="w-8 h-8 rounded-xl object-cover border border-slate-700 shrink-0"
                             />
                           ) : (
-                            <div className="w-8 h-8 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold text-xs shrink-0">
                               {u.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -419,7 +419,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
                           className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-xl bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold text-sm shrink-0">
                           {u.name.slice(0, 2).toUpperCase()}
                         </div>
                       )}
@@ -464,7 +464,7 @@ export function AdminUsersSection({ initialUserUid }: AdminUsersSectionProps = {
                     <button
                       type="button"
                       onClick={() => setSelectedUserUid(u.uid)}
-                      className="flex-1 py-1.5 rounded-lg bg-blue-600/10 hover:bg-blue-600/20 text-blue-400 border border-blue-500/30 text-xs font-semibold flex items-center justify-center gap-1.5"
+                      className="flex-1 py-1.5 rounded-lg bg-[var(--accent-soft)] hover:opacity-90 text-[var(--accent)] border border-[var(--accent-border)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>View Profile & Data</span>

@@ -9,6 +9,7 @@ import {
 } from '@/lib/milestoneAnalytics';
 import { Card } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { 
   Lock, 
   Unlock, 
@@ -154,14 +155,17 @@ export function AdvancedAnalyticsProgressSection({
   return (
     <section id="advanced-analytics-progress" className="space-y-6 pt-4">
       {/* Section Header Card */}
-      <Card className="p-5 sm:p-6 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/40 border-indigo-500/30 shadow-2xl relative overflow-hidden text-white">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        
+      <PremiumCard
+        tone="blue"
+        striped={true}
+        glow={true}
+        className="p-5 sm:p-6 text-white"
+      >
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           <div className="space-y-1.5 max-w-xl">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-                <Sparkles className="w-3 h-3 text-indigo-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-blue-500/20 text-sky-300 border border-blue-500/30">
+                <Sparkles className="w-3 h-3 text-sky-400" />
                 Journaling Milestones
               </span>
               <span className="text-xs text-slate-400">
@@ -177,7 +181,7 @@ export function AdvancedAnalyticsProgressSection({
           </div>
 
           {/* Progress Tracker Widget */}
-          <div className="w-full lg:w-80 bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3 shrink-0">
+          <div className="w-full lg:w-80 bg-slate-950/80 border border-blue-500/20 rounded-2xl p-4 space-y-3 shrink-0 shadow-[0_0_20px_rgba(37,99,235,0.15)]">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-slate-400">Journal Depth</span>
               <span className="font-extrabold text-white font-mono">{qualifyingCount} / 50 Trades</span>
@@ -186,7 +190,7 @@ export function AdvancedAnalyticsProgressSection({
             {/* Main Progress Bar */}
             <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5 border border-slate-700/50">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-700 ease-out"
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 transition-all duration-700 ease-out"
                 style={{ width: `${overallProgressPercent}%` }}
               />
             </div>
@@ -194,7 +198,7 @@ export function AdvancedAnalyticsProgressSection({
             <div className="text-[11px] flex items-center justify-between pt-1 text-slate-400 border-t border-slate-800/80">
               {nextFeature ? (
                 <>
-                  <span className="truncate">Next: <strong className="text-indigo-300">{nextFeature.name}</strong></span>
+                  <span className="truncate">Next: <strong className="text-sky-300">{nextFeature.name}</strong></span>
                   <span className="font-bold text-amber-400 shrink-0 ml-2">{tradesNeededForNext} more trades</span>
                 </>
               ) : (
@@ -205,7 +209,8 @@ export function AdvancedAnalyticsProgressSection({
             </div>
           </div>
         </div>
-      </Card>
+      </PremiumCard>
+
 
       {/* Control Bar: View Filter & Quick Jump Nav */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900/90 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
@@ -284,38 +289,41 @@ export function AdvancedAnalyticsProgressSection({
 
           if (isUnlocked) {
             return (
-              <Card
+              <PremiumCard
                 key={feature.id}
                 id={`feature-box-${feature.id}`}
-                className="p-5 sm:p-7 bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-xs dark:shadow-xl transition-all duration-300"
+                tone="blue"
+                striped={true}
+                glow={true}
+                className="p-5 sm:p-7 rounded-3xl transition-all duration-300"
               >
                 {/* Unlocked Box Header */}
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-5 border-b border-slate-100 dark:border-slate-800 gap-3 mb-6">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-5 border-b border-slate-200/50 dark:border-white/10 gap-3 mb-6">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-100 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-400/30 text-blue-400 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
                       {getFeatureIcon(feature.iconName, 'w-6 h-6')}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+                        <span className="text-xs font-extrabold text-sky-400 uppercase tracking-wider">
                           Feature #{feature.index} • Unlocked at {feature.requiredTrades} Trades
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                           <Unlock className="w-3 h-3" /> Active
                         </span>
                       </div>
                       <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mt-0.5">
                         {feature.name}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-slate-400 mt-0.5">
                         {feature.tagline}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2 self-start sm:self-center">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
-                      Analyzing <strong className="text-slate-900 dark:text-white font-mono">{filteredTrades.length}</strong> trades
+                    <span className="text-xs text-slate-400 bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-700/60 font-medium">
+                      Analyzing <strong className="text-white font-mono">{filteredTrades.length}</strong> trades
                     </span>
                   </div>
                 </div>
@@ -324,65 +332,69 @@ export function AdvancedAnalyticsProgressSection({
                 <div>
                   {renderFeatureComponent(feature.id)}
                 </div>
-              </Card>
+              </PremiumCard>
             );
           }
 
           // Locked Feature Box
           return (
-            <Card
+            <PremiumCard
               key={feature.id}
               id={`feature-box-${feature.id}`}
-              className="p-6 sm:p-8 bg-slate-50/70 dark:bg-slate-900/40 border border-dashed border-slate-300 dark:border-slate-800 rounded-3xl shadow-xs transition-all duration-300 relative overflow-hidden"
+              tone="neutral"
+              striped={true}
+              glow={false}
+              className="p-6 sm:p-8 rounded-3xl opacity-85 transition-all duration-300 relative overflow-hidden"
             >
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                 <div className="flex items-start gap-4 max-w-2xl">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-200/80 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0 shadow-2xs mt-1">
-                    <Lock className="w-6 h-6 text-slate-500 dark:text-slate-400" />
+                  <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-400 flex items-center justify-center shrink-0 shadow-2xs mt-1">
+                    <Lock className="w-6 h-6 text-slate-400" />
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                         Feature #{feature.index} • Locked Milestone
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                         <Lock className="w-2.5 h-2.5" /> Requires {feature.requiredTrades} Trades
                       </span>
                     </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-200">
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-200">
                       {feature.name}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                       {feature.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Requirement & Progress Tracker for this locked box */}
-                <div className="w-full md:w-80 bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 shrink-0 shadow-2xs">
+                <div className="w-full md:w-80 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5 shrink-0 shadow-2xs">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400 font-medium">Milestone Goal:</span>
-                    <span className="font-bold text-indigo-600 dark:text-indigo-400 font-mono">{qualifyingCount} / {feature.requiredTrades} Trades</span>
+                    <span className="text-slate-400 font-medium">Milestone Goal:</span>
+                    <span className="font-bold text-sky-400 font-mono">{qualifyingCount} / {feature.requiredTrades} Trades</span>
                   </div>
 
                   {/* Progress Bar */}
-                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-200 dark:border-slate-700">
+                  <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
                     <span>{progressPercent}% completed</span>
-                    <span className="font-semibold text-amber-600 dark:text-amber-400">
+                    <span className="font-semibold text-amber-400">
                       {tradesNeeded > 0 ? `${tradesNeeded} more trades needed` : 'Ready to unlock!'}
                     </span>
                   </div>
                 </div>
               </div>
-            </Card>
+            </PremiumCard>
           );
+
         })}
       </div>
     </section>

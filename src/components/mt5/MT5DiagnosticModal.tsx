@@ -164,7 +164,7 @@ export function MT5DiagnosticModal({
 
           <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 space-y-1">
             <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-semibold">Starting Account Size</span>
-            <span className="font-mono text-blue-400 font-semibold">
+            <span className="font-mono text-[var(--accent)] font-semibold">
               {account.startingBalance ? formatCurrency(account.startingBalance) : '$10,000 (Standard Funded)'}
             </span>
           </div>
@@ -204,7 +204,7 @@ export function MT5DiagnosticModal({
         {/* Security & Audit Note */}
         <div className="p-3 bg-slate-950/40 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
           <div className="flex items-center gap-1.5 font-semibold text-slate-300">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
             <span>Strict Zero-Exposure Security Policy</span>
           </div>
           <p>
@@ -238,7 +238,7 @@ export function MT5DiagnosticModal({
             <Button
               size="sm"
               onClick={onClose}
-              className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold"
+              className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold"
             >
               Close
             </Button>

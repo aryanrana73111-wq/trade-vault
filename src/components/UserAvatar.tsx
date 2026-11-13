@@ -40,7 +40,7 @@ export function UserAvatar({
       className={cn(
         'relative rounded-full flex-shrink-0 flex items-center justify-center overflow-hidden border border-slate-200 bg-slate-100 transition-all',
         sizeClasses[size],
-        onClick && 'cursor-pointer hover:ring-2 hover:ring-blue-400 hover:border-transparent',
+        onClick && 'cursor-pointer hover:ring-2 hover:ring-[var(--accent)] hover:border-transparent',
         className
       )}
     >

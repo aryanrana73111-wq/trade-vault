@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
 import { Trade, LearningCategory, LearningEntry } from '@/types';
-import { Card } from '@/components/ui/Input';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { Button } from '@/components/ui/Button';
 import { formatCurrency, cn, dedupById } from '@/lib/utils';
 import { 
@@ -130,12 +130,12 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
   const selectedTrade = trades.find((t) => t.id === selectedTradeId);
 
   return (
-    <Card className="p-5 sm:p-6 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm">
+    <PremiumCard tone="purple" striped glow className="p-5 sm:p-6">
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Step 1: Date Field */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
           <div>
-            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+            <span className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider">
               Step 1 · Date
             </span>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -149,14 +149,14 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
                 type="date"
                 value={dateString}
                 onChange={(e) => setDateString(e.target.value)}
-                className="pl-9 pr-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="pl-9 pr-3 py-1.5 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
               />
             </div>
             {dateString !== format(new Date(), 'yyyy-MM-dd') && (
               <button
                 type="button"
                 onClick={() => setDateString(format(new Date(), 'yyyy-MM-dd'))}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline px-1"
+                className="text-xs text-[var(--accent)] hover:underline px-1"
               >
                 Set Today
               </button>
@@ -179,7 +179,7 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Document key market takeaways, execution slip-ups, emotional triggers, or tactical lessons observed today..."
-            className="w-full p-3.5 text-sm bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed resize-y"
+            className="w-full p-3.5 text-sm bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] leading-relaxed resize-y"
           />
         </div>
 
@@ -194,7 +194,7 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as LearningCategory)}
-                className="w-full appearance-none px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 pr-8"
+                className="w-full appearance-none px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] pr-8"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -219,7 +219,7 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={handleKeyDownTag}
-                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
               />
             </div>
           </div>
@@ -230,13 +230,13 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
           {tags.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]"
             >
               #{tag}
               <button
                 type="button"
                 onClick={() => handleRemoveTag(tag)}
-                className="text-blue-400 hover:text-blue-600 dark:hover:text-blue-200"
+                className="text-[var(--accent)] opacity-75 hover:opacity-100"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -280,7 +280,7 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
             <select
               value={selectedTradeId}
               onChange={(e) => setSelectedTradeId(e.target.value)}
-              className="w-full appearance-none pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full appearance-none pl-9 pr-8 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             >
               <option value="">None (Independent Learning Entry)</option>
               {dedupById(trades)
@@ -352,6 +352,6 @@ export const TodayLearningForm: React.FC<TodayLearningFormProps> = ({ trades, on
           </Button>
         </div>
       </form>
-    </Card>
+    </PremiumCard>
   );
 };

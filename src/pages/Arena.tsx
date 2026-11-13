@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useArena } from '@/contexts/ArenaContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -42,11 +42,18 @@ import {
   Loader2,
   AlertCircle,
   Lock,
-  Zap
+  Zap,
+  LayoutDashboard,
+  BookOpen,
+  ChartNoAxesCombined,
+  BrainCircuit,
+  ClipboardList,
+  ArrowLeft
 } from 'lucide-react';
 import { joinCompetition, endCompetition, deleteCompetition } from '@/lib/arenaService';
 import { Arena, CompetitionTrade, ArenaMember } from '@/types';
 import { formatCurrency, formatNumber } from '@/lib/utils';
+import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
 import { format } from 'date-fns';
 import { db } from '@/lib/firebase';
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
@@ -73,12 +80,15 @@ import { CompetitionAiAnalyst } from '@/components/arena/CompetitionAiAnalyst';
 import { TraderDetailModal } from '@/components/arena/TraderDetailModal';
 import { CompetitionFilterModal, CompetitionFilterState } from '@/components/arena/CompetitionFilterModal';
 import { CompetitionResponsiveCharts } from '@/components/arena/CompetitionResponsiveCharts';
+import { CompetitionFeatureCard } from '@/components/arena/CompetitionFeatureCard';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 
 export default function ArenaPage() {
   const { arenas, loading } = useArena();
   const { user } = useAuth();
 
   // Navigation & Modals
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedArenaId, setSelectedArenaId] = useState<string | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -198,7 +208,7 @@ export default function ArenaPage() {
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto py-16 text-center text-slate-500">
-        <div className="inline-block animate-spin w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mb-3" />
+        <div className="inline-block animate-spin w-8 h-8 border-4 border-[var(--accent)] border-t-transparent rounded-full mb-3" />
         <p className="text-sm font-medium">Synchronizing Competition Arena data...</p>
       </div>
     );
@@ -221,16 +231,19 @@ export default function ArenaPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-md shadow-indigo-500/20 flex-shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-bold shadow-md flex-shrink-0">
               <Swords className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
                 Competition Arena
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex-shrink-0">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex-shrink-0">
                   2.0 Live
                 </span>
               </h1>
+              <p className="text-xs font-bold text-[var(--accent)] mt-0.5">
+                Battle with your friends
+              </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
                 Private group trading competitions, multi-metric leaderboards & accountability
               </p>
@@ -244,12 +257,12 @@ export default function ArenaPage() {
             variant="outline"
             className="h-10 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
           >
-            <UserPlus className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <UserPlus className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span className="whitespace-nowrap">Join via Code</span>
           </Button>
           <Button
-            onClick={() => setIsCreateOpen(true)}
-            className="h-10 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-sm shadow-indigo-500/25 flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
+            onClick={() => navigate('/competitions/create')}
+            className="h-10 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-sm flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span className="whitespace-nowrap">Create Competition</span>
@@ -305,7 +318,7 @@ export default function ArenaPage() {
                 }}
                 className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 active:scale-95 cursor-pointer select-none ${
                   statusFilter === tab.key
-                    ? 'bg-indigo-600 text-white shadow-xs'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
@@ -350,7 +363,7 @@ export default function ArenaPage() {
                 title="Cards Grid View"
                 className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-semibold'
+                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -363,7 +376,7 @@ export default function ArenaPage() {
                 title="Compact List View (Fast Mobile Scrolling)"
                 className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-semibold'
+                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -376,7 +389,7 @@ export default function ArenaPage() {
                 title="Swipe Carousel View"
                 className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
                   viewMode === 'carousel'
-                    ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs font-semibold'
+                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
@@ -391,8 +404,8 @@ export default function ArenaPage() {
       {/* Arena Competitions Content Area */}
       {filteredArenas.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center">
-          <div className="w-16 h-16 bg-indigo-50 dark:bg-indigo-950/40 rounded-2xl flex items-center justify-center mb-4">
-            <Trophy className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
+          <div className="w-16 h-16 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-2xl flex items-center justify-center mb-4">
+            <Trophy className="w-8 h-8 text-[var(--accent)]" />
           </div>
           <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">
             No Competitions in this view
@@ -401,7 +414,7 @@ export default function ArenaPage() {
             Compete, compare, and learn with invited trading peers in an evidence-based accountability environment.
           </p>
           <div className="flex gap-3">
-            <Button onClick={() => setIsCreateOpen(true)} className="bg-indigo-600 text-white">
+            <Button onClick={() => navigate('/competitions/create')} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]">
               <Plus className="w-4 h-4 mr-1.5" />
               Create Competition
             </Button>
@@ -426,7 +439,7 @@ export default function ArenaPage() {
             return (
               <div
                 key={arena.id}
-                onClick={() => setSelectedArenaId(arena.id)}
+                onClick={() => navigate(`/competitions/${arena.id}/overview`)}
                 className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-md transition-all cursor-pointer group active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -495,7 +508,7 @@ export default function ArenaPage() {
               return (
                 <div
                   key={arena.id}
-                  onClick={() => setSelectedArenaId(arena.id)}
+                  onClick={() => navigate(`/competitions/${arena.id}/overview`)}
                   className="snap-start w-[84vw] max-w-[340px] sm:max-w-[380px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-lg transition-all cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.99]"
                 >
                   <div className="min-w-0">
@@ -579,26 +592,61 @@ export default function ArenaPage() {
               (a, b) => (b.stats?.score || 0) - (a.stats?.score || 0)
             );
             const leader = sortedMembers[0];
+            const isUserLeading = Boolean(user && leader?.userId === user.uid);
+            const isFull = arena.maxMembers ? memberCount >= arena.maxMembers : false;
+            const isUpcoming = arena.startDate ? arena.startDate > Date.now() : false;
+            const hoursUntilStart = arena.startDate ? (arena.startDate - Date.now()) / (1000 * 60 * 60) : 0;
+
+            let statusLabel = 'Live Battle';
+            let statusToneClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/30';
+            let cardTone: 'gold' | 'green' | 'blue' | 'teal' | 'orange' | 'red' = 'blue';
+
+            if (isCompleted) {
+              statusLabel = 'Completed';
+              statusToneClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
+              cardTone = 'gold';
+            } else if (isFull) {
+              statusLabel = 'Full';
+              statusToneClass = 'bg-rose-500/20 text-rose-300 border border-rose-500/30';
+              cardTone = 'red';
+            } else if (isUpcoming) {
+              if (hoursUntilStart > 0 && hoursUntilStart <= 24) {
+                statusLabel = 'Starting Soon';
+                statusToneClass = 'bg-orange-500/20 text-orange-300 border border-orange-500/30';
+                cardTone = 'orange';
+              } else {
+                statusLabel = 'Registration Open';
+                statusToneClass = 'bg-teal-500/20 text-teal-300 border border-teal-500/30';
+                cardTone = 'teal';
+              }
+            } else if (isUserLeading) {
+              statusLabel = 'Leading';
+              statusToneClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+              cardTone = 'green';
+            }
 
             return (
-              <div
+              <PremiumCard
                 key={arena.id}
-                onClick={() => setSelectedArenaId(arena.id)}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 lg:p-6 hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-lg transition-all cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.99] active:bg-slate-50/50 dark:active:bg-slate-800/50 select-none"
+                tone={cardTone}
+                striped={true}
+                glow={true}
+                onClick={() => navigate(`/competitions/${arena.id}/overview`)}
+                className="w-full p-4 sm:p-5 lg:p-6 cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.99] select-none transition-all"
               >
                 <div className="min-w-0">
                   <div className="flex justify-between items-start gap-2 mb-2.5 sm:mb-3">
                     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
-                        <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 border border-blue-400/30 text-blue-400 flex items-center justify-center font-bold shrink-0">
+                        <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1 truncate">
+                        <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 group-hover:text-blue-400 transition-colors line-clamp-1 truncate">
                           {arena.name}
                         </h3>
-                        <p className="text-xs text-slate-500 flex items-center gap-1.5 sm:gap-2 truncate">
+                        <p className="text-xs text-slate-400 flex items-center gap-1.5 sm:gap-2 truncate">
                           <span className="flex items-center gap-1 shrink-0">
-                            <Users className="w-3 h-3" /> {memberCount} {memberCount === 1 ? 'trader' : 'traders'}
+                            <Users className="w-3 h-3 text-slate-400" /> {memberCount} {memberCount === 1 ? 'trader' : 'traders'}
                           </span>
                           <span className="shrink-0">•</span>
                           <span className="truncate">{arena.scoringMode || arena.competitionMode || 'Total R'}</span>
@@ -606,47 +654,43 @@ export default function ArenaPage() {
                       </div>
                     </div>
 
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                      isCompleted
-                        ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                        : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                    }`}>
-                      {isCompleted ? 'Completed' : 'Live'}
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${statusToneClass}`}>
+                      {statusLabel}
                     </span>
                   </div>
 
                   {arena.description && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3 sm:mb-4 leading-relaxed break-words">
+                    <p className="text-xs text-slate-400 line-clamp-2 mb-3 sm:mb-4 leading-relaxed break-words">
                       {arena.description}
                     </p>
                   )}
 
                   {/* Leader Callout */}
                   {leader && leader.stats && (
-                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 mb-3 sm:mb-4 flex items-center justify-between text-xs gap-2 min-w-0">
+                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 mb-3 sm:mb-4 flex items-center justify-between text-xs gap-2 min-w-0">
                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <Award className="w-4 h-4 text-amber-500 shrink-0" />
-                        <span className="text-slate-500 shrink-0">Leader:</span>
-                        <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                        <Award className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="text-slate-400 shrink-0">Leader:</span>
+                        <span className="font-bold text-slate-200 truncate">
                           {leader.displayName || 'Trader'}
                         </span>
                       </div>
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <span className="font-bold text-sky-400 shrink-0">
                         {leader.stats.totalR > 0 ? `+${leader.stats.totalR}R` : `${leader.stats.totalR}R`}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="pt-3 sm:pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
-                  <span className="text-slate-500 truncate text-[11px] sm:text-xs">
+                <div className="pt-3 sm:pt-4 border-t border-slate-700/50 flex items-center justify-between text-xs gap-2">
+                  <span className="text-slate-400 truncate text-[11px] sm:text-xs">
                     {isCompleted ? 'Competition Ended' : `${daysLeft} days remaining`}
                   </span>
-                  <span className="text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
+                  <span className="text-sky-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
                     Enter Arena <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
-              </div>
+              </PremiumCard>
             );
           })}
         </div>
@@ -657,7 +701,7 @@ export default function ArenaPage() {
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onCreated={(newArena) => {
-          setSelectedArenaId(newArena.id);
+          navigate(`/competitions/${newArena.id}/overview`);
         }}
       />
 
@@ -666,8 +710,8 @@ export default function ArenaPage() {
         <JoinModal
           onClose={() => setIsJoinOpen(false)}
           onJoined={(arena) => {
-            setSelectedArenaId(arena.id);
             setIsJoinOpen(false);
+            navigate(`/competitions/${arena.id}/overview`);
           }}
         />
       )}
@@ -696,6 +740,97 @@ const RANK_OPTIONS = [
   { value: 'journalCompletion', label: 'Journal Completion' }
 ];
 
+export type ArenaFeatureId =
+  | 'overview'
+  | 'leaderboard'
+  | 'rules'
+  | 'participants'
+  | 'tradebook'
+  | 'charts'
+  | 'compare'
+  | 'challenges'
+  | 'ai'
+  | 'audit';
+
+const COMPETITION_FEATURES: {
+  id: ArenaFeatureId;
+  title: string;
+  description: string;
+  icon: React.ElementType;
+  tone: 'blue' | 'green' | 'gold' | 'orange' | 'pink' | 'purple' | 'teal' | 'grey';
+}[] = [
+  {
+    id: 'overview',
+    title: 'Competition Overview',
+    description: 'Capital, duration, winning criteria & standing',
+    icon: LayoutDashboard,
+    tone: 'blue'
+  },
+  {
+    id: 'leaderboard',
+    title: 'Leaderboard & Rankings',
+    description: 'Real-time trader scorecards & podium race',
+    icon: Trophy,
+    tone: 'gold'
+  },
+  {
+    id: 'rules',
+    title: 'Rules & Fair Play',
+    description: 'Risk boundaries, drawdowns & fair play mode',
+    icon: Scale,
+    tone: 'purple'
+  },
+  {
+    id: 'participants',
+    title: 'Participants',
+    description: 'Member directory, performance & equity profiles',
+    icon: Users,
+    tone: 'teal'
+  },
+  {
+    id: 'tradebook',
+    title: 'Competition Tradebook',
+    description: 'Verified trade executions & market history',
+    icon: BookOpen,
+    tone: 'blue'
+  },
+  {
+    id: 'charts',
+    title: 'Performance Curve',
+    description: '10 sub-views: equity, R, drawdowns & ROI',
+    icon: ChartNoAxesCombined,
+    tone: 'green'
+  },
+  {
+    id: 'compare',
+    title: 'Head-to-Head Compare',
+    description: 'Side-by-side analytical trader comparison',
+    icon: Swords,
+    tone: 'pink'
+  },
+  {
+    id: 'challenges',
+    title: 'Mini Challenge',
+    description: 'Discipline contests, sprints & target duels',
+    icon: Target,
+    tone: 'orange'
+  },
+  {
+    id: 'ai',
+    title: 'Competition AI',
+    description: 'Automated trade inspection & anomaly analyst',
+    icon: BrainCircuit,
+    tone: 'purple'
+  },
+  {
+    id: 'audit',
+    title: 'Audit Log',
+    description: 'Tamper-proof compliance & trade submission log',
+    icon: ClipboardList,
+    tone: 'grey'
+  }
+];
+
 function ArenaDashboard({
   arena,
   onBack
@@ -704,7 +839,8 @@ function ArenaDashboard({
   onBack: () => void;
 }) {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'leaderboard' | 'participants' | 'tradebook' | 'charts' | 'compare' | 'challenges' | 'ai' | 'audit' | 'rules'>('leaderboard');
+  const [activeTab, setActiveTab] = useState<ArenaFeatureId>('overview');
+  const [mobileDrilldownOpen, setMobileDrilldownOpen] = useState(false);
   
   // Real-time Competition Trades
   const [trades, setTrades] = useState<CompetitionTrade[]>([]);
@@ -750,79 +886,6 @@ function ArenaDashboard({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  // Desktop slidable controls for primary dashboard tabs
-  const dashboardTabsRef = useRef<HTMLDivElement>(null);
-  const [canScrollTabsLeft, setCanScrollTabsLeft] = useState(false);
-  const [canScrollTabsRight, setCanScrollTabsRight] = useState(false);
-  const isTabsMouseDownRef = useRef(false);
-  const tabsStartXRef = useRef(0);
-  const tabsScrollLeftRef = useRef(0);
-  const tabsHasDraggedRef = useRef(false);
-
-  const checkTabsScrollability = useCallback(() => {
-    const el = dashboardTabsRef.current;
-    if (!el) return;
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanScrollTabsLeft(scrollLeft > 6);
-    setCanScrollTabsRight(scrollLeft < scrollWidth - clientWidth - 6);
-  }, []);
-
-  useEffect(() => {
-    checkTabsScrollability();
-    const handleResize = () => checkTabsScrollability();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [checkTabsScrollability, activeTab]);
-
-  const scrollDashboardTabs = (direction: 'left' | 'right') => {
-    const el = dashboardTabsRef.current;
-    if (!el) return;
-    const distance = 260;
-    el.scrollBy({
-      left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth'
-    });
-    setTimeout(checkTabsScrollability, 300);
-  };
-
-  const handleDashboardTabsWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const el = dashboardTabsRef.current;
-    if (!el) return;
-    if (Math.abs(e.deltaY) > 0) {
-      el.scrollLeft += e.deltaY;
-      checkTabsScrollability();
-    }
-  };
-
-  const handleDashboardMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = dashboardTabsRef.current;
-    if (!el) return;
-    isTabsMouseDownRef.current = true;
-    tabsStartXRef.current = e.pageX - el.offsetLeft;
-    tabsScrollLeftRef.current = el.scrollLeft;
-    tabsHasDraggedRef.current = false;
-  };
-
-  const handleDashboardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isTabsMouseDownRef.current) return;
-    const el = dashboardTabsRef.current;
-    if (!el) return;
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - tabsStartXRef.current);
-    if (Math.abs(walk) > 4) {
-      tabsHasDraggedRef.current = true;
-    }
-    el.scrollLeft = tabsScrollLeftRef.current - walk;
-    checkTabsScrollability();
-  };
-
-  const handleDashboardMouseUpOrLeave = () => {
-    isTabsMouseDownRef.current = false;
-    setTimeout(() => {
-      tabsHasDraggedRef.current = false;
-    }, 80);
-  };
 
   // Subscribe to real-time competition trades
   useEffect(() => {
@@ -1034,9 +1097,33 @@ function ArenaDashboard({
       onBack();
     } catch (err: any) {
       console.error('Failed to delete competition:', err);
-      setDeleteError(err.message || 'Failed to delete competition. Please try again.');
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const getFeatureBadge = (id: ArenaFeatureId) => {
+    switch (id) {
+      case 'overview':
+        return isCompleted ? 'ENDED' : 'LIVE';
+      case 'leaderboard':
+        return `${rankedMembers.length} Traders`;
+      case 'rules':
+        return `${(arena.rules || []).length} Rules`;
+      case 'participants':
+        return `${rankedMembers.length}`;
+      case 'tradebook':
+        return `${trades.length} Trades`;
+      case 'charts':
+        return '10 Curves';
+      case 'challenges':
+        return (arena.challenges || []).length > 0 ? `${(arena.challenges || []).length} Active` : undefined;
+      case 'ai':
+        return 'AI 2.0';
+      case 'audit':
+        return `${(arena.auditTrail || []).length} Events`;
+      default:
+        return undefined;
     }
   };
 
@@ -1118,7 +1205,7 @@ function ArenaDashboard({
                 className={`h-8 px-2.5 text-xs font-bold flex items-center gap-1 transition-all ${
                   copiedInvite
                     ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40'
-                    : 'text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/30'
+                    : 'text-[var(--accent)] hover:bg-[var(--accent-soft)]'
                 }`}
               >
                 {copiedInvite ? (
@@ -1166,7 +1253,7 @@ function ArenaDashboard({
                 className={`${
                   isUserDisqualified
                     ? 'bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/20'
+                    : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-sm'
                 } flex items-center gap-1.5 text-xs font-semibold`}
                 title={isUserDisqualified ? 'Your account is disqualified from logging trades in this competition.' : 'Log Trade to Arena'}
               >
@@ -1223,35 +1310,45 @@ function ArenaDashboard({
 
         {/* Podium Highlight Banner if completed */}
         {isCompleted && rankedMembers.length > 0 && (
-          <div className="mt-6 p-4 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
+          <PremiumCard
+            tone="gold"
+            striped={true}
+            glow={true}
+            className="mt-6 p-4 animate-in fade-in"
+          >
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold flex-shrink-0 shadow-[0_0_15px_rgba(234,179,8,0.4)]">
                 <Trophy className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-bold text-amber-950 dark:text-amber-200 text-sm">
+                <h4 className="font-bold text-amber-300 text-sm">
                   Official Final Podium
                 </h4>
-                <p className="text-xs text-amber-800 dark:text-amber-400 break-words">
+                <p className="text-xs text-amber-200/90 break-words">
                   Gold: <strong>{rankedMembers[0]?.displayName}</strong> ({rankedMembers[0]?.stats?.totalR}R)
                   {rankedMembers[1] && ` • Silver: ${rankedMembers[1]?.displayName} (${rankedMembers[1]?.stats?.totalR}R)`}
                   {rankedMembers[2] && ` • Bronze: ${rankedMembers[2]?.displayName} (${rankedMembers[2]?.stats?.totalR}R)`}
                 </p>
               </div>
             </div>
-          </div>
+          </PremiumCard>
         )}
 
         {/* Live Race Mobile & Tablet Banner */}
-        <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-slate-950 text-white border border-indigo-500/30 shadow-md relative overflow-hidden">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+        <PremiumCard
+          tone={userRank === 1 ? 'green' : userRank ? 'blue' : 'neutral'}
+          striped={true}
+          glow={true}
+          className="mt-6 p-4 sm:p-5"
+        >
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10 text-white">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-12 h-12 rounded-xl bg-indigo-600/30 border border-indigo-400/30 flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center flex-shrink-0 shadow-[0_0_15px_rgba(59,130,246,0.3)]">
                 <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">
+                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
                     Live Race Tracking
                   </span>
                   <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -1266,7 +1363,7 @@ function ArenaDashboard({
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-indigo-200/90 mt-0.5 font-medium break-words">
+                <p className="text-xs text-slate-300 mt-0.5 font-medium break-words">
                   {userRank === 1 ? (
                     <span className="text-emerald-300 font-bold">
                       👑 Leading the field {behindMember && gapToNext > 0 ? `• +${gapToNext}R ahead of #${userRank + 1} (${behindMember.displayName || 'Next'})` : ''}
@@ -1295,7 +1392,7 @@ function ArenaDashboard({
               </div>
               <div className="relative h-2.5 bg-slate-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 rounded-full transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-400 rounded-full transition-all duration-500"
                   style={{
                     width: `${Math.max(10, Math.min(100, (leaderMember?.stats?.totalR || 0) > 0
                       ? (((userMember?.stats?.totalR || 0) / (leaderMember?.stats?.totalR || 1)) * 100)
@@ -1304,7 +1401,7 @@ function ArenaDashboard({
                 />
               </div>
               <div className="flex justify-between items-center text-[10px]">
-                <span className="text-indigo-300 font-bold">
+                <span className="text-sky-300 font-bold">
                   You: {(userMember?.stats?.totalR || 0) > 0 ? `+${userMember?.stats?.totalR}R` : `${userMember?.stats?.totalR || 0}R`}
                 </span>
                 <span className="text-slate-400 font-medium">
@@ -1313,82 +1410,513 @@ function ArenaDashboard({
               </div>
             </div>
           </div>
-        </div>
+        </PremiumCard>
 
-        {/* Primary Dashboard Tabs */}
-        <div className="relative pt-6 border-b border-slate-200 dark:border-slate-800">
-          {/* Left Arrow Button with Fade Gradient */}
-          {canScrollTabsLeft && (
-            <div className="absolute left-0 top-6 bottom-2 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent dark:from-slate-900 dark:via-slate-900/95 pr-4 pointer-events-none">
-              <button
-                type="button"
-                onClick={() => scrollDashboardTabs('left')}
-                className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all active:scale-90 pointer-events-auto cursor-pointer"
-                title="Slide tabs left"
-                aria-label="Slide tabs left"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-          )}
 
-          <div
-            ref={dashboardTabsRef}
-            onWheel={handleDashboardTabsWheel}
-            onMouseDown={handleDashboardMouseDown}
-            onMouseMove={handleDashboardMouseMove}
-            onMouseUp={handleDashboardMouseUpOrLeave}
-            onMouseLeave={handleDashboardMouseUpOrLeave}
-            className="flex items-center gap-2 pb-2 overflow-x-auto scrollbar-none touch-pan-x overscroll-x-contain scroll-smooth -mx-4 px-4 sm:mx-0 sm:px-0 cursor-grab active:cursor-grabbing select-none"
-          >
-            {[
-              { key: 'leaderboard', label: 'Leaderboard & Rankings', icon: Trophy },
-              { key: 'rules', label: `Rules & Fair Play (${(arena.rules || []).length})`, icon: Scale },
-              { key: 'participants', label: `Participants (${rankedMembers.length})`, icon: Users },
-              { key: 'tradebook', label: `Competition Tradebook (${trades.length})`, icon: Layers },
-              { key: 'charts', label: 'Performance Curves', icon: TrendingUp },
-              { key: 'compare', label: 'Head-to-Head Compare', icon: Users },
-              { key: 'challenges', label: `Mini Challenges (${(arena.challenges || []).length})`, icon: Flame },
-              { key: 'ai', label: 'Competition AI', icon: Sparkles },
-              { key: 'audit', label: `Audit Log (${(arena.auditTrail || []).length})`, icon: Shield }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.key}
-                  onClick={() => {
-                    if (tabsHasDraggedRef.current) return;
-                    setActiveTab(tab.key as any);
-                  }}
-                  className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 whitespace-nowrap min-h-[40px] shrink-0 cursor-pointer select-none active:scale-95 ${
-                    activeTab === tab.key
-                      ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-900/60 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+      </div>
+
+      {/* 2-Column Vertical Layout on Desktop / Drilldown Navigation on Mobile */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* DESKTOP LEFT COLUMN: Vertical Navigation List (10 Cards) */}
+        <div className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs mb-3">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+              Competition Center
+            </span>
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              10 Specialized Views
+            </span>
           </div>
 
-          {/* Right Arrow Button with Fade Gradient */}
-          {canScrollTabsRight && (
-            <div className="absolute right-0 top-6 bottom-2 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent dark:from-slate-900 dark:via-slate-900/95 pl-4 pointer-events-none">
+          <div className="space-y-2">
+            {COMPETITION_FEATURES.map((feat) => (
+              <CompetitionFeatureCard
+                key={feat.id}
+                title={feat.title}
+                description={feat.description}
+                icon={feat.icon}
+                tone={feat.tone}
+                active={activeTab === feat.id}
+                badge={getFeatureBadge(feat.id)}
+                onClick={() => setActiveTab(feat.id)}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* MOBILE VIEW (Below lg): Drilldown Pattern */}
+        <div className="block lg:hidden col-span-1 space-y-4">
+          {!mobileDrilldownOpen ? (
+            <div className="space-y-2.5">
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs mb-3">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                  Arena Features
+                </span>
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  Tap any category to view full workspace
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {COMPETITION_FEATURES.map((feat) => (
+                  <CompetitionFeatureCard
+                    key={feat.id}
+                    title={feat.title}
+                    description={feat.description}
+                    icon={feat.icon}
+                    tone={feat.tone}
+                    active={activeTab === feat.id}
+                    badge={getFeatureBadge(feat.id)}
+                    onClick={() => {
+                      setActiveTab(feat.id);
+                      setMobileDrilldownOpen(true);
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
               <button
                 type="button"
-                onClick={() => scrollDashboardTabs('right')}
-                className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all active:scale-90 pointer-events-auto cursor-pointer"
-                title="Slide tabs right"
-                aria-label="Slide tabs right"
+                onClick={() => setMobileDrilldownOpen(false)}
+                className="flex items-center gap-2 text-xs font-bold text-[var(--accent)] p-3 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] transition-colors w-full cursor-pointer shadow-xs"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>← Back to Feature List</span>
               </button>
             </div>
           )}
         </div>
-      </div>
+
+        {/* RIGHT WORKSPACE (Visible on desktop always; on mobile only when mobileDrilldownOpen is true) */}
+        <div className={`lg:col-span-8 xl:col-span-9 min-w-0 ${!mobileDrilldownOpen ? 'hidden lg:block' : 'block'}`}>
+          
+          {/* TAB 0: COMPETITION OVERVIEW WORKSPACE */}
+          {activeTab === 'overview' && (
+            <div className="space-y-5">
+              {/* PART 4 — LIVE PROGRESS AND RULE MONITORING CARD */}
+              {(() => {
+                const cap = arena.startingCapital || arena.startingBalance || 5000;
+                const curr = arena.currency || 'USD';
+                const userTrades = trades.filter(t => t.userId === user?.uid);
+                const hasTrades = (userMember?.stats?.tradeCount || userTrades.length) > 0;
+                
+                // Realized PnL & Equity
+                const pnl = hasTrades ? (userMember?.stats?.netPnl ?? userTrades.reduce((acc, t) => acc + (t.pnl || 0), 0)) : 0;
+                const equity = cap + pnl;
+                const returnPct = cap > 0 ? ((equity - cap) / cap) * 100 : 0;
+                
+                // Profit Target
+                const ptPct = arena.profitTargetPercent ?? 5;
+                const ptAmt = arena.profitTargetAmount ?? ((cap * ptPct) / 100);
+                const ptProgress = ptAmt > 0 ? Math.max(0, Math.min(100, (pnl / ptAmt) * 100)) : 0;
+                const remainingProfitNeeded = Math.max(0, ptAmt - pnl);
+
+                // Maximum Drawdown
+                const mdPct = arena.maxDrawdownPercent ?? 5;
+                const mdAmt = arena.maxDrawdownAmount ?? ((cap * mdPct) / 100);
+                const currentDDAmt = userMember?.stats?.maxDrawdown || 0;
+                const currentDDPct = cap > 0 ? (currentDDAmt / cap) * 100 : 0;
+                const remainingDDAllowance = Math.max(0, mdAmt - currentDDAmt);
+                const ddStatus = currentDDAmt >= mdAmt ? 'Breached' : currentDDAmt >= mdAmt * 0.75 ? 'Warning' : 'Safe';
+
+                // Daily Drawdown
+                const ddEnabled = arena.dailyDrawdownEnabled !== false;
+                const ddPct = arena.dailyDrawdownPercent ?? 2;
+                const ddAmt = arena.dailyDrawdownAmount ?? ((cap * ddPct) / 100);
+                const todayStart = new Date().setHours(0, 0, 0, 0);
+                const todayTrades = userTrades.filter(t => (t.date || 0) >= todayStart);
+                const todayNet = todayTrades.reduce((acc, t) => acc + (t.pnl || 0), 0);
+                const todayLoss = todayNet < 0 ? Math.abs(todayNet) : 0;
+                const remainingDailyAllowance = Math.max(0, ddAmt - todayLoss);
+
+                // Eligibility Status
+                let eligibilityStatus: 'Eligible' | 'Leading' | 'In Caution' | 'Disqualified' | 'Awaiting trades' = 'Eligible';
+                if (isUserDisqualified) {
+                  eligibilityStatus = 'Disqualified';
+                } else if (!hasTrades) {
+                  eligibilityStatus = 'Awaiting trades';
+                } else if (userRank === 1) {
+                  eligibilityStatus = 'Leading';
+                } else if (ddStatus === 'Warning') {
+                  eligibilityStatus = 'In Caution';
+                }
+
+                const tone = isUserDisqualified ? 'red' : eligibilityStatus === 'Leading' ? 'gold' : pnl >= 0 ? 'green' : 'blue';
+
+                return (
+                  <PremiumCard tone={tone} striped={true} glow={true} className="p-5 sm:p-6 space-y-5">
+                    {/* Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center font-bold text-white">
+                          <Activity className="w-5 h-5 text-indigo-400" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-black text-white">
+                              Live Progress & Rule Monitoring
+                            </h3>
+                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                              eligibilityStatus === 'Leading' ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' :
+                              eligibilityStatus === 'Disqualified' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
+                              eligibilityStatus === 'In Caution' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                              eligibilityStatus === 'Awaiting trades' ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30' :
+                              'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                            }`}>
+                              {eligibilityStatus}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-300/80 mt-0.5">
+                            Authoritative calculations derived from your starting balance of {formatCurrencyWithSymbol(cap, curr, 0)}.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-300">Method:</span>
+                        <span className="text-xs font-bold text-indigo-300 px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-700/50">
+                          {arena.winningCriteria || 'Profit Target'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Primary Capital & Equity Row */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Starting Capital</span>
+                        <span className="text-base sm:text-lg font-mono font-black text-white mt-1 block">
+                          {formatCurrencyWithSymbol(cap, curr, 0)}
+                        </span>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Original Baseline</span>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Current Equity</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${equity >= cap ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          {formatCurrencyWithSymbol(equity, curr, 2)}
+                        </span>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Realized Balance</span>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Net P&L</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          {pnl >= 0 ? `+${formatCurrencyWithSymbol(pnl, curr, 2)}` : `-${formatCurrencyWithSymbol(Math.abs(pnl), curr, 2)}`}
+                        </span>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Closed Trades</span>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Return %</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${returnPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                          {returnPct >= 0 ? `+${returnPct.toFixed(2)}%` : `${returnPct.toFixed(2)}%`}
+                        </span>
+                        <span className="text-[10px] text-slate-400 block mt-0.5">Formula (Equity - Cap)</span>
+                      </div>
+                    </div>
+
+                    {/* Progress Towards Profit Target */}
+                    <div className="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-1.5 font-bold text-white">
+                          <Target className="w-4 h-4 text-emerald-400" />
+                          <span>Profit Target Goal</span>
+                          <span className="text-emerald-400 font-mono font-semibold ml-1">
+                            ({ptPct}% = {formatCurrencyWithSymbol(ptAmt, curr, 2)})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-slate-300">
+                          <span>Progress: <strong className="text-emerald-400 font-mono">{ptProgress.toFixed(1)}%</strong></span>
+                          <span>Remaining: <strong className="text-slate-100 font-mono">{formatCurrencyWithSymbol(remainingProfitNeeded, curr, 2)}</strong></span>
+                        </div>
+                      </div>
+                      <div className="w-full bg-slate-800/80 rounded-full h-3 overflow-hidden border border-white/10">
+                        <div
+                          className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
+                          style={{ width: `${ptProgress}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Drawdown Risk Allowances */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                      {/* Maximum Total Drawdown Allowance */}
+                      <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-white flex items-center gap-1.5">
+                            <Shield className="w-4 h-4 text-rose-400" />
+                            Max Drawdown Allowance
+                          </span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            ddStatus === 'Safe' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' :
+                            ddStatus === 'Warning' ? 'bg-amber-950 text-amber-300 border border-amber-700/50' :
+                            'bg-rose-950 text-rose-300 border border-rose-700/50'
+                          }`}>
+                            Status: {ddStatus}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
+                          <div>
+                            <span className="text-[10px] text-slate-400 uppercase block font-sans">Current Drawdown</span>
+                            <span className="text-sm font-bold text-rose-300">
+                              {formatCurrencyWithSymbol(currentDDAmt, curr, 2)} ({currentDDPct.toFixed(2)}%)
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 uppercase block font-sans">Remaining Allowance</span>
+                            <span className="text-sm font-bold text-slate-200">
+                              {formatCurrencyWithSymbol(remainingDDAllowance, curr, 2)}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Hard limit: {mdPct}% ({formatCurrencyWithSymbol(mdAmt, curr, 2)}). Account disqualification occurs if breached.
+                        </p>
+                      </div>
+
+                      {/* Daily Drawdown Allowance */}
+                      <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-white flex items-center gap-1.5">
+                            <Clock className="w-4 h-4 text-amber-400" />
+                            Daily Loss Limit
+                          </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            {ddEnabled ? `${ddPct}% Daily` : 'Disabled'}
+                          </span>
+                        </div>
+                        {ddEnabled ? (
+                          <>
+                            <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
+                              <div>
+                                <span className="text-[10px] text-slate-400 uppercase block font-sans">Today's Loss</span>
+                                <span className="text-sm font-bold text-amber-300">
+                                  {formatCurrencyWithSymbol(todayLoss, curr, 2)}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-slate-400 uppercase block font-sans">Remaining Today</span>
+                                <span className="text-sm font-bold text-slate-200">
+                                  {formatCurrencyWithSymbol(remainingDailyAllowance, curr, 2)}
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-[10px] text-slate-400">
+                              Resets daily at 00:00 competition time. Max 24h loss: {formatCurrencyWithSymbol(ddAmt, curr, 2)}.
+                            </p>
+                          </>
+                        ) : (
+                          <div className="py-2 text-[11px] text-slate-400 italic">
+                            Daily loss limit is not enforced for this competition.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </PremiumCard>
+                );
+              })()}
+
+              {/* Starting Capital & Rule Governance Card */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      <LayoutDashboard className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                      <span>Arena Parameters & Rule Blueprint</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Official baseline, capital allocation, and winning parameters established for this arena.
+                    </p>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 shrink-0">
+                    {formatCurrencyWithSymbol(arena.startingCapital || arena.startingBalance || 5000, arena.currency || 'USD', 0)} Capital
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Scoring Mode</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 block truncate">
+                      {arena.scoringMode || 'Total R'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Podium calculation</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Winning Criteria</span>
+                    <span className="font-bold text-indigo-600 dark:text-indigo-400 text-sm mt-0.5 block truncate">
+                      {arena.winningCriteria || 'Profit Target'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Victory requirement</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Profit Target</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm mt-0.5 block truncate">
+                      {arena.profitTargetPercent ? `${arena.profitTargetPercent}%` : '5.0%'}
+                      <span className="text-xs font-normal text-slate-400 ml-1">
+                        ({formatCurrencyWithSymbol(arena.profitTargetAmount || ((arena.startingCapital || 5000) * 0.05), arena.currency || 'USD', 0)})
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Baseline benchmark</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Max Total Drawdown</span>
+                    <span className="font-bold text-rose-600 dark:text-rose-400 text-sm mt-0.5 block truncate">
+                      {arena.maxDrawdownPercent ? `${arena.maxDrawdownPercent}%` : '5.0%'}
+                      <span className="text-xs font-normal text-slate-400 ml-1">
+                        ({formatCurrencyWithSymbol(arena.maxDrawdownAmount || ((arena.startingCapital || 5000) * 0.05), arena.currency || 'USD', 0)})
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Strict limit</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Max Daily Drawdown</span>
+                    <span className="font-bold text-amber-600 dark:text-amber-400 text-sm mt-0.5 block truncate">
+                      {arena.dailyDrawdownPercent ? `${arena.dailyDrawdownPercent}%` : '2.0%'}
+                      <span className="text-xs font-normal text-slate-400 ml-1">
+                        ({formatCurrencyWithSymbol(arena.dailyDrawdownAmount || ((arena.startingCapital || 5000) * 0.02), arena.currency || 'USD', 0)})
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">24h risk ceiling</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Min. Trades</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 block">
+                      {arena.minTrades || 3} Executions
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Anti-fluke qualification</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Fair Play Audit</span>
+                    <span className="font-bold text-purple-600 dark:text-purple-400 text-sm mt-0.5 block truncate">
+                      {arena.fairPlayMode || 'Fair Play'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">Timestamp checks</span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Invite Code</span>
+                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 text-sm mt-0.5 block select-all">
+                      {arena.code}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-0.5 block">4-digit invite</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* User Standing & Metric Snapshot */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Your Current Rank</span>
+                  <div className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">
+                    {userRank ? `#${userRank}` : 'Unranked'}
+                    <span className="text-xs font-normal text-slate-400 ml-1">of {rankedMembers.length}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {userRank === 1 ? '🥇 Leading the competition' : leaderMember ? `${gapToLeader.toFixed(1)}R behind #1` : 'Join the battle'}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Your Net Return</span>
+                  <div className={`text-2xl font-black mt-1 ${(userMember?.stats?.netPnl || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    {formatCurrencyWithSymbol(userMember?.stats?.netPnl || 0, arena.currency || 'USD', 2)}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {(userMember?.stats?.totalR || 0) > 0 ? `+${userMember?.stats?.totalR}R` : `${userMember?.stats?.totalR || 0}R`} total captured
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Execution Count</span>
+                  <div className="text-2xl font-black text-slate-900 dark:text-slate-100 mt-1">
+                    {userMember?.stats?.tradeCount || 0}
+                    <span className="text-xs font-normal text-slate-400 ml-1">/ {arena.minTrades || 3} min</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {(userMember?.stats?.tradeCount || 0) >= (arena.minTrades || 3) ? '✅ Podium qualified' : `${(arena.minTrades || 3) - (userMember?.stats?.tradeCount || 0)} more trades needed`}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Win Rate</span>
+                  <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
+                    {userMember?.stats?.winRate || 0}%
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {userMember?.stats?.winCount || 0}W • {userMember?.stats?.lossCount || 0}L
+                  </p>
+                </div>
+              </div>
+
+              {/* Quick Feature Launchpad Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab('leaderboard'); setMobileDrilldownOpen(true); }}
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-400 transition-all text-left group cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center font-bold">
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs font-bold text-amber-500 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                      View Podium →
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">Leaderboard & Rankings</h4>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                    Leader: {leaderMember?.displayName || 'Trader'} ({leaderMember?.stats?.totalR || 0}R) • {rankedMembers.length} active traders
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab('tradebook'); setMobileDrilldownOpen(true); }}
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-400 transition-all text-left group cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-8 h-8 rounded-xl bg-blue-500/15 text-blue-500 flex items-center justify-center font-bold">
+                      <BookOpen className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs font-bold text-blue-500 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                      Tradebook →
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">Competition Tradebook</h4>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                    {trades.length} verified executions logged across all participants
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => { setActiveTab('charts'); setMobileDrilldownOpen(true); }}
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-emerald-400 transition-all text-left group cursor-pointer"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center font-bold">
+                      <ChartNoAxesCombined className="w-4 h-4" />
+                    </div>
+                    <span className="text-xs font-bold text-emerald-500 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                      10 Curves →
+                    </span>
+                  </div>
+                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">Performance Curves</h4>
+                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                    Equity curves, drawdowns, R progress & daily distributions
+                  </p>
+                </button>
+              </div>
+            </div>
+          )}
 
       {/* TAB 1: LEADERBOARD */}
       {activeTab === 'leaderboard' && (
@@ -1410,7 +1938,7 @@ function ArenaDashboard({
                 <select
                   value={rankBy}
                   onChange={(e) => setRankBy(e.target.value)}
-                  className="w-full sm:w-auto h-9 px-3 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="w-full sm:w-auto h-9 px-3 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[var(--accent-ring)] cursor-pointer"
                 >
                   {RANK_OPTIONS.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1446,8 +1974,8 @@ function ArenaDashboard({
                   onClick={() => setSelectedMemberForDetail(member)}
                   className={`p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border transition-all cursor-pointer active:scale-[0.99] select-none ${
                     isCurrent
-                      ? 'bg-indigo-50/40 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-800 shadow-xs'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)]'
                   }`}
                 >
                   {/* Top Line: Rank, Avatar, Name, Score */}
@@ -1558,14 +2086,13 @@ function ArenaDashboard({
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase tracking-wider font-semibold whitespace-nowrap">
                   <th className="pb-3 pr-3 w-12">Rank</th>
                   <th className="pb-3 pr-4">Trader</th>
+                  <th className="pb-3 pr-4 text-right">Return %</th>
                   <th className="pb-3 pr-4 text-right">Total R</th>
-                  <th className="pb-3 pr-4 text-right">Avg R</th>
-                  <th className="pb-3 pr-4 text-right">Win Rate</th>
                   <th className="pb-3 pr-4 text-right">P&L</th>
+                  <th className="pb-3 pr-4 text-right">Target Progress</th>
+                  <th className="pb-3 pr-4 text-right">DD Allowance</th>
+                  <th className="pb-3 pr-4 text-right">Win Rate</th>
                   <th className="pb-3 pr-4 text-right">Trades</th>
-                  <th className="pb-3 pr-4 text-right">Profit Factor</th>
-                  <th className="pb-3 pr-4 text-right">Max Drawdown</th>
-                  <th className="pb-3 pr-4 text-right">Rule Adherence</th>
                   <th className="pb-3 text-right">Score</th>
                 </tr>
               </thead>
@@ -1574,6 +2101,14 @@ function ArenaDashboard({
                   const s = member.stats;
                   const qualifies = (s?.tradeCount || 0) >= (arena.minTrades || 3);
                   const isCurrent = member.userId === user?.uid;
+                  const cap = arena.startingCapital || arena.startingBalance || 5000;
+                  const curr = arena.currency || 'USD';
+                  const retPct = cap > 0 ? (((s?.netPnl || 0) / cap) * 100) : 0;
+                  const ptPct = arena.profitTargetPercent ?? 5;
+                  const ptAmt = arena.profitTargetAmount ?? ((cap * ptPct) / 100);
+                  const ptProgress = ptAmt > 0 ? Math.max(0, Math.min(100, (((s?.netPnl || 0) / ptAmt) * 100))) : 0;
+                  const maxDDAmt = arena.maxDrawdownAmount ?? ((cap * (arena.maxDrawdownPercent ?? 5)) / 100);
+                  const remDD = Math.max(0, maxDDAmt - (s?.maxDrawdown || 0));
 
                   return (
                     <tr
@@ -1623,6 +2158,13 @@ function ArenaDashboard({
                         </div>
                       </td>
 
+                      {/* Return % */}
+                      <td className="py-4 pr-4 text-right font-mono font-bold whitespace-nowrap">
+                        <span className={retPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
+                          {retPct >= 0 ? `+${retPct.toFixed(2)}%` : `${retPct.toFixed(2)}%`}
+                        </span>
+                      </td>
+
                       {/* Total R */}
                       <td className="py-4 pr-4 text-right font-bold whitespace-nowrap">
                         <span className={(s?.totalR || 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' : (s?.totalR || 0) < 0 ? 'text-rose-600' : ''}>
@@ -1630,9 +2172,30 @@ function ArenaDashboard({
                         </span>
                       </td>
 
-                      {/* Avg R */}
+                      {/* P&L */}
+                      <td className="py-4 pr-4 text-right font-medium whitespace-nowrap font-mono">
+                        <span className={(s?.netPnl || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
+                          {formatCurrencyWithSymbol(s?.netPnl || 0, curr, 2)}
+                        </span>
+                      </td>
+
+                      {/* Target Progress */}
                       <td className="py-4 pr-4 text-right font-medium whitespace-nowrap">
-                        {(s?.avgR || 0) > 0 ? `+${s?.avgR}R` : `${s?.avgR || 0}R`}
+                        <div className="flex items-center justify-end gap-1.5 font-mono">
+                          <span className={ptProgress >= 100 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-600 dark:text-slate-400'}>
+                            {ptProgress.toFixed(1)}%
+                          </span>
+                          <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden inline-block">
+                            <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${ptProgress}%` }} />
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Drawdown Allowance */}
+                      <td className="py-4 pr-4 text-right font-mono font-medium whitespace-nowrap">
+                        <span className={remDD <= 0 ? 'text-rose-600 font-bold' : remDD < (maxDDAmt * 0.25) ? 'text-amber-500 font-bold' : 'text-slate-600 dark:text-slate-300'}>
+                          {formatCurrencyWithSymbol(remDD, curr, 0)} left
+                        </span>
                       </td>
 
                       {/* Win Rate */}
@@ -1640,31 +2203,9 @@ function ArenaDashboard({
                         {s?.winRate || 0}%
                       </td>
 
-                      {/* P&L */}
-                      <td className="py-4 pr-4 text-right font-medium whitespace-nowrap">
-                        <span className={(s?.netPnl || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
-                          ${(s?.netPnl || 0).toLocaleString()}
-                        </span>
-                      </td>
-
                       {/* Trade Count */}
                       <td className="py-4 pr-4 text-right font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {s?.tradeCount || 0}
-                      </td>
-
-                      {/* Profit Factor */}
-                      <td className="py-4 pr-4 text-right whitespace-nowrap">
-                        {s?.profitFactor || 0}
-                      </td>
-
-                      {/* Drawdown */}
-                      <td className="py-4 pr-4 text-right text-rose-600 dark:text-rose-400 whitespace-nowrap">
-                        ${s?.maxDrawdown || 0}
-                      </td>
-
-                      {/* Rule Adherence */}
-                      <td className="py-4 pr-4 text-right font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
-                        {s?.ruleAdherenceAvg || 100}%
                       </td>
 
                       {/* Score */}
@@ -1717,8 +2258,8 @@ function ArenaDashboard({
                   onClick={() => setSelectedMemberForDetail(member)}
                   className={`p-5 rounded-2xl border transition-all cursor-pointer group flex flex-col justify-between space-y-4 hover:shadow-md ${
                     isCurrent
-                      ? 'bg-indigo-50/40 dark:bg-indigo-950/30 border-indigo-300 dark:border-indigo-800 ring-2 ring-indigo-500/10'
-                      : 'bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] ring-2 ring-[var(--accent-ring)]'
+                      : 'bg-white dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)]'
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -1726,22 +2267,22 @@ function ArenaDashboard({
                       <img
                         src={member.photoURL}
                         alt=""
-                        className="w-12 h-12 rounded-xl object-cover ring-2 ring-indigo-500/20 shrink-0"
+                        className="w-12 h-12 rounded-xl object-cover ring-2 ring-[var(--accent-border)] shrink-0"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center text-sm shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] font-bold flex items-center justify-center text-sm shrink-0">
                         {(member.displayName || 'T').substring(0, 2).toUpperCase()}
                       </div>
                     )}
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate group-hover:text-[var(--accent)] transition-colors">
                           {member.displayName || 'Trader'}
                         </h4>
                         {isCurrent && (
-                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)]">
                             YOU
                           </span>
                         )}
@@ -1751,7 +2292,7 @@ function ArenaDashboard({
                           </span>
                         )}
                       </div>
-                      <span className="text-xs text-indigo-600 dark:text-indigo-400 font-bold block mt-0.5">
+                      <span className="text-xs text-[var(--accent)] font-bold block mt-0.5">
                         Rank #{idx + 1} in Arena
                       </span>
                     </div>
@@ -1778,7 +2319,7 @@ function ArenaDashboard({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="w-full h-9 text-xs font-semibold group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600 transition-all flex items-center justify-center gap-1.5"
+                    className="w-full h-9 text-xs font-semibold group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-foreground)] group-hover:border-[var(--accent)] transition-all flex items-center justify-center gap-1.5"
                   >
                     <span>View Competition Dashboard</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -1808,12 +2349,12 @@ function ArenaDashboard({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsFilterModalOpen(true)}
-                className="text-xs h-9 flex items-center gap-1.5 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-800 dark:text-slate-200"
+                className="text-xs h-9 flex items-center gap-1.5 border-[var(--accent-border)] hover:bg-[var(--accent-soft)] text-slate-800 dark:text-slate-200"
               >
-                <Filter className="w-3.5 h-3.5 text-indigo-600" />
+                <Filter className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>Filters</span>
                 {appliedFilterCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white font-bold text-[10px]">
+                  <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-[10px]">
                     {appliedFilterCount}
                   </span>
                 )}
@@ -1823,7 +2364,7 @@ function ArenaDashboard({
                 <Button
                   size="sm"
                   onClick={() => setIsLogTradeOpen(true)}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-9 flex items-center gap-1"
+                  className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs h-9 flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5 mr-0.5" /> Log Trade
                 </Button>
@@ -1899,8 +2440,8 @@ function ArenaDashboard({
 
           {/* Applied filters banner if advanced filters active */}
           {appliedFilterCount > 0 && (
-            <div className="p-2.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-indigo-900 dark:text-indigo-200 font-medium break-words flex-1 min-w-0">
+            <div className="p-2.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-900 dark:text-slate-100 font-medium break-words flex-1 min-w-0">
                 Active advanced filters ({appliedFilterCount}): {advancedFilters.market !== 'ALL' ? `Market: ${advancedFilters.market} • ` : ''}{advancedFilters.session !== 'ALL' ? `Session: ${advancedFilters.session} • ` : ''}{advancedFilters.result !== 'ALL' ? `Result: ${advancedFilters.result} • ` : ''}{advancedFilters.dateRange !== 'ALL' ? `Range: ${advancedFilters.dateRange}` : ''}
               </span>
               <button
@@ -1916,7 +2457,7 @@ function ArenaDashboard({
                   holdingDuration: 'ALL',
                   traderId: 'ALL'
                 })}
-                className="text-indigo-600 hover:text-indigo-800 dark:hover:text-indigo-300 font-bold underline flex-shrink-0"
+                className="text-[var(--accent)] font-bold underline flex-shrink-0 cursor-pointer"
               >
                 Reset All Filters
               </button>
@@ -1935,12 +2476,12 @@ function ArenaDashboard({
                 <div
                   key={trade.id}
                   onClick={() => setSelectedTradeForDetail(trade)}
-                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all cursor-pointer space-y-3 overflow-hidden"
+                  className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-[var(--accent-border)] transition-all cursor-pointer space-y-3 overflow-hidden"
                 >
                   {/* Top: Trader + Instrument + Direction + Date */}
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <div className="w-7 h-7 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-bold text-[10px] flex-shrink-0">
+                      <div className="w-7 h-7 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold text-[10px] flex-shrink-0">
                         {(trade.userDisplayName || 'T').substring(0, 2).toUpperCase()}
                       </div>
                       <div className="truncate min-w-0 flex-1">
@@ -2028,14 +2569,14 @@ function ArenaDashboard({
                             e.stopPropagation();
                             setEditingTrade(trade);
                           }}
-                          className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors flex items-center gap-1"
+                          className="px-2.5 py-1 text-[11px] font-semibold rounded-lg border border-[var(--accent-border)] text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center gap-1 cursor-pointer"
                           title="Edit trade"
                         >
                           <Pencil className="w-3 h-3" />
                           Edit
                         </button>
                       )}
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-0.5 text-xs flex-shrink-0">
+                      <span className="font-bold text-[var(--accent)] flex items-center gap-0.5 text-xs flex-shrink-0">
                         Details →
                       </span>
                     </div>
@@ -2162,7 +2703,7 @@ function ArenaDashboard({
                                 e.stopPropagation();
                                 setEditingTrade(trade);
                               }}
-                              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors flex items-center gap-1"
+                              className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--accent-border)] text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors flex items-center gap-1 cursor-pointer"
                               title="Edit trade"
                             >
                               <Pencil className="w-3 h-3" />
@@ -2171,7 +2712,7 @@ function ArenaDashboard({
                           )}
                           <button
                             type="button"
-                            className="text-indigo-600 hover:text-indigo-800 dark:hover:text-indigo-300 font-semibold"
+                            className="text-[var(--accent)] hover:underline font-semibold cursor-pointer"
                           >
                             View →
                           </button>
@@ -2217,14 +2758,14 @@ function ArenaDashboard({
             </div>
             <Button
               onClick={() => setIsCompareModalOpen(true)}
-              className="bg-indigo-600 text-white text-xs"
+              className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs"
             >
               Open Full Compare Matrix
             </Button>
           </div>
 
           <div className="p-8 text-center text-slate-500 text-xs max-w-md mx-auto space-y-3">
-            <Users className="w-10 h-10 text-indigo-500 mx-auto opacity-80" />
+            <Users className="w-10 h-10 text-[var(--accent)] mx-auto opacity-80" />
             <p>
               Compare your trading behavior against any friend in {arena.name} to see empirical differences in session edge, risk control, and average R capture.
             </p>
@@ -2337,7 +2878,7 @@ function ArenaDashboard({
               const timeStr = format(new Date(log.timestamp), 'MMM d, yyyy HH:mm');
               return (
                 <div key={log.id} className="py-3 flex items-start gap-3 min-w-0">
-                  <Shield className="w-4 h-4 text-indigo-500 flex-shrink-0 mt-0.5" />
+                  <Shield className="w-4 h-4 text-[var(--accent)] flex-shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-slate-900 dark:text-slate-100 break-words">{log.action}</span>
@@ -2365,6 +2906,9 @@ function ArenaDashboard({
           <CompetitionRulesView arena={arena} />
         </div>
       )}
+
+        </div>
+      </div>
 
       {/* Modals */}
       <AddCompetitionTradeModal
@@ -2591,7 +3135,7 @@ function JoinModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md p-6 text-center shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-        <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto mb-4 font-bold">
+        <div className="w-12 h-12 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] rounded-2xl flex items-center justify-center mx-auto mb-4 font-bold">
           <UserPlus className="w-6 h-6" />
         </div>
         
@@ -2611,11 +3155,16 @@ function JoinModal({
         <form onSubmit={handleJoin} className="space-y-4">
           <Input
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="e.g. TV-7K4Q9X"
-            className="text-center text-lg font-mono tracking-widest uppercase font-bold"
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+            placeholder="e.g. 4827 or TV-XXXXXX"
+            className="text-center text-xl font-mono tracking-widest uppercase font-bold py-2.5"
+            maxLength={12}
+            autoFocus
             required
           />
+          <p className="text-[11px] text-slate-400">
+            Enter the 4-digit PIN (or legacy code) provided by the host.
+          </p>
 
           <div className="flex gap-3 pt-2">
             <Button
@@ -2628,8 +3177,8 @@ function JoinModal({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || code.length < 5}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white"
+              disabled={isSubmitting || code.trim().length < 4}
+              className="flex-1 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold"
             >
               {isSubmitting ? 'Joining...' : 'Join Arena'}
             </Button>

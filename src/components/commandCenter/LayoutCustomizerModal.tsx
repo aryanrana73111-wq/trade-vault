@@ -110,7 +110,7 @@ export const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
               <LayoutGrid className="w-5 h-5" />
             </div>
             <div>
@@ -150,7 +150,7 @@ export const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({
                         onClick={() => toggleWidget(widgetKey as keyof CommandCenterLayoutConfig['visibleWidgets'])}
                         className={`p-1.5 rounded-lg border transition-colors ${
                           isVisible
-                            ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400'
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]'
                             : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400'
                         }`}
                         title={isVisible ? 'Visible' : 'Hidden'}
@@ -202,12 +202,12 @@ export const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({
                     onClick={() => toggleMetric(metricKey as keyof CommandCenterLayoutConfig['visibleMetrics'])}
                     className={`p-2.5 rounded-xl border text-left flex items-center justify-between text-xs transition-colors ${
                       isSelected
-                        ? 'bg-blue-50/50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 font-semibold'
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)] font-semibold'
                         : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 text-slate-500'
                     }`}
                   >
                     <span>{label}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent)]" />}
                   </button>
                 );
               })}
@@ -234,7 +234,7 @@ export const LayoutCustomizerModal: React.FC<LayoutCustomizerModalProps> = ({
             </button>
             <button
               onClick={handleSave}
-              className="px-4 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-colors"
+              className="px-4 py-1.5 text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl shadow-xs transition-colors"
             >
               Apply Layout
             </button>

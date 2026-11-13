@@ -1,0 +1,1145 @@
+# TRADEVAULT — UPDATE PROMPT 1/2
+## Complete Data Integrity Fix + Remove Fake Data + Build Real User Workflows + How to Use Guides for All 15 Sections
+
+Act as a Principal Full-Stack Engineer, Quantitative Trading Software Architect, Financial Data Engineer, Product Designer, and QA Specialist.
+
+You are working on my existing TradeVault application.
+
+I have already implemented 15 new sections, but the current implementation has serious problems:
+
+- Several pages display fabricated numbers without user input.
+- Some market data appears static instead of updating.
+- Several controls do not have understandable workflows.
+- Users cannot understand how to operate the sections.
+- Some charts are inappropriate for the type of analysis.
+- Several sections look impressive but are not practically usable.
+- Some metrics appear even when no records exist.
+
+Your task is to transform these 15 sections from superficial demonstrations into reliable, understandable, and genuinely usable trading tools.
+
+**THIS IS A FUNCTIONALITY AND DATA-INTEGRITY REBUILD, NOT A VISUAL REDESIGN ONLY.**
+
+Do not simply change the displayed numbers to zero. Audit the data sources, remove fabricated seed records, correct the calculations, and build proper empty states and workflows.
+
+Do not destroy genuine user-created records.
+
+---
+
+# PART 1 — COMPLETE DATA AUDIT AND FAKE DATA REMOVAL
+
+Before changing anything, inspect the complete codebase.
+
+Identify:
+
+1. Hardcoded financial numbers.
+2. Mock trading accounts.
+3. Fake account balances.
+4. Fake profit and loss.
+5. Fake payout records.
+6. Hardcoded market prices.
+7. Fake options quotes.
+8. Fake options Greeks.
+9. Hardcoded payoff results.
+10. Fake simulated equity.
+11. Fake simulated orders.
+12. Fake replay history.
+13. Fake market candles.
+14. Randomly generated chart values.
+15. Sample alerts.
+16. Fake economic events.
+17. Fake on-chain metrics.
+18. Fake research projects.
+19. Fake quant experiments.
+20. Fake integration connection statuses.
+21. Fake security activity.
+22. Hardcoded screener results.
+23. Fake execution-quality statistics.
+24. Mock imported transactions.
+
+Search the entire application for:
+
+- Mock data.
+- Dummy data.
+- Sample data.
+- Seed data.
+- Placeholder financial records.
+- Random number generators.
+- Hardcoded market prices.
+- Default account values.
+- Fake API responses.
+- Demonstration transactions.
+
+## Data removal rules
+
+Remove fabricated demonstration records from the actual application experience.
+
+However:
+
+- Never delete genuine user-created records.
+- Never delete existing Journal records.
+- Never delete real account information.
+- Never overwrite verified imported data.
+- Never perform an uncontrolled database wipe.
+- Identify mock records using their source, creation method, and known seed identifiers.
+- If mock and genuine records cannot be reliably distinguished, quarantine or flag them for review instead of deleting them.
+
+For all 15 new sections, make the default experience completely clean for a new user.
+
+If a user has not created a record, show a proper empty state.
+
+Do not show imaginary account balances, profits, payouts, orders, alerts, or historical records.
+
+## Zero and unavailable state rules
+
+Apply these rules carefully:
+
+| Situation | Correct display |
+|---|---|
+| No account created | No accounts yet |
+| No transactions | ₹0.00 recorded cashflow or no activity |
+| No trading records | No trading performance available |
+| No payout records | No payouts recorded |
+| No historical data | Historical data unavailable |
+| No market provider | Live market data unavailable |
+| Provider not connected | Connect a data provider |
+| Missing calculation input | Insufficient data |
+| Valid calculated result is zero | 0.00 |
+| Invalid calculation | Invalid input |
+
+Never replace unavailable data with zero.
+
+Zero means a valid measured value. Unavailable means there is not enough reliable information.
+
+---
+
+# PART 2 — UNIVERSAL DATA INTEGRITY ARCHITECTURE
+
+Implement a common data-source and status system.
+
+Every important value should have a traceable origin.
+
+Use a structure similar to:
+
+```ts
+export type DataSource =
+  | "manual"
+  | "imported"
+  | "provider"
+  | "calculated"
+  | "simulated";
+
+export type DataStatus =
+  | "available"
+  | "delayed"
+  | "stale"
+  | "unavailable"
+  | "invalid";
+
+export interface DataEnvelope<T> {
+  value: T | null;
+  source: DataSource;
+  status: DataStatus;
+  updatedAt: string | null;
+  provider?: string | null;
+  error?: string | null;
+}
+```
+
+Use it wherever appropriate.
+
+## Mandatory data rules
+
+1. Every external market price must identify its provider.
+2. Every external value must have a timestamp.
+3. Every calculation must identify its input data.
+4. Every simulated value must be labeled simulated.
+5. Every manually entered value must be labeled manual.
+6. Imported data must retain its import source.
+7. Stale data must be visually identifiable.
+8. Unavailable data must never be disguised as live data.
+9. Failed API requests must display a proper error state.
+10. Do not silently substitute sample values.
+
+## Calculation architecture
+
+- Centralize important financial calculations.
+- Avoid duplicating formulas across components.
+- Validate inputs before calculations.
+- Handle missing values.
+- Handle division by zero.
+- Handle invalid dates and currencies.
+- Use appropriate decimal precision.
+- Keep calculations deterministic.
+- Test financial calculations with known examples.
+
+Use a single source of truth for each metric.
+
+---
+
+# PART 3 — CREATE A HOW TO USE GUIDE IN EVERY NEW SECTION
+
+This is a mandatory feature.
+
+Every one of the 15 new sections must have a small, clearly visible **How to Use** icon.
+
+Place it near the page title or in the page header.
+
+Use a Lucide icon such as:
+
+- CircleHelp
+- BookOpen
+- Lightbulb
+
+Do not make it a large distracting button.
+
+When clicked, open a clean side drawer or modal.
+
+Title:
+
+**How to Use [Section Name]**
+
+The guide must contain:
+
+1. What this section does.
+2. Why traders need it.
+3. What information is required.
+4. Where the user should get that information.
+5. How to create the first record.
+6. How to operate each major tool.
+7. How to interpret results.
+8. Explanation of important metrics.
+9. Common mistakes.
+10. Example workflow.
+11. Data-source limitations.
+12. Frequently asked questions.
+
+## Guide interaction
+
+- Use simple English.
+- Keep instructions beginner-friendly.
+- Use numbered steps.
+- Add small screenshots, diagrams, or illustrations where useful.
+- Include real examples with clearly labeled illustrative values.
+- Never mix illustrative examples with actual user data.
+- Add a table of contents for long guides.
+- Allow the user to reopen the guide anytime.
+- Make guides responsive on mobile and desktop.
+- Remember the user's last viewed guide section if practical.
+
+## Contextual help
+
+Add small information icons beside confusing metrics.
+
+For example:
+
+- Daily Loss Limit.
+- Maximum Drawdown.
+- Implied Volatility.
+- Delta.
+- Open Interest.
+- Funding Rate.
+- Slippage.
+- Correlation.
+- Sharpe Ratio.
+
+Clicking an information icon should explain:
+
+- What the metric means.
+- How it is calculated.
+- What information it uses.
+- What the result indicates.
+- Its limitations.
+
+Do not use unexplained financial jargon.
+
+---
+
+# PART 4 — REBUILD ALL 15 SECTIONS
+
+The following requirements apply to every section.
+
+Each section must have:
+
+- A clear first-time user experience.
+- A working primary action.
+- A working secondary action.
+- Proper input validation.
+- A meaningful empty state.
+- Real data persistence where required.
+- Loading, success, and error states.
+- A How to Use guide.
+- Contextual metric explanations.
+- Responsive design.
+- No fabricated data.
+
+## SECTION 1 — PORTFOLIO & CAPITAL DESK
+
+Rebuild the 20 portfolio features specified in Prompt 1.
+
+### First-time experience
+
+Display:
+
+**Your portfolio is empty.**
+
+Description:
+"Add your first trading account to start tracking capital, exposure, and portfolio performance."
+
+Primary action:
+**+ Add Trading Account**
+
+### Working workflow
+
+1. Click Add Trading Account.
+2. Enter account name.
+3. Select account type.
+4. Select currency.
+5. Enter initial balance if known.
+6. Add broker or prop firm information optionally.
+7. Save the account.
+8. Display the account in the portfolio.
+9. Allow editing and archiving.
+10. Add transactions and snapshots as appropriate.
+
+### Correct metrics
+
+- Total capital must use recorded account data.
+- Deposits and withdrawals must remain separate.
+- Portfolio profit must not be confused with capital deposits.
+- Multi-currency totals require actual FX conversion.
+- Exposure requires valid trade or position records.
+- Drawdown requires a valid historical equity series.
+
+No account = no portfolio performance claims.
+
+Add a detailed How to Use guide explaining account creation, snapshots, transfers, exposure, and portfolio risk.
+
+## SECTION 2 — FUNDED ACCOUNT MANAGER
+
+Rebuild the 20 funded account features.
+
+### First-time experience
+
+Display:
+
+**No funded accounts added yet.**
+
+Primary action:
+**+ Add Challenge Account**
+
+### Working workflow
+
+1. Select or create a prop firm.
+2. Enter account name.
+3. Enter account size.
+4. Select currency.
+5. Configure challenge type.
+6. Enter profit target.
+7. Enter daily loss limit.
+8. Enter maximum drawdown.
+9. Select drawdown model.
+10. Configure reset timezone.
+11. Configure trading day requirements.
+12. Save the challenge.
+13. Add account snapshots.
+14. Link Journal trades.
+15. Track actual challenge progress.
+
+### Correct metrics
+
+- Challenge progress must use actual recorded balance/equity.
+- Profit targets must use configured rules.
+- Daily loss must use the correct reset timezone and configured calculation method.
+- Trailing drawdown must use the correct model.
+- Payouts must only include actual recorded payout entries.
+- Rule violations must be based on available verified data.
+
+Do not automatically mark an account as funded or failed.
+
+### Important
+
+If the user has not added an account, do not display:
+
+- FTMO $100K account.
+- $104,650 equity.
+- +$4,200 profit.
+- $3,360 payout.
+- Any other imaginary account information.
+
+Add a How to Use guide explaining challenge setup, daily loss, overall drawdown, consistency rules, trading days, and payout tracking.
+
+## SECTION 3 — FINANCE & CASHFLOW LEDGER
+
+Rebuild the 20 finance features.
+
+### First-time experience
+
+Display:
+
+**Your trading finance ledger is empty.**
+
+Primary action:
+**+ Add Transaction**
+
+### Working workflow
+
+Allow users to create:
+
+- Deposit.
+- Withdrawal.
+- Payout.
+- Challenge fee.
+- Reset fee.
+- Commission.
+- Exchange fee.
+- Swap/funding cost.
+- Subscription.
+- Education expense.
+- Equipment expense.
+
+For every transaction collect:
+
+- Transaction type.
+- Amount.
+- Currency.
+- Date.
+- Category.
+- Account association where applicable.
+- Notes.
+- Optional receipt attachment.
+
+### Correct metrics
+
+- Total income.
+- Total expenses.
+- Net cashflow.
+- Monthly expenses.
+- Category-wise expenses.
+- Account-wise transactions.
+
+Never mix deposits with trading profit.
+
+Never display fictional fees or transactions.
+
+Add a How to Use guide with examples of deposits, payouts, expenses, and monthly reports.
+
+## SECTION 4 — DATA IMPORT & RECONCILIATION
+
+Rebuild all 20 import features.
+
+### First-time experience
+
+Display:
+
+**No imports yet.**
+
+Primary action:
+**Import Trading CSV**
+
+### Working workflow
+
+1. Select a CSV file.
+2. Detect columns.
+3. Show mapping wizard.
+4. Allow manual mapping.
+5. Preview records.
+6. Validate every row.
+7. Detect duplicates.
+8. Show invalid rows.
+9. Confirm import.
+10. Save validated records.
+11. Display import summary.
+12. Allow rollback of the specific import batch where safe.
+
+### Correct metrics
+
+Show actual counts:
+
+- Total rows.
+- Valid rows.
+- Invalid rows.
+- Duplicates.
+- Imported records.
+- Conflicts.
+
+Do not display imaginary import history.
+
+Never overwrite Journal records silently.
+
+Add a How to Use guide explaining CSV import, column mapping, validation, duplicate detection, and reconciliation.
+
+## SECTION 5 — EXECUTION QUALITY DESK
+
+Rebuild all 20 execution-quality features.
+
+### First-time experience
+
+Display:
+
+**No execution data available yet.**
+
+Description:
+"Record planned and actual execution details or import supported execution records to begin analyzing execution quality."
+
+### Working workflow
+
+Use actual trade data from Journal or imported records.
+
+Collect, when available:
+
+- Planned entry.
+- Actual entry.
+- Planned exit.
+- Actual exit.
+- Spread.
+- Slippage.
+- Commission.
+- Swap/funding.
+- Order type.
+- Partial fills.
+- Execution timestamps.
+
+### Correct metrics
+
+- Gross P&L.
+- Total verified execution costs.
+- Net P&L.
+- Entry deviation.
+- Exit deviation.
+- Slippage analysis.
+- Session-wise execution cost.
+
+If the required fields are missing, show "Insufficient data".
+
+Do not treat missing commission or spread as zero unless zero is verified.
+
+Add a How to Use guide explaining execution analysis and cost calculations.
+
+## SECTION 6 — MARKET SCREENER & OPPORTUNITY SCANNER
+
+Rebuild all 32 screener features.
+
+### First-time experience
+
+Display:
+
+**No scans created yet.**
+
+Primary action:
+**Create New Screener**
+
+### Working workflow
+
+1. Select asset class.
+2. Select instrument universe.
+3. Select timeframe.
+4. Add technical conditions.
+5. Configure indicator thresholds.
+6. Add AND/OR logic.
+7. Run the scan.
+8. Display matching instruments.
+9. Save the screener.
+10. Re-run it when needed.
+
+### Data requirements
+
+Use actual market data from a supported provider.
+
+If no market provider is configured, show:
+
+"Market data unavailable. Connect a supported provider to run this scan."
+
+Never generate fake matching instruments.
+
+Do not display fictional buy/sell signals.
+
+Clearly distinguish historical scans from current scans.
+
+Add a How to Use guide explaining filters, conditions, timeframes, and results.
+
+## SECTION 7 — SMART ALERTS & EVENT ENGINE
+
+Rebuild all 32 alert features.
+
+### First-time experience
+
+Display:
+
+**No alerts configured.**
+
+Primary action:
+**+ Create Alert**
+
+### Working workflow
+
+1. Select instrument.
+2. Select alert type.
+3. Enter threshold.
+4. Add optional conditions.
+5. Configure AND/OR logic.
+6. Set timeframe.
+7. Configure expiration.
+8. Set cooldown.
+9. Choose notification channel.
+10. Save alert.
+11. Show its active/inactive status.
+12. Record real trigger events.
+
+### Data requirements
+
+- Use a reliable backend monitoring process.
+- Do not depend on a browser tab remaining open.
+- Do not show an alert as triggered unless the condition was evaluated and met.
+- Show provider and evaluation timestamps.
+- Prevent duplicate notifications.
+
+Add a How to Use guide with examples of price alerts, indicator alerts, and multi-condition alerts.
+
+## SECTION 8 — MACRO & CROSS-ASSET INTELLIGENCE
+
+Rebuild all 32 macro features.
+
+### First-time experience
+
+Display:
+
+**Macro data is not connected.**
+
+Primary action:
+**Configure Data Sources**
+
+### Working workflow
+
+1. Choose supported data provider.
+2. Configure API access if required.
+3. Select countries and markets.
+4. Select economic indicators.
+5. Select date ranges.
+6. Load actual macroeconomic data.
+7. Compare actual, forecast, and previous values.
+8. Build correlation views.
+9. Save dashboard configurations.
+
+### Correct metrics
+
+- Interest rates.
+- Inflation.
+- GDP.
+- Employment.
+- Bond yields.
+- Currency strength.
+- Correlations.
+- Market regimes.
+
+Do not fabricate economic events or values.
+
+Do not claim causal relationships from correlation alone.
+
+Add a How to Use guide explaining macro indicators, economic calendar, yields, correlation, and risk-on/risk-off analysis.
+
+## SECTION 9 — OPTIONS & DERIVATIVES INTELLIGENCE
+
+Rebuild all 32 options features.
+
+This section requires special attention.
+
+### First-time experience
+
+If no options provider is configured:
+
+Display:
+
+**Options market data is unavailable.**
+
+Description:
+"Connect a supported options data provider to access live or delayed option chains."
+
+Do not display fake SPY, AAPL, NVDA, or BTC quotes.
+
+### Working workflow
+
+1. Select supported underlying asset.
+2. Select expiration date.
+3. Load an actual option chain.
+4. Display real bid and ask if available.
+5. Display actual open interest and volume if available.
+6. Calculate Greeks using documented inputs.
+7. Select a strategy.
+8. Enter strike prices.
+9. Enter premiums.
+10. Configure quantity and contract multiplier.
+11. Calculate payoff.
+12. Display payoff chart.
+13. Save the scenario.
+
+### Correct data behavior
+
+- Refresh quotes according to provider update frequency.
+- Show last updated timestamp.
+- Distinguish live, delayed, and unavailable data.
+- Do not make a quote fluctuate artificially.
+- Do not use random price changes.
+- Do not invent options chains.
+- Do not invent Greeks.
+- If quotes are delayed, clearly display the delay.
+- If the provider does not supply data, show unavailable.
+
+Theoretical calculations may still work with manually entered inputs, but they must be labeled theoretical.
+
+Add a How to Use guide explaining option chains, strikes, expiry, premiums, Greeks, break-even, and payoff diagrams.
+
+## SECTION 10 — CRYPTO ON-CHAIN INTELLIGENCE
+
+Rebuild all 32 on-chain features.
+
+### First-time experience
+
+Display:
+
+**No blockchain data source configured.**
+
+Primary action:
+**Connect Blockchain Data Provider**
+
+### Working workflow
+
+1. Select supported blockchain.
+2. Connect a supported provider.
+3. Add a public wallet address if required.
+4. Select a metric.
+5. Choose a date range.
+6. Fetch actual blockchain data.
+7. Display historical charts.
+8. Save a watchlist.
+
+### Data requirements
+
+- Actual wallet transactions.
+- Actual network fees.
+- Exchange flows where supported.
+- Actual stablecoin metrics.
+- Actual funding rates.
+- Actual open interest.
+- Actual liquidation data.
+
+Never invent whale transactions or exchange flows.
+
+Never claim a wallet belongs to a person.
+
+Clearly distinguish on-chain facts from interpretations.
+
+Add a How to Use guide explaining wallet tracking, exchange flows, network metrics, and derivatives metrics.
+
+## SECTION 11 — RESEARCH & THESIS WORKSPACE
+
+Rebuild all 32 research features.
+
+### First-time experience
+
+Display:
+
+**No research projects created.**
+
+Primary action:
+**+ Create Research Project**
+
+### Working workflow
+
+1. Create a research project.
+2. Select market.
+3. Write hypothesis.
+4. Add bullish case.
+5. Add bearish case.
+6. Add base case.
+7. Attach evidence.
+8. Add source links.
+9. Set invalidation conditions.
+10. Set expected time horizon.
+11. Save the thesis.
+12. Review it later.
+13. Record actual outcome.
+14. Compare forecast against reality.
+
+### Correct behavior
+
+- Do not create fake research projects.
+- Preserve old thesis versions.
+- Distinguish facts from assumptions.
+- Do not claim confidence is a statistical probability unless validated.
+
+Add a How to Use guide explaining research creation, thesis development, evidence, invalidation, and review.
+
+## SECTION 12 — QUANT DEVELOPER STUDIO
+
+Rebuild all 32 quant features.
+
+### First-time experience
+
+Display:
+
+**No notebooks or experiments yet.**
+
+Primary actions:
+
+- Create Python Notebook.
+- Upload Dataset.
+- Create Experiment.
+
+### Working workflow
+
+1. Create notebook.
+2. Upload dataset.
+3. Validate dataset.
+4. Inspect data columns.
+5. Select approved Python environment.
+6. Write code.
+7. Execute securely on the backend.
+8. View output and errors.
+9. Create experiment.
+10. Configure parameters.
+11. Run backtest.
+12. Review metrics.
+13. Save experiment.
+
+### Security requirements
+
+- Do not execute arbitrary Python directly in the browser.
+- Use a secure backend sandbox.
+- Restrict execution time and memory.
+- Restrict filesystem and network access.
+- Never expose API keys.
+
+### Correct behavior
+
+- Do not show fake notebooks.
+- Do not display fictional backtest results.
+- Do not promise profitable strategies.
+- Distinguish in-sample and out-of-sample performance.
+
+Add a How to Use guide explaining notebooks, datasets, Python execution, and experiments.
+
+## SECTION 13 — MARKET REPLAY & DECISION SIMULATOR
+
+Rebuild all 32 replay features.
+
+The current implementation is not acceptable.
+
+A chart made of ordinary vertical bars is not a proper candlestick analysis interface.
+
+### First-time experience
+
+Display:
+
+**No replay sessions yet.**
+
+Primary action:
+**Start New Replay**
+
+### Required chart interface
+
+Implement a genuine interactive candlestick chart.
+
+Each candle must display:
+
+- Open.
+- High.
+- Low.
+- Close.
+- Correct candle body.
+- Upper wick.
+- Lower wick.
+- Green bullish candle.
+- Red bearish candle.
+- Time axis.
+- Price axis.
+- Zoom and pan.
+
+Use an appropriate charting library already installed in the project, or evaluate a suitable library before adding a dependency.
+
+Do not represent candles using simple vertical bars.
+
+### Working replay workflow
+
+1. Select instrument.
+2. Select timeframe.
+3. Select historical date.
+4. Load historical OHLCV data.
+5. Validate historical data.
+6. Start replay.
+7. Reveal candles progressively.
+8. Hide future candles in blind mode.
+9. Allow pause and resume.
+10. Allow step forward and backward.
+11. Allow speed adjustment.
+12. Allow chart zoom and pan.
+13. Add analysis annotations.
+14. Mark potential entry.
+15. Mark stop loss.
+16. Mark take profit.
+17. Record decision reasoning.
+18. Save replay session.
+19. Review decisions after completion.
+
+### Critical rules
+
+- Do not show fabricated candles.
+- Do not generate random OHLC data and call it historical market data.
+- Do not show imaginary $52,140 simulated equity.
+- Do not show imaginary orders.
+- Do not create a simulated balance unless the user explicitly starts a clearly labeled optional simulation.
+- Do not mix replay decisions with real Journal trades.
+- Clearly display the historical data provider and coverage.
+
+If historical data is unavailable, show:
+
+"Historical market data unavailable for this instrument and date range."
+
+Add a How to Use guide explaining chart reading, blind replay, annotations, and decision review.
+
+## SECTION 14 — INTEGRATION & API HUB
+
+Rebuild all 32 integration features.
+
+### First-time experience
+
+Display:
+
+**No external providers connected.**
+
+Primary action:
+**Add Integration**
+
+### Working workflow
+
+1. Select provider.
+2. Read supported capabilities.
+3. Enter credentials securely.
+4. Validate connection.
+5. Display actual connection status.
+6. Display API limits.
+7. Display last successful request.
+8. Allow disconnect.
+9. Allow credential rotation.
+10. Show error logs.
+
+### Correct behavior
+
+- No fake connected status.
+- No fake provider health.
+- No hardcoded successful API responses.
+- Never expose secrets in frontend code.
+- Use secure backend credential storage.
+- Respect API limits and licensing.
+
+Add a How to Use guide explaining API connections, credentials, permissions, and provider status.
+
+## SECTION 15 — SECURITY, PRIVACY & AUDIT CENTER
+
+Rebuild all 32 security features.
+
+### First-time experience
+
+Display actual available security information.
+
+If there is no audit history, show:
+
+"No audit activity available yet."
+
+### Working workflow
+
+- Show available authentication information.
+- Show real sessions only where supported.
+- Show actual audit records.
+- Provide supported session revocation.
+- Provide secure data export.
+- Provide explicit deletion workflows.
+- Require confirmation for sensitive operations.
+- Use Firebase Auth and backend security capabilities correctly.
+
+### Critical rules
+
+- Never fabricate login events.
+- Never fabricate suspicious activity.
+- Never claim a session was revoked unless the operation succeeded.
+- Never expose another user's records.
+- Do not invent device details.
+- Do not show fake security scores.
+
+Add a How to Use guide explaining security settings, sessions, data export, privacy, and deletion.
+
+---
+
+# PART 5 — UNIVERSAL EMPTY STATES AND FIRST-TIME ONBOARDING
+
+Every new section must have a helpful first-time experience.
+
+Use a consistent design:
+
+- Relevant icon or illustration.
+- Clear title.
+- Short explanation.
+- One primary action.
+- Optional secondary action.
+- How to Use shortcut.
+
+Examples:
+
+Portfolio:
+"Your portfolio is empty. Add your first trading account."
+
+Funded Accounts:
+"No challenge accounts yet. Create your first challenge."
+
+Research:
+"No research projects yet. Start your first market thesis."
+
+Market Replay:
+"No replay sessions yet. Start a historical replay."
+
+Options:
+"Connect an options data provider to access actual option chains."
+
+Empty states must explain what the user should do next.
+
+Do not display empty dashboards full of zeros without explanation.
+
+---
+
+# PART 6 — GLOBAL HOW TO USE SYSTEM
+
+Create one reusable component.
+
+Suggested architecture:
+
+```text
+src/
+  components/
+    help/
+      HowToUseButton.tsx
+      HowToUseDrawer.tsx
+      StepByStepGuide.tsx
+      MetricHelpTooltip.tsx
+  guides/
+    portfolio-guide.ts
+    funded-account-guide.ts
+    finance-guide.ts
+    reconciliation-guide.ts
+    execution-quality-guide.ts
+    screener-guide.ts
+    alerts-guide.ts
+    macro-guide.ts
+    options-guide.ts
+    crypto-guide.ts
+    research-guide.ts
+    quant-guide.ts
+    replay-guide.ts
+    integrations-guide.ts
+    security-guide.ts
+```
+
+Use this architecture only if it fits the current project.
+
+Each guide must be specific to its section.
+
+Do not create one generic guide and repeat it across all 15 pages.
+
+---
+
+# PART 7 — USER DATA AND FIRESTORE
+
+- Preserve existing authentication.
+- Preserve genuine user data.
+- Scope all new records to authenticated UID.
+- Enforce ownership through Firestore Security Rules.
+- Validate all inputs.
+- Use timestamps correctly.
+- Prevent duplicate records.
+- Use transactions or batches where appropriate.
+- Handle network failures.
+- Provide safe rollback for imports.
+- Maintain audit history for important operations.
+
+Do not reset or overwrite the entire Firestore database.
+
+If a migration is necessary:
+
+1. Back up affected records.
+2. Explain the migration.
+3. Preserve original values.
+4. Use a versioned migration.
+5. Validate the migrated data.
+6. Provide a rollback strategy where possible.
+
+---
+
+# PART 8 — TESTING AND ACCEPTANCE CRITERIA
+
+Test every one of the 15 sections.
+
+For each section verify:
+
+1. New-user empty state.
+2. Primary action.
+3. Record creation.
+4. Record editing.
+5. Record deletion or archiving where appropriate.
+6. Data persistence.
+7. Data reload.
+8. Correct calculations.
+9. Loading state.
+10. Error state.
+11. Unavailable provider state.
+12. How to Use guide.
+13. Mobile layout.
+14. Desktop layout.
+15. No fabricated data.
+
+Additionally test:
+
+- No fake account balances.
+- No fake payouts.
+- No fake options prices.
+- No fake Greeks.
+- No fake candles.
+- No fake replay orders.
+- No fake economic data.
+- No fake on-chain metrics.
+- No fake security activity.
+
+Test existing TradeVault functionality for regressions.
+
+Do not introduce MT5 or custom paper trading functionality.
+
+---
+
+# PART 9 — FINAL IMPLEMENTATION REPORT
+
+After implementation, provide a detailed report:
+
+1. Number of fabricated records identified.
+2. Number of fabricated records safely removed.
+3. Number of records quarantined for review.
+4. Genuine records preserved.
+5. Sections rebuilt.
+6. How to Use guides completed out of 15.
+7. Real workflows completed.
+8. Data providers connected.
+9. Features requiring external providers.
+10. Features requiring backend infrastructure.
+11. Calculations corrected.
+12. Empty states implemented.
+13. Security changes.
+14. Tests performed.
+15. Remaining limitations.
+
+Do not claim all 15 sections are fully functional if external data or backend dependencies are missing.
+
+FINAL GOAL:
+
+Make every new TradeVault section genuinely useful.
+
+A user must understand what the section does, how to use it, what data it needs, where its results come from, and what those results mean.
+
+No fake numbers. No unexplained charts. No meaningless controls. No decorative-only features.
+
+Build a reliable trading application, not a collection of attractive demo screens.

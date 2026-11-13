@@ -57,7 +57,7 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                   {event.currency}
                 </span>
                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -87,8 +87,8 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
         {/* Toggle Bar */}
         <div className="px-5 pt-3 pb-2 flex items-center justify-between bg-slate-50/70 dark:bg-slate-850/50 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-4 text-xs font-semibold">
-            <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" /> Actual Print
+            <span className="flex items-center gap-1.5 text-[var(--accent)]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] inline-block" /> Actual Print
             </span>
             <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
               <span className="w-2.5 h-2.5 rounded-full bg-slate-400 border border-dashed border-slate-600 inline-block" /> Consensus / Forecast
@@ -100,8 +100,8 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
               onClick={() => setViewMode('chart')}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 viewMode === 'chart' 
-                  ? 'bg-blue-600 text-white font-semibold shadow-2xs' 
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold shadow-2xs' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Chart Track
@@ -111,8 +111,8 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
               onClick={() => setViewMode('table')}
               className={`px-2.5 py-1 rounded-md transition-colors ${
                 viewMode === 'table' 
-                  ? 'bg-blue-600 text-white font-semibold shadow-2xs' 
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold shadow-2xs' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Data Table
@@ -153,7 +153,7 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
                           <div 
                             style={{ height: `${actualH}px` }} 
                             className={`w-3 sm:w-4 rounded-t shadow-xs transition-transform group-hover:scale-y-105 ${
-                              isAbove ? 'bg-emerald-500' : isBelow ? 'bg-rose-500' : 'bg-blue-600'
+                              isAbove ? 'bg-emerald-500' : isBelow ? 'bg-rose-500' : 'bg-[var(--accent)]'
                             }`}
                             title={`Actual: ${pt.actualFormatted}`}
                           />
@@ -185,7 +185,7 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Avg Pip Volatility (15m)</span>
-                  <span className="text-sm font-bold text-blue-600 dark:text-blue-400 font-mono">
+                  <span className="text-sm font-bold text-[var(--accent)] font-mono">
                     {event.historical?.windows?.['15m']?.avgAbsMove ? `±${event.historical.windows['15m'].avgAbsMove} pips` : '±42 pips'}
                   </span>
                 </div>
@@ -246,9 +246,9 @@ export function QuickHistoryChartModal({ event, onClose }: QuickHistoryChartModa
           )}
 
           {/* Explanatory Context */}
-          <div className="p-3.5 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-xs text-blue-950 dark:text-blue-200">
+          <div className="p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs text-slate-900 dark:text-slate-100">
             <div className="flex items-center gap-1.5 font-bold mb-1">
-              <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <Info className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Trader Interpretation Context</span>
             </div>
             <p className="text-slate-600 dark:text-slate-300 leading-relaxed">

@@ -123,7 +123,7 @@ export function CompetitionAiAnalyst({
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-6 min-w-0">
       <div className="flex items-center justify-between gap-3 min-w-0">
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold flex-shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold flex-shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export function CompetitionAiAnalyst({
               disabled={isAnalyzing}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border text-left transition-all ${
                 selectedQuestion === q
-                  ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                   : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 hover:border-slate-300'
               }`}
             >
@@ -172,13 +172,13 @@ export function CompetitionAiAnalyst({
               runAnalysis(customPrompt.trim());
             }
           }}
-          className="flex-1 text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500"
+          className="flex-1 text-xs px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-[var(--accent)]"
         />
         <Button
           onClick={() => customPrompt.trim() && runAnalysis(customPrompt.trim())}
           disabled={isAnalyzing || !customPrompt.trim()}
           size="sm"
-          className="bg-indigo-600 hover:bg-indigo-700 text-white"
+          className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
         >
           Analyze
         </Button>
@@ -194,7 +194,7 @@ export function CompetitionAiAnalyst({
       {analysis && !isAnalyzing && (
         <div className="space-y-4 p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs animate-in fade-in duration-200 min-w-0">
           <div className="border-b border-slate-200 dark:border-slate-700 pb-2 min-w-0">
-            <span className="text-[10px] uppercase font-bold text-indigo-600 dark:text-indigo-400 break-words">
+            <span className="text-[10px] uppercase font-bold text-[var(--accent)] break-words">
               Inquiry: {analysis.question}
             </span>
           </div>
@@ -204,7 +204,7 @@ export function CompetitionAiAnalyst({
               <span className="font-bold text-slate-900 dark:text-slate-100 block mb-0.5 text-xs">
                 1. OBSERVATION
               </span>
-              <p className="leading-relaxed pl-3 border-l-2 border-indigo-500 break-words">{analysis.observation}</p>
+              <p className="leading-relaxed pl-3 border-l-2 border-[var(--accent)] break-words">{analysis.observation}</p>
             </div>
 
             <div className="min-w-0">

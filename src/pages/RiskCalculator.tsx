@@ -310,7 +310,7 @@ export default function RiskCalculator() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/15">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <Calculator className="w-5 h-5" />
             </div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-100">
@@ -402,7 +402,7 @@ export default function RiskCalculator() {
           onClick={() => setActiveTab('calculator')}
           className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'calculator'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
+              ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]'
               : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
@@ -415,7 +415,7 @@ export default function RiskCalculator() {
           onClick={() => setActiveTab('scenarios')}
           className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'scenarios'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
+              ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]'
               : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
@@ -428,14 +428,14 @@ export default function RiskCalculator() {
           onClick={() => setActiveTab('history')}
           className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-t-xl transition-all border-b-2 cursor-pointer flex items-center gap-2 ${
             activeTab === 'history'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
+              ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]'
               : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
           }`}
         >
           <History className="w-4 h-4" />
           <span>Saved History</span>
           {history.length > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+            <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] text-[10px] font-bold">
               {history.length}
             </span>
           )}
@@ -454,7 +454,7 @@ export default function RiskCalculator() {
               <button
                 type="button"
                 onClick={() => setIsAdvancedModalOpen(true)}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                className="text-xs text-[var(--accent)] hover:underline flex items-center gap-1 font-medium cursor-pointer"
               >
                 <Sliders className="w-3.5 h-3.5" />
                 <span>Broker Specs</span>
@@ -541,7 +541,7 @@ export default function RiskCalculator() {
                   id="accountCurrency"
                   value={accountCurrency}
                   onChange={(e) => setAccountCurrency(e.target.value)}
-                  className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)]"
                 >
                   <option value="USD">USD ($)</option>
                   <option value="EUR">EUR (€)</option>
@@ -576,7 +576,7 @@ export default function RiskCalculator() {
                       onClick={() => handleApplyPreset(preset)}
                       className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                          ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-sm'
                           : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
                       }`}
                     >
@@ -591,11 +591,11 @@ export default function RiskCalculator() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                      <Percent className="w-3 h-3 text-blue-500" />
+                      <Percent className="w-3 h-3 text-[var(--accent)]" />
                       Risk Percentage
                     </span>
                     {riskMode === 'percent' && (
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Driver</span>
+                      <span className="text-[10px] text-[var(--accent)] font-bold">Driver</span>
                     )}
                   </div>
                   <Input
@@ -617,7 +617,7 @@ export default function RiskCalculator() {
                       Risk Amount ({accountCurrency})
                     </span>
                     {riskMode === 'amount' && (
-                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Driver</span>
+                      <span className="text-[10px] text-[var(--accent)] font-bold">Driver</span>
                     )}
                   </div>
                   <Input

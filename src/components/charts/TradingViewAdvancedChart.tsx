@@ -335,9 +335,9 @@ export function TradingViewAdvancedChart({
       {/* Loading Overlay */}
       {isLoading && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0b0f19]/90 backdrop-blur-xs pointer-events-none">
-          <div className="w-10 h-10 rounded-full border-2 border-blue-500 border-t-transparent animate-spin mb-3 shadow-lg shadow-blue-500/20" />
+          <div className="w-10 h-10 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin mb-3 shadow-lg" />
           <div className="flex items-center gap-2 text-sm font-bold text-slate-200">
-            <BarChart2 className="w-4 h-4 text-blue-400" />
+            <BarChart2 className="w-4 h-4 text-[var(--accent)]" />
             <span>Loading TradingView Advanced Chart</span>
           </div>
           <div className="text-xs text-slate-400 mt-1 font-mono">
@@ -362,7 +362,7 @@ export function TradingViewAdvancedChart({
             <button
               type="button"
               onClick={handleRetry}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-lg shadow-blue-600/30 active:scale-95"
+              className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-lg active:scale-95"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry Loading Chart</span>

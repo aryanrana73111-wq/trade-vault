@@ -29,6 +29,20 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught React application error:', error, errorInfo);
     this.setState({ errorInfo });
+
+    const isDynamicImportError =
+      error?.message?.includes('Failed to fetch dynamically imported module') ||
+      error?.message?.includes('error loading dynamically imported module') ||
+      error?.name === 'ChunkLoadError';
+
+    if (isDynamicImportError && typeof window !== 'undefined') {
+      const reloadKey = 'tv_boundary_reload_' + window.location.pathname;
+      const count = parseInt(sessionStorage.getItem(reloadKey) || '0', 10);
+      if (count < 1) {
+        sessionStorage.setItem(reloadKey, '1');
+        window.location.reload();
+      }
+    }
   }
 
   private handleReload = () => {
@@ -63,7 +77,7 @@ export class ErrorBoundary extends Component<Props, State> {
       const firstLine = componentStack.trim().split('\n')[0] || 'App Component';
 
       return (
-        <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 text-center selection:bg-blue-600 selection:text-white">
+        <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 text-center selection:bg-[var(--accent)] selection:text-[var(--accent-foreground)]">
           <div className="max-w-2xl w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl text-left">
             {/* Header Badge */}
             <div className="flex items-center justify-between pb-5 border-b border-slate-800">
@@ -117,7 +131,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-800">
               <button
                 onClick={this.handleReload}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer shadow-lg shadow-blue-600/25"
+                className="px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-medium text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer shadow-lg shadow-[var(--accent-soft)]"
               >
                 <RefreshCw className="w-4 h-4" />
                 <span>Reload Workspace</span>

@@ -25,7 +25,8 @@ import {
   BookmarkCheck,
   Check,
   Building2,
-  Share2
+  Share2,
+  X
 } from 'lucide-react';
 import { NormalizedEconomicEvent, EventImportance } from '@/types/normalizedCalendar';
 import { getEventsForDate, getUpcomingEvents, getAllEventsForDateRange, determineEventStatus, mergeExternalEvents } from '@/services/news/economicCalendarService';
@@ -80,7 +81,9 @@ export function CleanEconomicCalendar({
   const [currencyFilter, setCurrencyFilter] = useState<string>('ALL');
   const [importanceFilter, setImportanceFilter] = useState<EventImportance | 'ALL'>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'UPCOMING' | 'RELEASED'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState<boolean>(false);
   
   // Timezone & Time Format (Persisted)
   const [selectedTz, setSelectedTz] = useState<string>(() => {
@@ -155,7 +158,7 @@ export function CleanEconomicCalendar({
     };
   }, [rawDateEvents, currencyFilter]);
 
-  // Filtered events with Category + Currency + Impact + Search
+  // Filtered events with Category + Currency + Impact + Status + Search
   const filteredEvents = useMemo(() => {
     let result = getEventsForDate(selectedDate, {
       date: selectedDate,
@@ -169,8 +172,26 @@ export function CleanEconomicCalendar({
       result = result.filter(e => e.category && e.category.toLowerCase().includes(catLower));
     }
 
+    if (statusFilter !== 'ALL') {
+      result = result.filter((e) => {
+        const computedStatus = determineEventStatus(e);
+        if (statusFilter === 'RELEASED') return computedStatus === 'RELEASED';
+        return computedStatus === 'UPCOMING' || computedStatus === 'AWAITING_ACTUAL';
+      });
+    }
+
     return result;
-  }, [selectedDate, currencyFilter, importanceFilter, categoryFilter, searchQuery]);
+  }, [selectedDate, currencyFilter, importanceFilter, categoryFilter, statusFilter, searchQuery]);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (currencyFilter !== 'ALL') count++;
+    if (importanceFilter !== 'ALL') count++;
+    if (categoryFilter !== 'All') count++;
+    if (statusFilter !== 'ALL') count++;
+    if (searchQuery.trim() !== '') count++;
+    return count;
+  }, [currencyFilter, importanceFilter, categoryFilter, statusFilter, searchQuery]);
 
   // Next Major Upcoming Event & Today at a Glance Stats
   const todayGlanceStats = useMemo(() => {
@@ -335,6 +356,7 @@ export function CleanEconomicCalendar({
     setCurrencyFilter('ALL');
     setImportanceFilter('ALL');
     setCategoryFilter('All');
+    setStatusFilter('ALL');
     setSearchQuery('');
   };
 
@@ -370,7 +392,10 @@ export function CleanEconomicCalendar({
               <ChevronLeft className="w-4 h-4" />
             </button>
             <div className="px-3 py-1 text-center min-w-[130px] sm:min-w-[160px]">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+              <div
+                style={{ color: 'var(--accent)' }}
+                className="text-[10px] font-extrabold uppercase tracking-wider"
+              >
                 {isToday ? 'TODAY' : selectedDate > todayDateStr ? 'UPCOMING' : 'HISTORICAL'}
               </div>
               <div className="text-xs sm:text-sm font-bold font-mono text-slate-900 dark:text-slate-100">
@@ -392,9 +417,14 @@ export function CleanEconomicCalendar({
             <button
               type="button"
               onClick={() => onSelectDate(todayDateStr)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
+              style={
                 isToday
-                  ? 'bg-blue-600 text-white shadow-xs'
+                  ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }
+                  : undefined
+              }
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                isToday
+                  ? 'shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -426,9 +456,9 @@ export function CleanEconomicCalendar({
             <button
               type="button"
               onClick={onOpenCalendarModal}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0"
+              className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
             >
-              <CalendarIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <CalendarIcon className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
               <span>Custom Date</span>
             </button>
           </div>
@@ -471,7 +501,10 @@ export function CleanEconomicCalendar({
             className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-2xs"
             title="Refresh Economic Calendar Data"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              style={{ color: 'var(--accent)' }}
+              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+            />
             <span>{isRefreshing ? 'Updating...' : 'Refresh'}</span>
           </button>
         </div>
@@ -556,13 +589,110 @@ export function CleanEconomicCalendar({
         </div>
       </div>
 
-      {/* 3. Comprehensive Filter Bar: Currency + Impact + Category + Search */}
-      <div className="bg-white dark:bg-slate-900/80 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+      {/* 3A. Mobile Compact Filter Trigger + Bottom Sheet Bar (< 768px only) */}
+      <div className="md:hidden bg-white dark:bg-slate-900/80 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-3 shadow-xs space-y-2.5">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search economic events..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsMobileFilterOpen(true)}
+            style={
+              activeFilterCount > 0
+                ? {
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--accent-foreground)',
+                    borderColor: 'var(--accent)',
+                  }
+                : undefined
+            }
+            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all ${
+              activeFilterCount > 0
+                ? 'shadow-xs'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filters</span>
+            {activeFilterCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-white/25 text-[10px] font-mono">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Active Mobile Filter Summary Strip */}
+        {activeFilterCount > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {importanceFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setImportanceFilter('ALL')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+              >
+                <span>Impact: {importanceFilter}</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            )}
+            {currencyFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setCurrencyFilter('ALL')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+              >
+                <span>Market: {currencyFilter}</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            )}
+            {statusFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+              >
+                <span>Status: {statusFilter}</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            )}
+            {categoryFilter !== 'All' && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('All')}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
+              >
+                <span>{categoryFilter}</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              style={{ color: 'var(--accent)' }}
+              className="text-[10px] font-bold px-1.5 py-0.5 hover:underline ml-auto"
+            >
+              Reset all
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* 3B. Desktop Comprehensive Filter Bar (Preserved on >= 768px) */}
+      <div className="hidden md:block bg-white dark:bg-slate-900/80 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         {/* Currency Section with Clear Flag + Name + Code */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <Globe className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
               CURRENCY SELECTION
             </span>
 
@@ -570,7 +700,8 @@ export function CleanEconomicCalendar({
               <button
                 type="button"
                 onClick={() => setCurrencyFilter('ALL')}
-                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                style={{ color: 'var(--accent)' }}
+                className="text-xs font-bold hover:underline cursor-pointer"
               >
                 Reset Currency (Show All)
               </button>
@@ -586,9 +717,19 @@ export function CleanEconomicCalendar({
                   key={c.code}
                   type="button"
                   onClick={() => setCurrencyFilter(c.code)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-all touch-manipulation shrink-0 border ${
+                  style={
                     isSelected
-                      ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20'
+                      ? {
+                          backgroundColor: 'var(--accent)',
+                          color: 'var(--accent-foreground)',
+                          borderColor: 'var(--accent)',
+                          boxShadow: '0 4px 12px var(--accent-soft)',
+                        }
+                      : undefined
+                  }
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 whitespace-nowrap transition-all touch-manipulation shrink-0 border cursor-pointer ${
+                    isSelected
+                      ? 'shadow-md'
                       : 'bg-slate-50 dark:bg-slate-950/70 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                   aria-label={`${c.name || c.label}, ${c.code}`}
@@ -598,7 +739,7 @@ export function CleanEconomicCalendar({
                   </span>
                   <div className="text-left leading-tight">
                     <span className="font-mono font-bold block">{c.code}</span>
-                    <span className={`text-[10px] hidden sm:block ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}>
+                    <span className={`text-[10px] hidden sm:block ${isSelected ? 'opacity-85' : 'text-slate-400'}`}>
                       {c.name}
                     </span>
                   </div>
@@ -610,7 +751,10 @@ export function CleanEconomicCalendar({
 
         {/* Currency Intelligence Bar when Currency Selected */}
         {currencyFilter !== 'ALL' && (
-          <div className="p-3 bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div
+            style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+            className="p-3 border rounded-xl flex flex-wrap items-center justify-between gap-3 text-xs"
+          >
             <div className="flex items-center gap-2.5">
               <CurrencyBadge code={currencyFilter} showFullName={true} size="md" />
               <span className="text-slate-600 dark:text-slate-300 font-medium">
@@ -634,7 +778,7 @@ export function CleanEconomicCalendar({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
               Impact:
             </span>
 
@@ -682,8 +826,8 @@ export function CleanEconomicCalendar({
                 onClick={() => setImportanceFilter('LOW')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 touch-manipulation shrink-0 ${
                   importanceFilter === 'LOW'
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 border border-emerald-600'
-                    : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/25 border border-sky-600'
+                    : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/50 hover:bg-sky-100 dark:hover:bg-sky-900/60'
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5 text-current" />
@@ -713,30 +857,49 @@ export function CleanEconomicCalendar({
               placeholder="Search economic events..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+              className="w-full bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[var(--accent)] shadow-2xs"
             />
           </div>
         </div>
 
-        {/* Category Secondary Filter */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none touch-pan-x pt-1 border-t border-slate-100 dark:border-slate-800/80">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 shrink-0">
-            Category:
-          </span>
-          {CALENDAR_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all touch-manipulation shrink-0 ${
-                categoryFilter === cat
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold shadow-xs'
-                  : 'bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800/80 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Category & Status Secondary Filter */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none touch-pan-x flex-1 min-w-0">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 shrink-0">
+              Category:
+            </span>
+            {CALENDAR_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all touch-manipulation shrink-0 ${
+                  categoryFilter === cat
+                    ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold shadow-xs'
+                    : 'bg-slate-50 dark:bg-slate-950/60 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800/80 hover:text-slate-900 dark:hover:text-slate-200'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0 bg-slate-100 dark:bg-slate-950/70 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+            {(['ALL', 'UPCOMING', 'RELEASED'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all ${
+                  statusFilter === st
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {st === 'ALL' ? 'All' : st === 'UPCOMING' ? 'Upcoming' : 'Released'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -758,7 +921,7 @@ export function CleanEconomicCalendar({
               <button
                 type="button"
                 onClick={handleSaveFilter}
-                className="hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 font-medium transition-colors"
+                className="hover:text-[var(--accent)] flex items-center gap-1 font-medium transition-colors cursor-pointer"
                 title="Save current filters"
               >
                 <Bookmark className="w-3.5 h-3.5" />
@@ -774,38 +937,50 @@ export function CleanEconomicCalendar({
                 const timing = getReleaseTiming(evt);
                 const isReleased = evt.status === 'RELEASED';
 
+                const severityBorder =
+                  evt.importance === 'HIGH'
+                    ? 'border-l-4 border-l-rose-500'
+                    : evt.importance === 'MEDIUM'
+                    ? 'border-l-4 border-l-amber-500'
+                    : evt.importance === 'LOW'
+                    ? 'border-l-4 border-l-sky-500'
+                    : 'border-l-4 border-l-slate-400';
+
                 return (
                   <div
                     key={evt.id}
                     onClick={() => handleOpenEventDetail(evt)}
-                    className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-400 rounded-2xl p-4 sm:p-5 transition-all shadow-xs hover:shadow-md cursor-pointer group space-y-3.5"
+                    className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 ${severityBorder} hover:border-[var(--accent-border)] rounded-2xl p-3.5 sm:p-5 transition-all shadow-xs hover:shadow-md cursor-pointer group space-y-3`}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => { if (e.key === 'Enter') handleOpenEventDetail(evt); }}
                     aria-label={`${evt.event} at ${displayTime}`}
                   >
-                    {/* Top Row: Time, Currency, Impact, Status, Countdown */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                    {/* Top Row: Time, Currency/Country, Impact, Status */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                         {/* Time Badge */}
-                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
                           <Clock className="w-3 h-3 text-slate-500 dark:text-slate-300" />
                           <span className="text-xs font-mono font-bold text-slate-900 dark:text-white">{displayTime}</span>
                           <span className="text-[10px] text-slate-500 dark:text-slate-300 uppercase font-bold">{selectedTz.split('/')[1] || 'TZ'}</span>
                         </div>
 
-                        {/* Currency Badge */}
+                        {/* Currency Badge + Country/Market */}
                         <CurrencyBadge code={evt.currency} size="sm" />
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[110px] sm:max-w-none">
+                          {CURRENCY_FULL_NAMES[evt.currency] || evt.country || evt.currency}
+                        </span>
 
                         {/* Impact Indicator Badge */}
                         <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                             evt.importance === 'HIGH'
                               ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-700/80 font-bold'
                               : evt.importance === 'MEDIUM'
                               ? 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/80 font-bold'
                               : evt.importance === 'LOW'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/80 font-bold'
+                              ? 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-700/80 font-bold'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold'
                           }`}
                         >
@@ -867,10 +1042,10 @@ export function CleanEconomicCalendar({
 
                     {/* Event Title */}
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                      <h3 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors leading-snug">
                         {evt.event}
                       </h3>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors shrink-0 mt-1" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] transition-colors shrink-0 mt-1" />
                     </div>
 
                     {/* Numeric Values Grid: Actual / Forecast / Previous */}
@@ -910,9 +1085,19 @@ export function CleanEconomicCalendar({
                             ? 'text-emerald-700 dark:text-emerald-300'
                             : 'text-amber-600 dark:text-amber-300 text-xs font-bold'
                         }`}>
-                          {isReleased && evt.actual !== null && evt.actual !== undefined ? evt.actual : 'Awaiting Release'}
+                          {isReleased && evt.actual !== null && evt.actual !== undefined ? evt.actual : 'Awaiting release'}
                         </span>
                       </div>
+                    </div>
+
+                    {/* Source & Last Updated Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400 pt-1">
+                      <span className="font-medium truncate">
+                        Source: {evt.source || 'Official Calendar Feed'}
+                      </span>
+                      <span className="font-mono shrink-0">
+                        Updated {format(lastRefreshedAt, 'HH:mm')}
+                      </span>
                     </div>
                   </div>
                 );
@@ -922,7 +1107,7 @@ export function CleanEconomicCalendar({
             /* Empty State */
             <div className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center space-y-3 shadow-xs">
               <div className="p-3 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 inline-block">
-                <CalendarIcon className="w-8 h-8 text-blue-600 dark:text-blue-400" />
+                <CalendarIcon className="w-8 h-8" style={{ color: 'var(--accent)' }} />
               </div>
               <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">
                 No economic events found for this selection
@@ -934,14 +1119,15 @@ export function CleanEconomicCalendar({
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors"
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Reset All Filters
                 </button>
                 <button
                   type="button"
                   onClick={() => onSelectDate(todayDateStr)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+                  className="px-4 py-2 rounded-xl hover:opacity-90 text-xs font-semibold transition-all cursor-pointer"
                 >
                   Go to Today
                 </button>
@@ -972,7 +1158,7 @@ export function CleanEconomicCalendar({
                       onSelectDate(evt.date);
                       handleOpenEventDetail(evt);
                     }}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-400 transition-all cursor-pointer space-y-1.5 group shadow-2xs"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 hover:border-[var(--accent-border)] transition-all cursor-pointer space-y-1.5 group shadow-2xs"
                   >
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1.5 font-mono">
@@ -988,13 +1174,13 @@ export function CleanEconomicCalendar({
                       </span>
                     </div>
 
-                    <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors line-clamp-2">
                       {evt.event}
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 dark:text-slate-300 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/70">
                       <span>{evt.date}</span>
-                      <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">
+                      <span className="font-mono font-bold" style={{ color: 'var(--accent)' }}>
                         View Event →
                       </span>
                     </div>
@@ -1019,6 +1205,193 @@ export function CleanEconomicCalendar({
         relatedArticles={articles.filter(a => selectedEvent && a.relatedMarkets?.some(m => selectedEvent.affectedMarkets?.includes(m)))}
         onSelectArticle={onSelectArticle}
       />
+
+      {/* 6. Mobile Filter Drawer / Bottom Sheet (< 768px only) */}
+      {isMobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-[9999] md:hidden bg-black/60 backdrop-blur-xs flex items-end justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile Calendar Filters"
+        >
+          <div className="w-full max-h-[85dvh] rounded-t-2xl bg-white dark:bg-[#131926] border-t border-slate-200 dark:border-white/10 shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200">
+            <div className="px-4 py-3.5 border-b border-slate-200 dark:border-white/10 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Calendar Impact Filters
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                aria-label="Close filter drawer"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-5 flex-1">
+              {/* Date Range Quick Select */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Date Range
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectDate(todayDateStr)}
+                    style={isToday ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                    className={`py-2 rounded-xl text-xs font-bold border ${isToday ? 'border-transparent' : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'}`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDate(format(subDays(parseISO(todayDateStr), 1), 'yyyy-MM-dd'))}
+                    className="py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                  >
+                    Yesterday
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDate(format(addDays(parseISO(todayDateStr), 1), 'yyyy-MM-dd'))}
+                    className="py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                  >
+                    Tomorrow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileFilterOpen(false);
+                      onOpenCalendarModal();
+                    }}
+                    className="py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                  >
+                    Pick Date
+                  </button>
+                </div>
+              </div>
+
+              {/* Release Status */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Release Status
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['ALL', 'UPCOMING', 'RELEASED'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setStatusFilter(st)}
+                      style={statusFilter === st ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                      className={`py-2 rounded-xl text-xs font-bold border ${
+                        statusFilter === st
+                          ? 'border-transparent'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {st === 'ALL' ? 'All' : st === 'UPCOMING' ? 'Upcoming' : 'Released'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Impact Level */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Impact Level
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(['ALL', 'HIGH', 'MEDIUM', 'LOW', 'NON-ECONOMIC'] as const).map((imp) => (
+                    <button
+                      key={imp}
+                      type="button"
+                      onClick={() => setImportanceFilter(imp)}
+                      style={importanceFilter === imp ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                      className={`py-2 px-3 rounded-xl text-xs font-bold border text-left flex items-center justify-between ${
+                        importanceFilter === imp
+                          ? 'border-transparent'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span>{imp}</span>
+                      <span className="font-mono text-[11px] opacity-80">{impactCounts[imp]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Country / Market */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Country / Currency
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {CURRENCY_OPTIONS.map((c) => (
+                    <button
+                      key={c.code}
+                      type="button"
+                      onClick={() => setCurrencyFilter(c.code)}
+                      style={currencyFilter === c.code ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                      className={`py-2 px-2.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 ${
+                        currencyFilter === c.code
+                          ? 'border-transparent'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <span>{c.flag || '🌐'}</span>
+                      <span className="font-mono">{c.code}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Category */}
+              <div className="space-y-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Category
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {CALENDAR_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
+                      style={categoryFilter === cat ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' } : undefined}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                        categoryFilter === cat
+                          ? 'border-transparent'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 dark:border-white/10 flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-300"
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="primary-button flex-1 py-2.5 rounded-xl text-xs font-bold"
+              >
+                Show {filteredEvents.length} Events
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

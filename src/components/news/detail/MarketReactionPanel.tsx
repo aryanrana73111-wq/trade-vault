@@ -45,7 +45,7 @@ export function MarketReactionPanel({ windows, eventName }: MarketReactionPanelP
             onClick={() => setViewStyle('matrix')}
             className={`px-3 py-1 rounded-lg transition-colors ${
               viewStyle === 'matrix'
-                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -56,7 +56,7 @@ export function MarketReactionPanel({ windows, eventName }: MarketReactionPanelP
             onClick={() => setViewStyle('normalized')}
             className={`px-3 py-1 rounded-lg transition-colors ${
               viewStyle === 'normalized'
-                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
+                ? 'bg-white dark:bg-slate-900 text-[var(--accent)] shadow-2xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -77,7 +77,7 @@ export function MarketReactionPanel({ windows, eventName }: MarketReactionPanelP
               onClick={() => setSelectedAsset(assetKey)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
                 active
-                  ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 shadow-2xs'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)] shadow-2xs'
                   : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >

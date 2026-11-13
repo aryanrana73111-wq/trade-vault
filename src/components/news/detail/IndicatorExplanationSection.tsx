@@ -40,7 +40,7 @@ export function IndicatorExplanationSection({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
               <HelpCircle className="w-4 h-4" />
             </div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -51,7 +51,7 @@ export function IndicatorExplanationSection({
             <button
               type="button"
               onClick={onOpenAcademy}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+              className="text-xs font-semibold text-[var(--accent)] hover:underline flex items-center gap-1"
             >
               <span>Learn This Concept</span>
               <span>→</span>

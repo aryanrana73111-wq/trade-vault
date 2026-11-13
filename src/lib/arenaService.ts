@@ -9,7 +9,8 @@ import {
   getDocs,
   query,
   where,
-  writeBatch
+  writeBatch,
+  deleteField
 } from 'firebase/firestore';
 import {
   Arena,
@@ -32,26 +33,98 @@ import {
   Timeframe,
   Result,
   CompetitionRule,
+  CompetitionRuleType,
   CompetitionViolation,
   RuleEvaluationLog,
   RuleSeverity,
   RuleEnforcement,
-  RuleHistoryEntry
+  RuleHistoryEntry,
+  TieBreakRule,
+  CompetitionVisibility
 } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 import { cleanUndefined } from '@/lib/utils';
 import {
   evaluateCompetitionRules,
-  generateDefaultCompetitionRules
+  generateDefaultCompetitionRules,
+  calculateCapitalPercentage,
+  calculatePercentageFromAmount,
+  syncCapitalRulesToRuleArray
 } from './competitionRuleEngine';
 
-export function generateArenaCode() {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let result = 'TV-';
-  for (let i = 0; i < 6; i++) {
-    result += chars.charAt(Math.floor(Math.random() * chars.length));
+// In-memory rate limiting tracker to prevent brute-force 4-digit code guessing
+const joinAttempts: Record<string, { count: number; lastAttempt: number }> = {};
+
+export function checkJoinRateLimit(clientKey: string): void {
+  const now = Date.now();
+  const record = joinAttempts[clientKey];
+  if (record && record.count >= 5) {
+    const timeRemainingMs = 5 * 60 * 1000 - (now - record.lastAttempt);
+    if (timeRemainingMs > 0) {
+      const minutesLeft = Math.ceil(timeRemainingMs / 60000);
+      throw new Error(
+        `Too many invalid join attempts. For competition security, please wait ${minutesLeft} minute${minutesLeft > 1 ? 's' : ''} before trying again.`
+      );
+    } else {
+      joinAttempts[clientKey] = { count: 0, lastAttempt: now };
+    }
   }
-  return result;
+}
+
+export function recordFailedJoinAttempt(clientKey: string): void {
+  const now = Date.now();
+  if (!joinAttempts[clientKey]) {
+    joinAttempts[clientKey] = { count: 1, lastAttempt: now };
+  } else {
+    joinAttempts[clientKey].count += 1;
+    joinAttempts[clientKey].lastAttempt = now;
+  }
+}
+
+export function recordSuccessfulJoinAttempt(clientKey: string): void {
+  delete joinAttempts[clientKey];
+}
+
+/**
+ * Generates a cryptographically secure 4-digit numeric string with leading zeros.
+ * Example outputs: "0042", "4827", "9103".
+ */
+export function generateFourDigitCode(): string {
+  if (typeof window !== 'undefined' && window.crypto && window.crypto.getRandomValues) {
+    const array = new Uint32Array(1);
+    window.crypto.getRandomValues(array);
+    const num = array[0] % 10000;
+    return num.toString().padStart(4, '0');
+  }
+  return Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+}
+
+/**
+ * Generates a collision-free 4-digit code among active competitions.
+ */
+export async function generateUniqueFourDigitCode(): Promise<string> {
+  const maxAttempts = 10;
+  for (let i = 0; i < maxAttempts; i++) {
+    const candidate = generateFourDigitCode();
+    try {
+      const q = query(collection(db, 'arenas'), where('code', '==', candidate));
+      const snap = await getDocs(q);
+      const isCollision = snap.docs.some(doc => {
+        const a = doc.data() as Arena;
+        return a.status !== 'completed' && a.status !== 'closed';
+      });
+      if (!isCollision) {
+        return candidate;
+      }
+    } catch {
+      return candidate;
+    }
+  }
+  return generateFourDigitCode();
+}
+
+export function generateArenaCode(): string {
+  return generateFourDigitCode();
 }
 
 export function createInitialParticipantStats(): ParticipantStats {
@@ -84,6 +157,7 @@ export interface CreateCompetitionParams {
   ownerId: string;
   name: string;
   description?: string;
+  visibility?: CompetitionVisibility;
   durationDays: number;
   startDate?: number;
   endDate?: number;
@@ -92,7 +166,26 @@ export interface CreateCompetitionParams {
   privacyMode?: PrivacyMode;
   fairPlayMode?: FairPlayMode;
   timezone?: string;
+  currency?: string;
   startingBalance?: number;
+  startingCapital?: number;
+  winningCriteria?: 'Profit Target' | 'Highest Return at Competition End' | 'Profit Target + Risk Compliance';
+  tieBreakRule?: TieBreakRule;
+  profitTargetPercent?: number;
+  profitTargetAmount?: number;
+  profitTargetMode?: 'percent' | 'fixed';
+  maxDrawdownPercent?: number;
+  maxDrawdownAmount?: number;
+  maxDrawdownMode?: 'percent' | 'fixed';
+  dailyDrawdownEnabled?: boolean;
+  dailyDrawdownPercent?: number;
+  dailyDrawdownAmount?: number;
+  dailyDrawdownMode?: 'percent' | 'fixed';
+  minProfitTargetPercent?: number;
+  minProfitTargetAmount?: number;
+  minProfitTargetMode?: 'percent' | 'fixed';
+  allowRuleChangesDuringCompetition?: boolean;
+  supportedRuleTypes?: CompetitionRuleType[];
   maxMembers?: number;
   minTrades?: number;
   maxTrades?: number;
@@ -132,6 +225,11 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
   const now = Date.now();
   const startDate = params.startDate || now;
   const endDate = params.endDate || (startDate + params.durationDays * 24 * 60 * 60 * 1000);
+  const startingCapital = params.startingCapital || params.startingBalance || 10000;
+  if (!Number.isFinite(startingCapital) || startingCapital <= 0) {
+    throw new Error('Starting capital must be a positive number.');
+  }
+  const currency = params.currency || 'USD';
 
   const initialPermissions = params.initialPermissions || {
     profile: true,
@@ -156,13 +254,73 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
   const isLiveNow = now >= startDate && now < endDate;
   const state: CompetitionState = isLiveNow ? 'LIVE' : (now < startDate ? 'WAITING' : 'ENDED');
 
-  const defaultRules = generateDefaultCompetitionRules(arenaRef.id, params.ownerId);
+  // Resolve exact percentage & fixed limits using integer minor-unit math
+  const ptPct = params.profitTargetPercent ?? (
+    params.profitTargetAmount !== undefined
+      ? calculatePercentageFromAmount(startingCapital, params.profitTargetAmount, currency)
+      : 5
+  );
+  const ptAmt = params.profitTargetMode === 'fixed' && params.profitTargetAmount !== undefined
+    ? params.profitTargetAmount
+    : calculateCapitalPercentage(startingCapital, ptPct, currency);
+
+  const mdPct = params.maxDrawdownPercent ?? (
+    params.maxDrawdownAmount !== undefined
+      ? calculatePercentageFromAmount(startingCapital, params.maxDrawdownAmount, currency)
+      : 5
+  );
+  const mdAmt = params.maxDrawdownMode === 'fixed' && params.maxDrawdownAmount !== undefined
+    ? params.maxDrawdownAmount
+    : calculateCapitalPercentage(startingCapital, mdPct, currency);
+
+  const ddEnabled = params.dailyDrawdownEnabled !== undefined ? params.dailyDrawdownEnabled : true;
+  const ddPct = ddEnabled
+    ? (params.dailyDrawdownPercent ?? (
+        params.dailyDrawdownAmount !== undefined
+          ? calculatePercentageFromAmount(startingCapital, params.dailyDrawdownAmount, currency)
+          : 2
+      ))
+    : undefined;
+  const ddAmt = ddEnabled && ddPct !== undefined
+    ? (params.dailyDrawdownMode === 'fixed' && params.dailyDrawdownAmount !== undefined
+        ? params.dailyDrawdownAmount
+        : calculateCapitalPercentage(startingCapital, ddPct, currency))
+    : undefined;
+
+  const baseRules = generateDefaultCompetitionRules(arenaRef.id, params.ownerId);
+  let initialRules = syncCapitalRulesToRuleArray(baseRules, arenaRef.id, params.ownerId, {
+    startingCapital,
+    currency,
+    profitTargetAmount: ptAmt,
+    profitTargetPercent: ptPct,
+    maxDrawdownAmount: mdAmt,
+    maxDrawdownPercent: mdPct,
+    dailyDrawdownEnabled: ddEnabled,
+    dailyDrawdownAmount: ddAmt,
+    dailyDrawdownPercent: ddPct
+  });
+
+  if (params.supportedRuleTypes && params.supportedRuleTypes.length > 0) {
+    const allowedSet = new Set<CompetitionRuleType>([
+      'PROFIT_TARGET',
+      'MAX_DRAWDOWN',
+      ...(ddEnabled ? (['MAX_DAILY_LOSS'] as CompetitionRuleType[]) : []),
+      ...params.supportedRuleTypes
+    ]);
+    initialRules = initialRules.map((r) => ({
+      ...r,
+      isActive: allowedSet.has(r.type)
+    }));
+  }
+
+  const code = await generateUniqueFourDigitCode();
 
   const arena: Arena = {
     id: arenaRef.id,
     name: params.name,
     description: params.description || '',
-    code: generateArenaCode(),
+    visibility: params.visibility || 'private',
+    code,
     ownerId: params.ownerId,
     createdAt: now,
     updatedAt: now,
@@ -177,7 +335,25 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
     privacyMode: params.privacyMode || 'Standard',
     fairPlayMode: params.fairPlayMode || 'Fair Play',
     timezone: params.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    startingBalance: params.startingBalance || 10000,
+    currency,
+    startingBalance: startingCapital,
+    startingCapital,
+    originalStartingCapital: startingCapital,
+    winningCriteria: params.winningCriteria || 'Profit Target',
+    tieBreakRule: params.tieBreakRule || 'HIGHEST_WIN_RATE',
+    profitTargetPercent: ptPct,
+    profitTargetAmount: ptAmt,
+    profitTargetMode: params.profitTargetMode || 'percent',
+    maxDrawdownPercent: mdPct,
+    maxDrawdownAmount: mdAmt,
+    maxDrawdownMode: params.maxDrawdownMode || 'percent',
+    dailyDrawdownEnabled: ddEnabled,
+    dailyDrawdownPercent: ddPct,
+    dailyDrawdownAmount: ddAmt,
+    dailyDrawdownMode: ddEnabled ? (params.dailyDrawdownMode || 'percent') : undefined,
+    minProfitTargetPercent: params.minProfitTargetPercent,
+    minProfitTargetAmount: params.minProfitTargetAmount,
+    minProfitTargetMode: params.minProfitTargetMode || 'percent',
     maxMembers: params.maxMembers,
     minTrades: params.minTrades || 3,
     maxTrades: params.maxTrades,
@@ -186,10 +362,10 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
     allowedSessions: params.allowedSessions || [],
     allowedDirections: params.allowedDirections || [],
     riskLimits: params.riskLimits,
-    rules: defaultRules,
+    rules: initialRules,
     rulesVersion: 1,
-    rulesSnapshot: defaultRules,
-    allowRuleChangesDuringCompetition: false,
+    rulesSnapshot: initialRules,
+    allowRuleChangesDuringCompetition: Boolean(params.allowRuleChangesDuringCompetition),
     violations: [],
     evaluationLogs: [],
     members: {
@@ -210,7 +386,7 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
         userId: params.ownerId,
         userName: params.ownerDisplayName || 'Host',
         action: 'CREATED_COMPETITION',
-        details: `Created competition "${params.name}" with scoring mode ${params.scoringMode}`
+        details: `Created competition "${params.name}" (${currency} ${startingCapital}, Winning Criteria: ${params.winningCriteria || 'Profit Target'}, Scoring: ${params.scoringMode})`
       }
     ],
     activities: [
@@ -245,15 +421,31 @@ export async function joinArena(userId: string, code: string, permissions: any, 
 }
 
 export async function joinCompetition(userId: string, code: string, permissions: any, userProfile?: any) {
-  const q = query(collection(db, 'arenas'), where('code', '==', code.trim().toUpperCase()));
+  const rateLimitKey = `${userId || 'client'}_join`;
+  checkJoinRateLimit(rateLimitKey);
+
+  const cleanCode = code.trim().toUpperCase();
+  const q = query(collection(db, 'arenas'), where('code', '==', cleanCode));
   const snapshot = await getDocs(q);
 
   if (snapshot.empty) {
-    throw new Error('Invalid competition invite code. Please check the code and try again.');
+    recordFailedJoinAttempt(rateLimitKey);
+    throw new Error('Invalid competition invite code. Please check the 4-digit code and try again.');
   }
 
   const arenaDoc = snapshot.docs[0];
   const arena = arenaDoc.data() as Arena;
+
+  if (
+    arena.status === 'completed' || 
+    arena.status === 'closed' || 
+    arena.state === 'ENDED' || 
+    arena.state === 'CANCELLED' || 
+    (arena.endDate && arena.endDate < Date.now())
+  ) {
+    recordFailedJoinAttempt(rateLimitKey);
+    throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
+  }
 
   if (arena.members[userId] && arena.members[userId].status === 'accepted') {
     throw new Error('You have already joined this competition.');
@@ -262,6 +454,8 @@ export async function joinCompetition(userId: string, code: string, permissions:
   if (arena.maxMembers && (arena.memberIds?.length || 0) >= arena.maxMembers) {
     throw new Error(`This competition is full (maximum ${arena.maxMembers} participants).`);
   }
+
+  recordSuccessfulJoinAttempt(rateLimitKey);
 
   const member: ArenaMember = {
     userId,
@@ -1568,5 +1762,183 @@ export async function overrideParticipantDisqualification(
     auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
     updatedAt: now
   }));
+}
+
+export interface UpdateCapitalRulesParams {
+  startingCapital: number;
+  currency?: string;
+  profitTargetPercent?: number;
+  profitTargetAmount?: number;
+  profitTargetMode?: 'percent' | 'fixed';
+  maxDrawdownPercent?: number;
+  maxDrawdownAmount?: number;
+  maxDrawdownMode?: 'percent' | 'fixed';
+  dailyDrawdownEnabled?: boolean;
+  dailyDrawdownPercent?: number;
+  dailyDrawdownAmount?: number;
+  dailyDrawdownMode?: 'percent' | 'fixed';
+  minProfitTargetPercent?: number;
+  minProfitTargetAmount?: number;
+  minProfitTargetMode?: 'percent' | 'fixed';
+  winningCriteria?: 'Profit Target' | 'Highest Return at Competition End' | 'Profit Target + Risk Compliance';
+  tieBreakRule?: TieBreakRule;
+}
+
+export async function updateCompetitionCapitalRules(
+  competitionId: string,
+  hostId: string,
+  params: UpdateCapitalRulesParams,
+  hostProfile?: { displayName?: string }
+): Promise<void> {
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) {
+    throw new Error('Competition not found.');
+  }
+  const arena = snap.data() as Arena;
+  if (arena.ownerId !== hostId) {
+    throw new Error('Unauthorized: Only the competition host can modify capital & percentage rules.');
+  }
+
+  const now = Date.now();
+  const hasEnded = arena.status === 'completed' || arena.status === 'closed' || arena.state === 'ENDED';
+  if (hasEnded) {
+    throw new Error('Competition has already ended. Capital & winning criteria rules are permanently locked.');
+  }
+
+  const hasStarted = arena.status === 'active' && now >= (arena.startDate || 0);
+  if (hasStarted && !arena.allowRuleChangesDuringCompetition) {
+    throw new Error('Capital & eligibility rules are locked once the competition has started.');
+  }
+
+  const startingCapital = Number(params.startingCapital);
+  if (!Number.isFinite(startingCapital) || startingCapital <= 0) {
+    throw new Error('Starting capital must be greater than 0.');
+  }
+
+  const currency = params.currency || arena.currency || 'USD';
+  const baseCap = hasStarted
+    ? (arena.originalStartingCapital || arena.startingCapital || startingCapital)
+    : startingCapital;
+
+  const profitTargetMode = params.profitTargetMode || 'percent';
+  const resolvedPtPct =
+    profitTargetMode === 'fixed' && params.profitTargetAmount !== undefined
+      ? calculatePercentageFromAmount(baseCap, params.profitTargetAmount, currency)
+      : Number(params.profitTargetPercent ?? arena.profitTargetPercent ?? 5);
+  if (!Number.isFinite(resolvedPtPct) || resolvedPtPct < 0) {
+    throw new Error('Profit target must be 0 or greater.');
+  }
+  const resolvedPtAmt =
+    profitTargetMode === 'fixed' && params.profitTargetAmount !== undefined
+      ? params.profitTargetAmount
+      : calculateCapitalPercentage(baseCap, resolvedPtPct, currency);
+
+  const maxDrawdownMode = params.maxDrawdownMode || 'percent';
+  const resolvedMdPct =
+    maxDrawdownMode === 'fixed' && params.maxDrawdownAmount !== undefined
+      ? calculatePercentageFromAmount(baseCap, params.maxDrawdownAmount, currency)
+      : Number(params.maxDrawdownPercent ?? arena.maxDrawdownPercent ?? 5);
+  if (!Number.isFinite(resolvedMdPct) || resolvedMdPct <= 0 || resolvedMdPct > 100) {
+    throw new Error('Maximum drawdown must be greater than 0% and at most 100%.');
+  }
+  const resolvedMdAmt =
+    maxDrawdownMode === 'fixed' && params.maxDrawdownAmount !== undefined
+      ? params.maxDrawdownAmount
+      : calculateCapitalPercentage(baseCap, resolvedMdPct, currency);
+
+  const ddEnabled = params.dailyDrawdownEnabled !== undefined ? params.dailyDrawdownEnabled : true;
+  const dailyDrawdownMode = params.dailyDrawdownMode || 'percent';
+  let resolvedDdPct: number | undefined;
+  let resolvedDdAmt: number | undefined;
+  if (ddEnabled) {
+    resolvedDdPct =
+      dailyDrawdownMode === 'fixed' && params.dailyDrawdownAmount !== undefined
+        ? calculatePercentageFromAmount(baseCap, params.dailyDrawdownAmount, currency)
+        : Number(params.dailyDrawdownPercent ?? arena.dailyDrawdownPercent ?? 2);
+    if (!Number.isFinite(resolvedDdPct) || resolvedDdPct < 0 || resolvedDdPct > resolvedMdPct) {
+      throw new Error('Daily drawdown limit cannot exceed maximum total drawdown.');
+    }
+    resolvedDdAmt =
+      dailyDrawdownMode === 'fixed' && params.dailyDrawdownAmount !== undefined
+        ? params.dailyDrawdownAmount
+        : calculateCapitalPercentage(baseCap, resolvedDdPct, currency);
+  }
+
+  const hasMinTarget =
+    params.minProfitTargetPercent !== undefined && Number(params.minProfitTargetPercent) > 0;
+  const resolvedMinPtPct = hasMinTarget ? Number(params.minProfitTargetPercent) : undefined;
+  const resolvedMinPtAmt =
+    hasMinTarget && resolvedMinPtPct !== undefined
+      ? (params.minProfitTargetMode === 'fixed' && params.minProfitTargetAmount !== undefined
+          ? params.minProfitTargetAmount
+          : calculateCapitalPercentage(baseCap, resolvedMinPtPct, currency))
+      : undefined;
+
+  const syncedRules = syncCapitalRulesToRuleArray(
+    arena.rules || [],
+    competitionId,
+    hostId,
+    {
+      startingCapital: baseCap,
+      currency,
+      profitTargetAmount: resolvedPtAmt,
+      profitTargetPercent: resolvedPtPct,
+      maxDrawdownAmount: resolvedMdAmt,
+      maxDrawdownPercent: resolvedMdPct,
+      dailyDrawdownEnabled: ddEnabled,
+      dailyDrawdownAmount: resolvedDdAmt,
+      dailyDrawdownPercent: resolvedDdPct
+    }
+  );
+
+  const nextWinningCriteria = params.winningCriteria || arena.winningCriteria || 'Profit Target';
+  const nextTieBreakRule = params.tieBreakRule || arena.tieBreakRule || 'HIGHEST_WIN_RATE';
+  const nextRulesVersion = (arena.rulesVersion || 1) + 1;
+
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostProfile?.displayName || 'Host',
+    action: 'UPDATED_CAPITAL_RULES',
+    details: `Updated Capital & Winning Rules (v${nextRulesVersion}): Capital ${currency} ${baseCap}, Target ${resolvedPtPct}% (${currency} ${resolvedPtAmt}), Max DD ${resolvedMdPct}% (${currency} ${resolvedMdAmt}), Daily DD ${ddEnabled ? `${resolvedDdPct}% (${currency} ${resolvedDdAmt})` : 'Disabled'}, Criteria: ${nextWinningCriteria}, Tie-Break: ${nextTieBreakRule}`
+  };
+
+  const basePayload = cleanUndefined({
+    startingCapital: baseCap,
+    startingBalance: baseCap,
+    originalStartingCapital: arena.originalStartingCapital || baseCap,
+    currency,
+    profitTargetPercent: resolvedPtPct,
+    profitTargetAmount: resolvedPtAmt,
+    profitTargetMode,
+    maxDrawdownPercent: resolvedMdPct,
+    maxDrawdownAmount: resolvedMdAmt,
+    maxDrawdownMode,
+    dailyDrawdownEnabled: ddEnabled,
+    winningCriteria: nextWinningCriteria,
+    tieBreakRule: nextTieBreakRule,
+    rules: syncedRules,
+    rulesVersion: nextRulesVersion,
+    legacyCapitalWarning: false,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    updatedAt: now
+  });
+
+  const updatePayload: Record<string, any> = {
+    ...basePayload,
+    dailyDrawdownPercent: ddEnabled && resolvedDdPct !== undefined ? resolvedDdPct : deleteField(),
+    dailyDrawdownAmount: ddEnabled && resolvedDdAmt !== undefined ? resolvedDdAmt : deleteField(),
+    dailyDrawdownMode: ddEnabled ? dailyDrawdownMode : deleteField(),
+    minProfitTargetPercent:
+      hasMinTarget && resolvedMinPtPct !== undefined ? resolvedMinPtPct : deleteField(),
+    minProfitTargetAmount:
+      hasMinTarget && resolvedMinPtAmt !== undefined ? resolvedMinPtAmt : deleteField(),
+    minProfitTargetMode:
+      hasMinTarget ? (params.minProfitTargetMode || 'percent') : deleteField()
+  };
+
+  await updateDoc(arenaRef, updatePayload);
 }
 

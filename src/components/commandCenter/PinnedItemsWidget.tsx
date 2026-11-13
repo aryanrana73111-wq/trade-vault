@@ -70,8 +70,8 @@ export const PinnedItemsWidget: React.FC<PinnedItemsWidgetProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
-            <Pin className="w-5 h-5 fill-blue-600 dark:fill-blue-400" />
+          <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Pin className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -151,7 +151,7 @@ export const PinnedItemsWidget: React.FC<PinnedItemsWidgetProps> = ({
                   </span>
                   <button
                     onClick={() => navigate(item.route)}
-                    className="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                   >
                     <span>View Record</span>
                     <ArrowRight className="w-3 h-3" />

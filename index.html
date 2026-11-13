@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" class="dark" style="background-color: #020617; color-scheme: dark;">
+<html lang="en" class="dark" style="background-color: #212121; color-scheme: dark;">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>TradeVault — Evidence-First Trading Operating System</title>
     <meta name="description" content="Journal trades, analyze performance, manage risk, study trading behavior and build a disciplined trading process." />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#212121" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -18,6 +18,47 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
+      // Anti-flash appearance initialization before render
+      (function() {
+        try {
+          var saved = localStorage.getItem('tradevault_settings');
+          var theme = 'system';
+          var contrast = 'system';
+          var accent = 'blue';
+          var density = 'comfortable';
+          if (saved) {
+            var parsed = JSON.parse(saved);
+            if (parsed && parsed.appearance) {
+              theme = parsed.appearance.theme || 'system';
+              contrast = parsed.appearance.contrast || 'system';
+              var rawAccent = (parsed.appearance.accent || 'blue').toLowerCase().trim();
+              if (rawAccent === 'green' || rawAccent === 'emerald') accent = 'green';
+              else if (rawAccent === 'purple' || rawAccent === 'violet') accent = 'purple';
+              else if (rawAccent === 'orange' || rawAccent === 'amber') accent = 'orange';
+              else if (rawAccent === 'red') accent = 'red';
+              else if (rawAccent === 'pink' || rawAccent === 'rose') accent = 'pink';
+              else if (rawAccent === 'teal' || rawAccent === 'slate') accent = 'teal';
+              else accent = 'blue';
+              density = parsed.appearance.density || 'comfortable';
+            }
+          }
+          var isDark = theme === 'system'
+            ? window.matchMedia('(prefers-color-scheme: dark)').matches
+            : theme === 'dark';
+          var resolved = isDark ? 'dark' : 'light';
+          var root = document.documentElement;
+          root.classList.remove('light', 'dark');
+          root.classList.add(resolved);
+          root.style.colorScheme = resolved;
+          root.setAttribute('data-theme', theme);
+          root.setAttribute('data-resolved-theme', resolved);
+          root.setAttribute('data-contrast', contrast);
+          root.setAttribute('data-accent', accent);
+          root.setAttribute('data-density', density);
+          root.style.backgroundColor = isDark ? '#212121' : '#ffffff';
+        } catch (e) {}
+      })();
+
       // Runtime constraint: HMR is disabled in preview environment; suppress Vite WebSocket connection errors
       (function() {
         var filterVite = function(origFn) {
@@ -34,9 +75,9 @@
       })();
     </script>
   </head>
-  <body class="dark bg-slate-950 text-slate-100 antialiased" style="margin: 0; padding: 0; background-color: #020617; color: #f8fafc; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <body class="antialiased" style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
     <div id="root">
-      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #020617; color: #f8fafc;">
+      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #212121; color: #f8fafc;">
         <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: center; margin-bottom: 14px;">
           <div style="width: 22px; height: 22px; border: 2.5px solid #3b82f6; border-top-color: transparent; border-radius: 50%; animation: tv-spin 0.75s linear infinite;"></div>
         </div>

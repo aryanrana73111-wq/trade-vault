@@ -105,7 +105,7 @@ export function SimpleCalendarModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-slate-900/60">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className="p-2 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
@@ -126,50 +126,50 @@ export function SimpleCalendarModal({
           <button
             type="button"
             onClick={() => handlePick(todayDateStr)}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              selectedDate === todayDateStr
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
-            }`}
-          >
-            <span>Today</span>
-            <span className="text-[10px] opacity-75">({format(todayDateObj, 'MMM d')})</span>
-          </button>
+              className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                selectedDate === todayDateStr
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+              }`}
+            >
+              <span>Today</span>
+              <span className="text-[10px] opacity-75">({format(todayDateObj, 'MMM d')})</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handlePick(yesterdayStr)}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              selectedDate === yesterdayStr
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
-            }`}
-          >
-            <span>Yesterday</span>
-            <span className="text-[10px] opacity-75">({format(yesterdayObj, 'MMM d')})</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handlePick(yesterdayStr)}
+              className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                selectedDate === yesterdayStr
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+              }`}
+            >
+              <span>Yesterday</span>
+              <span className="text-[10px] opacity-75">({format(yesterdayObj, 'MMM d')})</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handlePick('2026-09-24')}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              selectedDate === '2026-09-24'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
-            }`}
-          >
-            <span>Sep 24</span>
-            <span className="text-[10px] text-amber-400 font-normal">Jobless</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handlePick('2026-09-24')}
+              className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                selectedDate === '2026-09-24'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+              }`}
+            >
+              <span>Sep 24</span>
+              <span className="text-[10px] text-amber-400 font-normal">Jobless</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handlePick('2026-09-20')}
-            className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-              selectedDate === '2026-09-20'
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
-            }`}
+            <button
+              type="button"
+              onClick={() => handlePick('2026-09-20')}
+              className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                selectedDate === '2026-09-20'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+              }`}
           >
             <span>Sep 20</span>
             <span className="text-[10px] text-emerald-400 font-normal">CPI</span>
@@ -220,11 +220,11 @@ export function SimpleCalendarModal({
                 key={idx}
                 type="button"
                 onClick={() => handlePick(dateStr)}
-                className={`h-9 w-full rounded-lg text-xs font-medium flex flex-col items-center justify-center relative transition-all ${
+                className={`h-9 w-full rounded-lg text-xs font-medium flex flex-col items-center justify-center relative transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-blue-600 text-white font-bold ring-2 ring-blue-400/50 shadow-md'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] font-bold ring-2 ring-[var(--accent-ring)] shadow-md'
                     : isTodayDate
-                    ? 'bg-blue-950/60 text-blue-300 border border-blue-500/40 hover:bg-blue-900/50'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:opacity-90'
                     : !isCurrentMonth
                     ? 'text-slate-600 hover:bg-slate-800/40'
                     : isFuture
@@ -234,7 +234,7 @@ export function SimpleCalendarModal({
               >
                 <span>{dayNum}</span>
                 {isTodayDate && (
-                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-blue-400'} mt-0.5`} />
+                  <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-[var(--accent-foreground)]' : 'bg-[var(--accent)]'} mt-0.5`} />
                 )}
                 {isFuture && !isSelected && (
                   <span className="w-1 h-1 rounded-full bg-purple-400 mt-0.5" />
@@ -248,7 +248,7 @@ export function SimpleCalendarModal({
         <div className="px-6 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+              <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
               Today
             </span>
             <span className="flex items-center gap-1.5">
@@ -267,7 +267,7 @@ export function SimpleCalendarModal({
                   handlePick(e.target.value);
                 }
               }}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             />
           </div>
         </div>

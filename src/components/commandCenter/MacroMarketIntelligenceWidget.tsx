@@ -108,7 +108,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
       {/* Header */}
       <div className="p-5 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/40">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center font-bold">
             <Globe2 className="w-5 h-5" />
           </div>
           <div>
@@ -140,7 +140,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
 
           <button
             onClick={() => navigate('/news')}
-            className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs"
           >
             <span>Full Intelligence Center</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -160,7 +160,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
         </div>
         <div className="p-3.5 flex items-center justify-between">
           <span className="text-slate-500">Watchlist Relevant:</span>
-          <span className="font-bold text-blue-600 dark:text-blue-400">{watchlistCount} catalysts</span>
+          <span className="font-bold text-[var(--accent)]">{watchlistCount} catalysts</span>
         </div>
         <div className="p-3.5 flex items-center justify-between bg-amber-50/50 dark:bg-amber-950/20">
           <span className="text-amber-800 dark:text-amber-300 font-medium">Next Major:</span>
@@ -177,7 +177,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
             onClick={() => setActiveSubTab('today')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               activeSubTab === 'today'
-                ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
@@ -198,11 +198,11 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
             onClick={() => setActiveSubTab('watchlist')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
               activeSubTab === 'watchlist'
-                ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-500" />
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
             Watchlist Relevant ({watchlistCount})
           </button>
           <button
@@ -237,23 +237,23 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
               <div
                 key={`${article.id}-${idx}`}
                 onClick={() => navigate('/news')}
-                className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-white dark:bg-slate-900/60 cursor-pointer transition-all flex flex-col justify-between group"
+                className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] bg-white dark:bg-slate-900/60 cursor-pointer transition-all flex flex-col justify-between group"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                    <span className="font-semibold text-[var(--accent)] uppercase tracking-wider">
                       {article.source}
                     </span>
                     <span>{article.publishedAt ? formatEventDateTime(article.publishedAt, timezone).relativeStr : 'Recently'}</span>
                   </div>
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors line-clamp-2">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[var(--accent)] transition-colors line-clamp-2">
                     {article.headline}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
                     {article.summary}
                   </p>
                 </div>
-                <div className="pt-3 flex items-center justify-between text-xs text-blue-600 dark:text-blue-400 font-medium">
+                <div className="pt-3 flex items-center justify-between text-xs text-[var(--accent)] font-medium">
                   <span>Read full analysis</span>
                   <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                 </div>
@@ -276,7 +276,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
                   <div
                     key={event.id}
                     onClick={() => onSelectEvent(event)}
-                    className="p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 hover:border-blue-400 dark:hover:border-blue-500/50 bg-white dark:bg-slate-900 hover:bg-blue-50/20 dark:hover:bg-blue-950/20 transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 group"
+                    className="p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-800/80 hover:border-[var(--accent-border)] bg-white dark:bg-slate-900 hover:bg-[var(--accent-soft)] transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 group"
                   >
                     {/* Left: Flag, Currency, Name, Relevance */}
                     <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -305,7 +305,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
                           </span>
 
                           {event.relevance.isRelevant && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 flex items-center gap-1">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center gap-1">
                               <Sparkles className="w-2.5 h-2.5" />
                               {event.relevance.matchedMarket ? `Affects ${event.relevance.matchedMarket}` : 'Watchlist'}
                             </span>
@@ -316,7 +316,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
                           </span>
                         </div>
 
-                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-blue-600 transition-colors mt-0.5">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-[var(--accent)] transition-colors mt-0.5">
                           {event.name}
                         </h4>
                       </div>
@@ -351,7 +351,7 @@ export const MacroMarketIntelligenceWidget: React.FC<MacroMarketIntelligenceWidg
                           {event.surpriseResult.diffFormatted}
                         </span>
                       ) : (
-                        <span className="px-2 py-1 rounded text-[11px] font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 group-hover:bg-blue-600 group-hover:text-white transition-all flex items-center gap-1">
+                        <span className="px-2 py-1 rounded text-[11px] font-medium text-[var(--accent)] bg-[var(--accent-soft)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-foreground)] transition-all flex items-center gap-1">
                           <span>Detail</span>
                           <ChevronRight className="w-3 h-3" />
                         </span>

@@ -201,10 +201,10 @@ export function EconomicEventIntelligenceDetail({
                   <button
                     type="button"
                     onClick={onOpenAcademy}
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500/50 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 text-left transition-all flex items-center justify-between text-xs"
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] text-left transition-all flex items-center justify-between text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <GraduationCap className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <GraduationCap className="w-4 h-4 text-[var(--accent)]" />
                       <div>
                         <strong className="text-slate-900 dark:text-white block font-bold">
                           Academy Masterclass
@@ -214,7 +214,7 @@ export function EconomicEventIntelligenceDetail({
                         </span>
                       </div>
                     </div>
-                    <span className="text-blue-600 dark:text-blue-400 font-bold">→</span>
+                    <span className="text-[var(--accent)] font-bold">→</span>
                   </button>
                 )}
               </div>
@@ -223,7 +223,7 @@ export function EconomicEventIntelligenceDetail({
             {/* DATA TRANSPARENCY & COMPLIANCE FOOTER */}
             <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1.5 leading-relaxed">
               <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
-                <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent)]" />
                 <span>TradeVault Data Transparency Guarantee</span>
               </div>
               <p>

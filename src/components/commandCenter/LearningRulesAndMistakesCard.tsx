@@ -60,7 +60,7 @@ export function LearningRulesAndMistakesCard({
             type="button"
             onClick={() => setActiveTab('mistakes')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'mistakes' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'mistakes' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Mistake Bank ({mistakes.length})
@@ -69,7 +69,7 @@ export function LearningRulesAndMistakesCard({
             type="button"
             onClick={() => setActiveTab('leaks')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'leaks' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'leaks' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Personal Leaks ({leaks.length})
@@ -78,7 +78,7 @@ export function LearningRulesAndMistakesCard({
             type="button"
             onClick={() => setActiveTab('rules')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'rules' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'rules' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Rules ({rules.length})
@@ -87,7 +87,7 @@ export function LearningRulesAndMistakesCard({
             type="button"
             onClick={() => setActiveTab('strengths')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-              activeTab === 'strengths' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
+              activeTab === 'strengths' ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             Strengths ({strengths.length})
@@ -127,7 +127,7 @@ export function LearningRulesAndMistakesCard({
                     <button
                       type="button"
                       onClick={() => onInspectTradeIds(`Mistake: ${cluster.category}`, cluster.tradeIds)}
-                      className="text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 font-bold cursor-pointer"
+                      className="text-[11px] text-[var(--accent)] hover:underline font-bold cursor-pointer"
                     >
                       Inspect {cluster.tradeIds.length} Trades
                     </button>
@@ -175,7 +175,7 @@ export function LearningRulesAndMistakesCard({
                     <button
                       type="button"
                       onClick={() => onInspectTradeIds(`Leak: ${leak.title}`, leak.supportingTradeIds)}
-                      className="text-blue-600 hover:text-blue-700 dark:text-blue-400 font-bold cursor-pointer"
+                      className="text-[var(--accent)] hover:underline font-bold cursor-pointer"
                     >
                       Audit Trades
                     </button>
@@ -202,7 +202,7 @@ export function LearningRulesAndMistakesCard({
             <button
               type="button"
               onClick={() => navigate('/learning-rules')}
-              className="text-xs text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1 cursor-pointer"
+              className="text-xs text-[var(--accent)] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
             >
               <span>Manage in Rules Page</span>
               <ExternalLink className="w-3 h-3" />
@@ -225,7 +225,7 @@ export function LearningRulesAndMistakesCard({
                     </span>
                   )}
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 shrink-0">
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] shrink-0">
                   {rule.category || 'Discipline'}
                 </span>
               </div>

@@ -143,7 +143,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'playbooks'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -155,7 +155,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'comparison'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -167,7 +167,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'match'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -179,7 +179,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'regimes'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -191,7 +191,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'lab'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -203,7 +203,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'workflow'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -215,7 +215,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           className={cn(
             "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2",
             activeSubTab === 'process'
-              ? "bg-blue-600 text-white shadow-sm"
+              ? "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm"
               : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
         >
@@ -236,7 +236,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
                 className={cn(
                   "px-4 py-3 rounded-2xl border text-left transition-all shrink-0 min-w-[160px]",
                   selectedPlaybook.id === pb.id
-                    ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 dark:border-blue-500 text-blue-900 dark:text-blue-100 shadow-sm"
+                    ? "bg-[var(--accent-soft)] border-[var(--accent)] text-slate-900 dark:text-slate-100 shadow-sm"
                     : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300"
                 )}
               >
@@ -253,7 +253,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent)] uppercase tracking-wider">
                   <span>How to Trade This Market</span>
                   <span>•</span>
                   <span>{selectedPlaybook.assetClass}</span>
@@ -281,7 +281,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
                   }}
                   className="text-xs gap-1.5"
                 >
-                  <Calculator className="w-3.5 h-3.5 text-blue-600" />
+                  <Calculator className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Calculate {selectedPlaybook.symbol} Risk
                 </Button>
               </div>
@@ -292,7 +292,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
               {/* Primary Drivers */}
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-blue-600" /> Primary Economic & Macro Drivers
+                  <TrendingUp className="w-4 h-4 text-[var(--accent)]" /> Primary Economic & Macro Drivers
                 </h4>
                 <div className="space-y-2">
                   {selectedPlaybook.majorDrivers.map((driver, i) => (
@@ -392,7 +392,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
               <div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Scale className="w-5 h-5 text-blue-600" />
+                  <Scale className="w-5 h-5 text-[var(--accent)]" />
                   <span>Institutional Strategy Comparison Matrix</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -415,7 +415,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
                       <th className="p-3 bg-slate-50 dark:bg-slate-850 font-bold text-slate-500 w-44">Parameter</th>
                       {comparedList.map(strat => (
                         <th key={strat.id} className="p-3 bg-slate-50 dark:bg-slate-850 font-bold text-slate-900 dark:text-slate-100 min-w-[220px]">
-                          <div className="text-sm font-bold text-blue-600 dark:text-blue-400">{strat.name}</div>
+                          <div className="text-sm font-bold text-[var(--accent)]">{strat.name}</div>
                           <div className="text-[10px] text-slate-400 uppercase font-semibold">{strat.category}</div>
                         </th>
                       ))}
@@ -510,7 +510,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
                             size="sm"
                             variant="outline"
                             onClick={() => setModalStrategy(strat)}
-                            className="text-xs h-7 px-2 font-semibold text-blue-600"
+                            className="text-xs h-7 px-2 font-semibold text-[var(--accent)]"
                           >
                             View Dossier
                           </Button>
@@ -547,7 +547,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
               </div>
               <div>
                 <div className="text-slate-400">Primary Traded Market</div>
-                <div className="text-base font-bold text-blue-600 dark:text-blue-400 mt-0.5">{journalStats.topMarket}</div>
+                <div className="text-base font-bold text-[var(--accent)] mt-0.5">{journalStats.topMarket}</div>
               </div>
               <div>
                 <div className="text-slate-400">Rule Adherence Rate</div>
@@ -570,11 +570,11 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
                   <div
                     key={strategy.id}
                     onClick={() => setModalStrategy(strategy)}
-                    className="p-4 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 rounded-2xl transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="p-4 bg-white dark:bg-slate-850 border border-slate-200 dark:border-slate-800 hover:border-[var(--accent)] rounded-2xl transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase text-blue-600 dark:text-blue-400">{strategy.category}</span>
+                        <span className="text-xs font-bold uppercase text-[var(--accent)]">{strategy.category}</span>
                         <span className="text-slate-300">•</span>
                         <span className="text-xs font-semibold px-2 py-0.2 rounded bg-slate-100 dark:bg-slate-800">Grade {strategy.evidenceGrade}</span>
                         <span className="text-xs font-semibold px-2 py-0.2 rounded bg-slate-100 dark:bg-slate-800">{strategy.tradingStyle}</span>
@@ -613,7 +613,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Activity className="w-5 h-5 text-blue-600" />
+                <Activity className="w-5 h-5 text-[var(--accent)]" />
                 <span>Market Regime Engine & Strategy Taxonomy</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -698,7 +698,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Sliders className="w-5 h-5 text-blue-600" />
+                <Sliders className="w-5 h-5 text-[var(--accent)]" />
                 <span>Strategy Parameter Testing Console</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -778,7 +778,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
               <Button
                 size="sm"
                 onClick={() => setLabSimulatedTrades(trades.length || 0)}
-                className="gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+                className="gap-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold"
               >
                 <Sliders className="w-4 h-4" /> Run Journal Sample Simulation
               </Button>
@@ -831,7 +831,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Workflow className="w-5 h-5 text-blue-600" />
+                <Workflow className="w-5 h-5 text-[var(--accent)]" />
                 <span>Professional Trader Playbook Workflow (14 Steps)</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -858,7 +858,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
               ].map((s) => (
                 <div key={s.step} className="p-4 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400">{s.step}</span>
+                    <span className="text-xs font-bold text-[var(--accent)]">{s.step}</span>
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">{s.title}</h4>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 pl-6 leading-relaxed">
@@ -877,7 +877,7 @@ export const StrategyResearchView: React.FC<Props> = ({ initialComparedStrategie
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-6 shadow-sm">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
               <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Compass className="w-5 h-5 text-blue-600" />
+                <Compass className="w-5 h-5 text-[var(--accent)]" />
                 <span>Process Recommendations ("What Should I Do?")</span>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">

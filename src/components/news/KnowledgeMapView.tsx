@@ -72,8 +72,8 @@ export function KnowledgeMapView({
                   onClick={() => setFilterCategory(cat)}
                   className={`px-2 py-0.5 rounded-lg transition-colors font-medium ${
                     filterCategory === cat
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
                 >
                   {cat}
@@ -89,7 +89,7 @@ export function KnowledgeMapView({
                 onClick={() => setSelectedNodeId(node.id)}
                 className={`p-3 rounded-xl border text-xs cursor-pointer transition-all ${
                   selectedNodeId === node.id
-                    ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 shadow-xs'
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-xs'
                     : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40'
                 }`}
               >
@@ -110,7 +110,7 @@ export function KnowledgeMapView({
           <div className="space-y-6">
             <div className="border-b border-slate-100 dark:border-slate-800 pb-4 flex items-start justify-between gap-4">
               <div>
-                <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">
+                <span className="text-xs font-bold text-[var(--accent)] uppercase tracking-wider">
                   {selectedNode.category} Node
                 </span>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
@@ -127,7 +127,7 @@ export function KnowledgeMapView({
               {/* Upstream Inputs */}
               <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                  <ArrowLeft className="w-4 h-4 text-blue-500" />
+                  <ArrowLeft className="w-4 h-4 text-[var(--accent)]" />
                   <span>Upstream Inputs & Catalysts ({upstreamNodes.length})</span>
                 </div>
                 {upstreamNodes.length > 0 ? (
@@ -136,7 +136,7 @@ export function KnowledgeMapView({
                       <div
                         key={up.id}
                         onClick={() => setSelectedNodeId(up.id)}
-                        className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 text-xs cursor-pointer hover:border-blue-400 transition-colors"
+                        className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 text-xs cursor-pointer hover:border-[var(--accent)] transition-colors"
                       >
                         <span className="font-bold text-slate-900 dark:text-white block">{up.name}</span>
                         <span className="text-[10px] text-slate-400 line-clamp-1">{up.description}</span>
@@ -183,7 +183,7 @@ export function KnowledgeMapView({
                 onClick={() => onOpenAcademy(selectedNode.id === 'cpi' ? 'lesson-cpi' : selectedNode.id === 'fomc' ? 'lesson-fomc' : 'lesson-nfp')}
                 className="text-xs gap-1.5"
               >
-                <BookOpen className="w-3.5 h-3.5 text-blue-600" /> Learn in Academy
+                <BookOpen className="w-3.5 h-3.5 text-[var(--accent)]" /> Learn in Academy
               </Button>
             )}
             {onOpenCalendar && (

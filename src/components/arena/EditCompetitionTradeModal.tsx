@@ -297,7 +297,7 @@ export function EditCompetitionTradeModal({
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-bold shrink-0">
               <Swords className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -548,7 +548,7 @@ export function EditCompetitionTradeModal({
             </div>
             <div>
               <span className="text-[10px] uppercase font-bold text-slate-400 block">Risk : Reward</span>
-              <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+              <span className="font-mono font-bold text-[var(--accent)]">
                 {calculatedMetrics.rrRatio > 0 ? `1 : ${calculatedMetrics.rrRatio.toFixed(2)}` : '-'}
               </span>
             </div>
@@ -631,7 +631,7 @@ export function EditCompetitionTradeModal({
           {/* 5. Learning Field */}
           <div className="space-y-1.5">
             <Label className="text-xs flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Learning</span>
             </Label>
             <textarea
@@ -639,7 +639,7 @@ export function EditCompetitionTradeModal({
               onChange={e => setFormData(p => ({ ...p, learning: e.target.value }))}
               placeholder="What did you learn from this trade?"
               rows={2}
-              className="w-full text-xs p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full text-xs p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
           </div>
 
@@ -651,7 +651,7 @@ export function EditCompetitionTradeModal({
               <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                    <Camera className="w-3.5 h-3.5 text-indigo-500" />
+                    <Camera className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Entry / Execution Chart
                   </span>
                   {formData.entryScreenshot && (
@@ -683,7 +683,7 @@ export function EditCompetitionTradeModal({
                   </div>
                 ) : (
                   <label className="flex flex-col items-center justify-center p-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer hover:bg-slate-100/50 dark:hover:bg-slate-800/60 transition-colors">
-                    <UploadCloud className="w-5 h-5 text-indigo-500 mb-1" />
+                    <UploadCloud className="w-5 h-5 text-[var(--accent)] mb-1" />
                     <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Upload Entry Chart</span>
                     <span className="text-[9px] text-slate-400">PNG, JPG, WebP</span>
                     <input
@@ -752,7 +752,7 @@ export function EditCompetitionTradeModal({
               type="checkbox"
               checked={syncToPersonalJournal}
               onChange={e => setSyncToPersonalJournal(e.target.checked)}
-              className="rounded text-indigo-600 focus:ring-indigo-500"
+              className="rounded accent-[var(--accent)] focus:ring-[var(--accent)]"
             />
             <span>Sync changes to my private Personal Journal</span>
           </label>
@@ -767,7 +767,7 @@ export function EditCompetitionTradeModal({
               className={`${
                 isDisqualified
                   ? 'bg-slate-400 dark:bg-slate-700 text-slate-200 cursor-not-allowed'
-                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]'
               } min-w-[140px] font-bold`}
             >
               {isSubmitting ? 'Updating...' : isDisqualified ? 'Locked (Disqualified)' : 'Save Trade Edits 💾'}
@@ -787,7 +787,7 @@ export function EditCompetitionTradeModal({
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-white flex items-center gap-2">
-                <Camera className="w-4 h-4 text-indigo-400" />
+                <Camera className="w-4 h-4 text-[var(--accent)]" />
                 {previewImage.title}
               </span>
               <button

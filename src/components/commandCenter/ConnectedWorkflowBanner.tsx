@@ -65,7 +65,7 @@ export const ConnectedWorkflowBanner: React.FC<ConnectedWorkflowBannerProps> = (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2">
-          <Workflow className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+          <Workflow className="w-4 h-4 text-[var(--accent)]" />
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
             Connected Trading Cycle
           </h2>
@@ -82,7 +82,7 @@ export const ConnectedWorkflowBanner: React.FC<ConnectedWorkflowBannerProps> = (
             <button
               key={step.id}
               onClick={() => navigate(step.route)}
-              className="group p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 text-left transition-all cursor-pointer"
+              className="group p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 hover:border-[var(--accent-border)] bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 text-left transition-all cursor-pointer"
             >
               <div className="flex items-center justify-between mb-2">
                 <div className={`p-1.5 rounded-lg border ${step.color}`}>
@@ -92,7 +92,7 @@ export const ConnectedWorkflowBanner: React.FC<ConnectedWorkflowBannerProps> = (
                   {typeof step.count === 'number' ? `${step.count} items` : step.count}
                 </span>
               </div>
-              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-[var(--accent)] transition-colors">
                 {step.label}
               </div>
               <div className="text-[11px] text-slate-400 mt-0.5">

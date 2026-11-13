@@ -166,7 +166,7 @@ export function AdminActivitySection() {
             disabled={loading}
             className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[var(--accent)]' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
@@ -175,7 +175,7 @@ export function AdminActivitySection() {
       {/* Activity Content */}
       {loading ? (
         <div className="p-16 text-center space-y-3 bg-slate-900/40 border border-slate-800 rounded-2xl">
-          <div className="w-8 h-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
           <p className="text-xs text-slate-400">Loading recorded activity records...</p>
         </div>
       ) : error ? (
@@ -206,7 +206,7 @@ export function AdminActivitySection() {
             >
               <div className="flex items-start gap-3.5">
                 <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 shrink-0 mt-0.5">
-                  <Activity className="w-4 h-4 text-blue-400" />
+                  <Activity className="w-4 h-4 text-[var(--accent)]" />
                 </div>
 
                 <div className="space-y-1.5">

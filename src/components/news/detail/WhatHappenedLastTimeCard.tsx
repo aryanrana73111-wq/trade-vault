@@ -20,7 +20,7 @@ export function WhatHappenedLastTimeCard({
     <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
             <History className="w-4 h-4" />
           </div>
           <div>

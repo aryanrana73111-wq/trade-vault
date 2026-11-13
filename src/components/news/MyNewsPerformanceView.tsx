@@ -52,7 +52,7 @@ export function MyNewsPerformanceView({ trades }: MyNewsPerformanceViewProps) {
           <div className="flex items-baseline justify-between pt-1">
             <div>
               <span className="text-2xl font-bold text-slate-900 dark:text-white">{metrics.newsWinRate}%</span>
-              <span className="text-[11px] text-blue-600 dark:text-blue-400 block font-medium">News Trades ({metrics.newsTradesCount})</span>
+              <span className="text-[11px] text-[var(--accent)] block font-medium">News Trades ({metrics.newsTradesCount})</span>
             </div>
             <div className="text-right">
               <span className="text-2xl font-bold text-slate-500">{metrics.nonNewsWinRate}%</span>
@@ -60,7 +60,7 @@ export function MyNewsPerformanceView({ trades }: MyNewsPerformanceViewProps) {
             </div>
           </div>
           <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 flex overflow-hidden mt-3">
-            <div className="bg-blue-600 h-full" style={{ width: `${metrics.newsWinRate}%` }} />
+            <div className="bg-[var(--accent)] h-full" style={{ width: `${metrics.newsWinRate}%` }} />
           </div>
         </div>
 
@@ -125,18 +125,18 @@ export function MyNewsPerformanceView({ trades }: MyNewsPerformanceViewProps) {
       </div>
 
       {/* Algorithmic Process Recommendations */}
-      <div className="p-6 bg-blue-50/50 dark:bg-blue-950/20 rounded-2xl border border-blue-200 dark:border-blue-900/50 space-y-4">
+      <div className="p-6 bg-[var(--accent-soft)] rounded-2xl border border-[var(--accent-border)] space-y-4">
         <div className="flex items-center gap-2">
-          <Lightbulb className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          <h3 className="font-bold text-base text-blue-950 dark:text-blue-200">
+          <Lightbulb className="w-5 h-5 text-[var(--accent)]" />
+          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
             Personalized Execution Guidance
           </h3>
         </div>
 
         <div className="space-y-2.5">
           {metrics.recommendations.map((rec, i) => (
-            <div key={i} className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-blue-100 dark:border-blue-900/40 text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
-              <Target className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div key={i} className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-[var(--accent-border)] text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2.5">
+              <Target className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
               <p className="leading-relaxed">{rec}</p>
             </div>
           ))}

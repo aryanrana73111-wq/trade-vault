@@ -68,7 +68,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-8">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-semibold text-lg">
-            <Sliders className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            <Sliders className="w-5 h-5" style={{ color: 'var(--accent)' }} />
             <span>Broker Specification: {specification.symbol}</span>
           </div>
           <button
@@ -81,8 +81,11 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
         </div>
 
         <form onSubmit={handleApply} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-          <div className="bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl p-3 text-xs text-blue-800 dark:text-blue-200 flex items-start gap-2">
-            <Info className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <div
+            style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
+            className="border rounded-xl p-3 text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2"
+          >
+            <Info className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--accent)' }} />
             <p>
               Different brokers and exchanges use differing contract specifications. Adjust these settings to match your specific broker account.
             </p>
@@ -173,7 +176,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                 id="contractType"
                 value={contractType}
                 onChange={(e) => setContractType(e.target.value as ContractType)}
-                className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex h-10 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
               >
                 <option value="Spot">Spot (Coins / Units)</option>
                 <option value="CFD">CFD (Contract for Difference)</option>
@@ -259,7 +262,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               <Button type="button" variant="outline" onClick={onClose} className="text-xs h-9 px-4">
                 Cancel
               </Button>
-              <Button type="submit" className="text-xs h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium">
+              <Button type="submit" className="text-xs h-9 px-4 font-medium">
                 Save Specifications
               </Button>
             </div>

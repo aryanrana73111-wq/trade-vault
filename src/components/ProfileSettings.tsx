@@ -218,7 +218,7 @@ export function ProfileSettings() {
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImage}
               aria-label="Upload profile photo"
-              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-lg transition-transform group-hover:scale-105 cursor-pointer"
+              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] flex items-center justify-center shadow-lg transition-transform group-hover:scale-105 cursor-pointer"
             >
               {uploadingImage ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -318,7 +318,7 @@ export function ProfileSettings() {
               id="profile-style"
               value={tradingStyle}
               onChange={(e) => setTradingStyle(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-black px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
+              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.12] bg-white dark:bg-[#242938] px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] transition-all shadow-xs"
               disabled={saving}
             >
               {TRADING_STYLES.map((style) => (
@@ -337,7 +337,7 @@ export function ProfileSettings() {
               id="profile-experience"
               value={tradingExperience}
               onChange={(e) => setTradingExperience(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-black px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
+              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.12] bg-white dark:bg-[#242938] px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] transition-all shadow-xs"
               disabled={saving}
             >
               <option value="" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">Select Experience Level</option>
@@ -374,7 +374,7 @@ export function ProfileSettings() {
               id="profile-session"
               value={preferredTradingSession}
               onChange={(e) => setPreferredTradingSession(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-black px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
+              className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.12] bg-white dark:bg-[#242938] px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] transition-all shadow-xs"
               disabled={saving}
             >
               <option value="" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">Select Session</option>
@@ -395,7 +395,7 @@ export function ProfileSettings() {
             id="profile-account-type"
             value={defaultAccountType}
             onChange={(e) => setDefaultAccountType(e.target.value)}
-            className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.1] bg-white dark:bg-black px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all shadow-xs"
+            className="flex h-10 w-full rounded-xl border border-slate-200/80 dark:border-white/[0.12] bg-white dark:bg-[#242938] px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] transition-all shadow-xs"
             disabled={saving}
           >
             {ACCOUNT_TYPES.map((type) => (
@@ -425,7 +425,7 @@ export function ProfileSettings() {
           <Button
             type="submit"
             disabled={saving}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-6 h-10 font-medium shadow-md shadow-blue-500/20 flex items-center gap-2"
+            className="px-6 h-10 font-medium flex items-center gap-2"
           >
             {saving ? (
               <>

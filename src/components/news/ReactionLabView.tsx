@@ -98,7 +98,7 @@ export function ReactionLabView({
             <select
               value={activeEventId}
               onChange={(e) => setActiveEventId(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             >
               {events.map(ev => (
                 <option key={ev.id} value={ev.id}>
@@ -116,7 +116,7 @@ export function ReactionLabView({
             <select
               value={selectedAsset}
               onChange={(e) => setSelectedAsset(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             >
               {availableAssets.map(asset => (
                 <option key={asset} value={asset}>
@@ -139,8 +139,8 @@ export function ReactionLabView({
                   onClick={() => setSelectedWindow(win)}
                   className={`flex-1 py-1.5 rounded-lg font-bold text-xs transition-colors ${
                     selectedWindow === win 
-                      ? 'bg-blue-600 text-white shadow-xs' 
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs' 
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {win}
@@ -182,7 +182,7 @@ export function ReactionLabView({
 
           <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
             <span className="text-slate-400 text-xs uppercase font-medium">Sample Size & Confidence</span>
-            <div className="text-base font-bold text-blue-600 dark:text-blue-400 mt-1">
+            <div className="text-base font-bold text-[var(--accent)] mt-1">
               n = {activeEvent.historical.sampleSize}
             </div>
             <span className="text-[10px] text-slate-500 block line-clamp-1">{activeEvent.historical.confidence}</span>

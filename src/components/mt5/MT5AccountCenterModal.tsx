@@ -289,8 +289,11 @@ export function MT5AccountCenterModal({
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-2xl bg-blue-600/10 text-blue-400 border border-blue-500/20 flex items-center justify-center font-bold">
-                  <Zap className="w-5 h-5 text-blue-400" />
+                <div
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
+                  className="w-9 h-9 rounded-2xl border flex items-center justify-center font-bold"
+                >
+                  <Zap className="w-5 h-5" style={{ color: 'var(--accent)' }} />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -323,9 +326,14 @@ export function MT5AccountCenterModal({
                     setActiveTab('connect');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all ${
+                  style={
                     activeTab === 'connect'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                      ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)', boxShadow: '0 4px 12px var(--accent-soft)' }
+                      : undefined
+                  }
+                  className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    activeTab === 'connect'
+                      ? 'shadow-md'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                   }`}
                 >
@@ -339,9 +347,14 @@ export function MT5AccountCenterModal({
                     setActiveTab('create');
                     setErrorMessage(null);
                   }}
-                  className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all ${
+                  style={
                     activeTab === 'create'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                      ? { backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)', boxShadow: '0 4px 12px var(--accent-soft)' }
+                      : undefined
+                  }
+                  className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    activeTab === 'create'
+                      ? 'shadow-md'
                       : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
                   }`}
                 >
@@ -426,18 +439,18 @@ export function MT5AccountCenterModal({
                 isConnecting ? (
                   /* Connecting Spinner Animation */
                   <div className="py-12 text-center space-y-5 animate-in fade-in">
-                    <div className="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center mx-auto shadow-inner text-blue-400">
+                    <div className="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center mx-auto shadow-inner text-[var(--accent)]">
                       <RefreshCw className="w-8 h-8 animate-spin" />
                     </div>
 
                     <div className="space-y-1.5">
                       <h3 className="text-base font-bold text-slate-100">Authenticating MT5 Connection</h3>
-                      <p className="text-xs text-blue-400 font-mono animate-pulse">{syncProgressStep}</p>
+                      <p className="text-xs text-[var(--accent)] font-mono animate-pulse">{syncProgressStep}</p>
                     </div>
 
                     <div className="max-w-xs mx-auto space-y-2 text-left bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-400">
                       <div className="flex items-center gap-2">
-                        <RefreshCw className="w-3.5 h-3.5 text-blue-400 animate-spin" />
+                        <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] animate-spin" />
                         <span>Verifying authenticated server {server}...</span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -475,7 +488,7 @@ export function MT5AccountCenterModal({
                           }}
                           onFocus={() => setShowServerDropdown(true)}
                           placeholder="Type or select broker server name..."
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
 
@@ -524,7 +537,7 @@ export function MT5AccountCenterModal({
                           value={loginId}
                           onChange={e => setLoginId(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="e.g. 10928374"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
                     </div>
@@ -546,7 +559,7 @@ export function MT5AccountCenterModal({
                           value={password}
                           onChange={e => setPassword(e.target.value)}
                           placeholder="Enter your MT5 investor or master password"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                         <button
                           type="button"
@@ -569,23 +582,35 @@ export function MT5AccountCenterModal({
                         </span>
                       </div>
                       <div className="grid grid-cols-4 gap-2">
-                        {[10000, 25000, 50000, 100000].map(amt => (
-                          <button
-                            key={amt}
-                            type="button"
-                            onClick={() => {
-                              setStartingBalance(amt);
-                              setCustomStartingBalance('');
-                            }}
-                            className={`py-2 px-2 rounded-xl text-xs font-semibold font-mono border transition-all ${
-                              startingBalance === amt && !customStartingBalance
-                                ? 'bg-blue-600/20 border-blue-500 text-blue-300 ring-1 ring-blue-500'
-                                : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
-                            }`}
-                          >
-                            ${amt >= 1000 ? `${amt / 1000}K` : amt}
-                          </button>
-                        ))}
+                        {[10000, 25000, 50000, 100000].map(amt => {
+                          const isSelectedAmt = startingBalance === amt && !customStartingBalance;
+                          return (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => {
+                                setStartingBalance(amt);
+                                setCustomStartingBalance('');
+                              }}
+                              style={
+                                isSelectedAmt
+                                  ? {
+                                      backgroundColor: 'var(--accent-soft)',
+                                      borderColor: 'var(--accent)',
+                                      color: 'var(--accent)',
+                                    }
+                                  : undefined
+                              }
+                              className={`py-2 px-2 rounded-xl text-xs font-semibold font-mono border transition-all cursor-pointer ${
+                                isSelectedAmt
+                                  ? 'ring-1 ring-[var(--accent)]'
+                                  : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
+                              }`}
+                            >
+                              ${amt >= 1000 ? `${amt / 1000}K` : amt}
+                            </button>
+                          );
+                        })}
                       </div>
                       <div className="pt-1">
                         <input
@@ -593,7 +618,7 @@ export function MT5AccountCenterModal({
                           value={customStartingBalance}
                           onChange={e => setCustomStartingBalance(e.target.value)}
                           placeholder="Or enter custom size (e.g. 10000)"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
                       <p className="text-[11px] text-slate-500">
@@ -609,7 +634,7 @@ export function MT5AccountCenterModal({
                       <select
                         value={initialSyncPeriod}
                         onChange={e => setInitialSyncPeriod(e.target.value)}
-                        className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                        className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
                       >
                         <option value="30">Last 30 Days (Recommended)</option>
                         <option value="1">Today</option>
@@ -637,7 +662,7 @@ export function MT5AccountCenterModal({
                       <Button
                         onClick={handleConnect}
                         disabled={!loginId || !password || !server || isConnecting}
-                        className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2"
+                        className="w-full py-3 font-bold text-sm rounded-xl flex items-center justify-center gap-2"
                       >
                         <Zap className="w-4 h-4" />
                         <span>Authenticate & Connect MT5</span>
@@ -760,7 +785,7 @@ export function MT5AccountCenterModal({
                       <div className="pt-2 flex items-center gap-2">
                         <Button
                           onClick={onClose}
-                          className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl"
+                          className="flex-1 py-2.5 font-bold text-xs rounded-xl"
                         >
                           Done & Start Journaling
                         </Button>
@@ -779,12 +804,12 @@ export function MT5AccountCenterModal({
                   ) : isCreatingAccount ? (
                     /* Creating Spinner */
                     <div className="py-12 text-center space-y-4">
-                      <div className="w-14 h-14 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-center mx-auto text-blue-400">
+                      <div className="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center mx-auto text-[var(--accent)]">
                         <RefreshCw className="w-7 h-7 animate-spin" />
                       </div>
                       <div className="space-y-1">
                         <h4 className="text-base font-bold text-slate-100">Provisioning Real MT5 Account</h4>
-                        <p className="text-xs text-blue-400 font-mono animate-pulse">{creationProgressStep}</p>
+                        <p className="text-xs text-[var(--accent)] font-mono animate-pulse">{creationProgressStep}</p>
                       </div>
                       <p className="text-xs text-slate-500 max-w-sm mx-auto">
                         Communicating with the broker terminal gateway. This guarantees authentic execution and credentials.
@@ -799,20 +824,25 @@ export function MT5AccountCenterModal({
                         </label>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {MT5_POPULAR_BROKERS.slice(0, 6).map(broker => (
-                            <button
-                              key={broker.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedBrokerId(broker.id);
-                                setCreateServer(broker.servers.find(s => s.type === 'demo')?.name || broker.servers[0]?.name || '');
-                                setCreationError(null);
-                              }}
-                              className={`p-3 rounded-2xl text-left border transition-all ${
-                                selectedBrokerId === broker.id
-                                  ? 'bg-blue-600/15 border-blue-500 text-white shadow-md'
-                                  : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
-                              }`}
-                            >
+                              <button
+                                key={broker.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedBrokerId(broker.id);
+                                  setCreateServer(broker.servers.find(s => s.type === 'demo')?.name || broker.servers[0]?.name || '');
+                                  setCreationError(null);
+                                }}
+                                style={
+                                  selectedBrokerId === broker.id
+                                    ? { backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent)' }
+                                    : undefined
+                                }
+                                className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
+                                  selectedBrokerId === broker.id
+                                    ? 'text-white shadow-md'
+                                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                                }`}
+                              >
                               <div className="flex items-center justify-between mb-1">
                                 <span className="font-bold text-xs truncate">{broker.name}</span>
                                 <span className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-semibold ${
@@ -891,7 +921,8 @@ export function MT5AccountCenterModal({
                               href={brokerCapabilities.demoRegistrationUrl || brokerCapabilities.officialWebsiteUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-blue-600/20"
+                              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-foreground)' }}
+                              className="flex-1 py-2.5 px-4 hover:opacity-90 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md"
                             >
                               <span>Open Official {selectedBroker.name} Website</span>
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -931,9 +962,18 @@ export function MT5AccountCenterModal({
                                   key={amt}
                                   type="button"
                                   onClick={() => setCreateDeposit(amt)}
-                                  className={`py-2 rounded-xl text-xs font-semibold font-mono border transition-all ${
+                                  style={
                                     createDeposit === amt
-                                      ? 'bg-blue-600/20 border-blue-500 text-blue-300 ring-1 ring-blue-500'
+                                      ? {
+                                          backgroundColor: 'var(--accent-soft)',
+                                          borderColor: 'var(--accent)',
+                                          color: 'var(--accent)',
+                                        }
+                                      : undefined
+                                  }
+                                  className={`py-2 rounded-xl text-xs font-semibold font-mono border transition-all cursor-pointer ${
+                                    createDeposit === amt
+                                      ? 'ring-1 ring-[var(--accent)]'
                                       : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
                                   }`}
                                 >
@@ -952,7 +992,7 @@ export function MT5AccountCenterModal({
                               <select
                                 value={createCurrency}
                                 onChange={e => setCreateCurrency(e.target.value)}
-                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                               >
                                 <option value="USD">USD ($)</option>
                                 <option value="EUR">EUR (€)</option>
@@ -967,7 +1007,7 @@ export function MT5AccountCenterModal({
                               <select
                                 value={createLeverage}
                                 onChange={e => setCreateLeverage(parseInt(e.target.value, 10))}
-                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500"
+                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                               >
                                 <option value="30">1:30 (Retail Standard)</option>
                                 <option value="100">1:100 (Balanced)</option>
@@ -985,7 +1025,7 @@ export function MT5AccountCenterModal({
                             <select
                               value={createServer || selectedBroker.servers.find(s => s.type === 'demo')?.name || selectedBroker.servers[0]?.name}
                               onChange={e => setCreateServer(e.target.value)}
-                              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                             >
                               {selectedBroker.servers.map(s => (
                                 <option key={s.name} value={s.name}>
@@ -1022,7 +1062,7 @@ export function MT5AccountCenterModal({
                             <Button
                               onClick={handleCreateDemo}
                               disabled={isCreatingAccount}
-                              className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2"
+                              className="w-full py-3 font-bold text-sm rounded-xl flex items-center justify-center gap-2"
                             >
                               <Building className="w-4 h-4" />
                               <span>Request Real MT5 Demo Account</span>

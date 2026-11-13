@@ -102,7 +102,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
           {/* Person / Entity Chip if present */}
           {article.personEntity && (
             <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/80 text-white border border-white/20 text-xs font-semibold backdrop-blur-md shadow-md">
-              <User className="w-3.5 h-3.5 text-blue-400" />
+              <User className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Key Figure: {article.personEntity}</span>
             </div>
           )}
@@ -137,7 +137,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
               href={article.sourceUrl} 
               target="_blank" 
               rel="noopener noreferrer"
-              className="inline-flex items-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors"
+              className="inline-flex items-center text-xs font-semibold text-[var(--accent)] hover:underline transition-colors"
             >
               <span>Source URL</span> <ExternalLink className="w-3.5 h-3.5 ml-1" />
             </a>
@@ -162,9 +162,9 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
                     {article.forecast || '--'}
                   </div>
                 </div>
-                <div className="p-2 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900/60">
-                  <div className="text-xs text-blue-700 dark:text-blue-400 mb-0.5 font-semibold">Actual</div>
-                  <div className="text-lg sm:text-xl font-extrabold text-blue-800 dark:text-blue-300">
+                <div className="p-2 bg-[var(--accent-soft)] rounded-xl border border-[var(--accent-border)]">
+                  <div className="text-xs text-[var(--accent)] mb-0.5 font-semibold">Actual</div>
+                  <div className="text-lg sm:text-xl font-extrabold text-[var(--accent)]">
                     {article.actual || 'Pending'}
                   </div>
                 </div>
@@ -175,7 +175,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
           {/* 5. Summary / What Happened */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center">
-              <Activity className="w-4 h-4 mr-1.5 text-blue-600 dark:text-blue-400" /> Summary & Details
+              <Activity className="w-4 h-4 mr-1.5 text-[var(--accent)]" /> Summary & Details
             </h3>
             <p className="text-base sm:text-lg text-slate-800 dark:text-slate-200 leading-relaxed font-normal">
               {article.whatHappened || article.summary}
@@ -184,11 +184,11 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
 
           {/* 6. Why It Matters */}
           {article.whyItMatters && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300 mb-2 flex items-center">
-                <BrainCircuit className="w-4 h-4 mr-1.5 text-blue-600 dark:text-blue-400" /> Why It Matters to Traders
+            <div className="p-4 sm:p-5 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent)] mb-2 flex items-center">
+                <BrainCircuit className="w-4 h-4 mr-1.5 text-[var(--accent)]" /> Why It Matters to Traders
               </h3>
-              <p className="text-sm sm:text-base text-blue-950 dark:text-blue-100 leading-relaxed font-medium">
+              <p className="text-sm sm:text-base text-slate-900 dark:text-slate-100 leading-relaxed font-medium">
                 {article.whyItMatters}
               </p>
             </div>
@@ -198,7 +198,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
           {(article.marketsToWatch || article.markets || article.traderImpact) && (
             <div className="border-t border-slate-100 dark:border-slate-800 pt-5 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center">
-                <BarChart3 className="w-4 h-4 mr-1.5 text-blue-600 dark:text-blue-400" /> Markets to Watch
+                <BarChart3 className="w-4 h-4 mr-1.5 text-[var(--accent)]" /> Markets to Watch
               </h3>
 
               {article.traderImpact ? (
@@ -287,7 +287,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
                   onClose();
                   onNavigateToAcademy(article.category);
                 }}
-                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center justify-center sm:justify-start py-2"
+                className="text-xs font-semibold text-[var(--accent)] hover:underline flex items-center justify-center sm:justify-start py-2 cursor-pointer"
               >
                 Learn {article.category} concepts in Academy <ArrowRight className="w-3.5 h-3.5 ml-1" />
               </button>
@@ -298,7 +298,7 @@ export function VisualNewsArticleModal({ article, onClose, onNavigateToAcademy }
               href={article.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-6 py-3 min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition-all sm:ml-auto flex items-center justify-center shadow-md shadow-blue-600/20 active:scale-[0.98]"
+              className="px-6 py-3 min-h-[44px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl font-bold text-sm transition-all sm:ml-auto flex items-center justify-center shadow-md active:scale-[0.98]"
             >
               <span>Read Full Article on {article.source}</span>
               <ExternalLink className="w-4 h-4 ml-2 shrink-0" />

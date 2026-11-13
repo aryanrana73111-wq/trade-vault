@@ -37,7 +37,7 @@ export function RiskControlCenterCard({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/60">
+          <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
@@ -57,7 +57,7 @@ export function RiskControlCenterCard({
             onClick={() => setActiveTab('matrix')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeTab === 'matrix'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold'
+                ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
             }`}
           >
@@ -68,7 +68,7 @@ export function RiskControlCenterCard({
             onClick={() => setActiveTab('drawdown')}
             className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
               activeTab === 'drawdown'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-bold'
+                ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-2xs font-bold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
             }`}
           >
@@ -180,7 +180,7 @@ export function RiskControlCenterCard({
                       <button
                         type="button"
                         onClick={() => onSelectTrade(item.tradeId)}
-                        className="text-[11px] text-blue-600 hover:text-blue-700 dark:text-blue-400 font-bold cursor-pointer"
+                        className="text-[11px] text-[var(--accent)] hover:underline font-bold cursor-pointer"
                       >
                         Inspect
                       </button>

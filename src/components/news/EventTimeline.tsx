@@ -42,7 +42,7 @@ export function EventTimeline({ events, onSelectEvent }: Props) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center uppercase tracking-wider">
-            <Calendar className="w-5 h-5 mr-2 text-blue-600 dark:text-blue-400" />
+            <Calendar className="w-5 h-5 mr-2 text-[var(--accent)]" />
             Weekly Catalyst Timeline
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -57,9 +57,9 @@ export function EventTimeline({ events, onSelectEvent }: Props) {
               key={idx}
               type="button"
               onClick={() => setActiveDayIdx(idx)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                 activeDayIdx === idx
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-white shadow-2xs'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -71,7 +71,7 @@ export function EventTimeline({ events, onSelectEvent }: Props) {
 
       {/* Mobile Single Day View */}
       <div className="block md:hidden">
-        <div className="border-b-2 border-blue-500 pb-2 mb-3 flex items-center justify-between">
+        <div className="border-b-2 border-[var(--accent)] pb-2 mb-3 flex items-center justify-between">
           <span className="font-bold text-slate-900 dark:text-slate-100">{weekDays[activeDayIdx].label}</span>
           <span className="text-xs text-slate-500 dark:text-slate-400">{weekDays[activeDayIdx].dateStr}</span>
         </div>
@@ -86,7 +86,7 @@ export function EventTimeline({ events, onSelectEvent }: Props) {
               <div 
                 key={event.id}
                 onClick={() => onSelectEvent?.(event)}
-                className="bg-slate-50 dark:bg-slate-850 hover:bg-blue-50/50 dark:hover:bg-slate-800 rounded-xl p-3 border border-slate-200/80 dark:border-slate-750 transition-colors cursor-pointer"
+                className="bg-slate-50 dark:bg-slate-850 hover:bg-[var(--accent-soft)] rounded-xl p-3 border border-slate-200/80 dark:border-slate-750 transition-colors cursor-pointer"
               >
                 <div className="flex items-start justify-between mb-1">
                   <div className="flex items-center gap-1.5">
@@ -139,7 +139,7 @@ export function EventTimeline({ events, onSelectEvent }: Props) {
                   <div 
                     key={event.id}
                     onClick={() => onSelectEvent?.(event)}
-                    className="bg-slate-50 dark:bg-slate-850 hover:bg-blue-50/60 dark:hover:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-750 transition-colors cursor-pointer flex flex-col justify-between"
+                    className="bg-slate-50 dark:bg-slate-850 hover:bg-[var(--accent-soft)] hover:border-[var(--accent-border)] rounded-xl p-2.5 border border-slate-200/80 dark:border-slate-750 transition-colors cursor-pointer flex flex-col justify-between"
                   >
                     <div className="flex items-start justify-between mb-1.5">
                       <span className="text-lg leading-none" title={event.country}>{getFlagEmoji(event.countryCode)}</span>

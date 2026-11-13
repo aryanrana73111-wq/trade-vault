@@ -47,16 +47,18 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
   // Comparison State
   const [comparedStrategies, setComparedStrategies] = useState<RecommendedStrategy[]>([]);
 
-  // Clone Notification
+  // Clone Notification & Compare Notice
   const [clonedId, setClonedId] = useState<string | null>(null);
+  const [compareNotice, setCompareNotice] = useState<string | null>(null);
 
   // Toggle Compare
   const toggleCompare = (strat: RecommendedStrategy) => {
+    setCompareNotice(null);
     if (comparedStrategies.find(s => s.id === strat.id)) {
       setComparedStrategies(comparedStrategies.filter(s => s.id !== strat.id));
     } else {
       if (comparedStrategies.length >= 4) {
-        alert('You can compare a maximum of 4 strategies simultaneously.');
+        setCompareNotice('You can compare a maximum of 4 strategies simultaneously.');
         return;
       }
       setComparedStrategies([...comparedStrategies, strat]);
@@ -164,9 +166,9 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
   return (
     <div className="space-y-6">
       {/* Evidence & Win Rate Policy Banner */}
-      <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-850 dark:to-slate-800 border border-blue-200 dark:border-slate-700 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-4 bg-gradient-to-r from-[var(--accent-soft)] to-slate-50 dark:from-[var(--accent-soft)] dark:to-slate-800/80 border border-[var(--accent-border)] rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-xl bg-blue-600 text-white shrink-0 mt-0.5">
+          <div className="p-2 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] shrink-0 mt-0.5">
             <Info className="w-5 h-5" />
           </div>
           <div className="space-y-1">
@@ -174,12 +176,12 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
               TradeVault Academic & Institutional Research Registry
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed">
-              Every candidate strategy is cataloged with an explicit <span className="font-semibold text-slate-900 dark:text-slate-100">Evidence Grade (A to E)</span>, complete academic citations, and transparent limitations. <span className="font-semibold text-blue-700 dark:text-blue-400">Win Rate Policy:</span> Win rate alone does not define mathematical edge. A 40% win-rate trend strategy with 3R average winners has positive expectancy, while an 85% win-rate system with catastrophic left-tail risk can blow up an account.
+              Every candidate strategy is cataloged with an explicit <span className="font-semibold text-slate-900 dark:text-slate-100">Evidence Grade (A to E)</span>, complete academic citations, and transparent limitations. <span className="font-semibold text-[var(--accent)]">Win Rate Policy:</span> Win rate alone does not define mathematical edge. A 40% win-rate trend strategy with 3R average winners has positive expectancy, while an 85% win-rate system with catastrophic left-tail risk can blow up an account.
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
             {RECOMMENDED_STRATEGIES.length} Verified Strategies
           </span>
         </div>
@@ -196,7 +198,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
               placeholder="Search by strategy name, economic logic, market, or author..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
             />
             {searchQuery && (
               <button 
@@ -324,11 +326,28 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
         </div>
       </div>
 
+      {/* Compare Limit Notice */}
+      {compareNotice && (
+        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{compareNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCompareNotice(null)}
+            className="text-amber-600 hover:text-amber-800 dark:text-amber-400"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Multi-Strategy Compare Floating Drawer */}
       {comparedStrategies.length > 0 && (
         <div className="sticky top-4 z-40 p-4 bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="flex items-center gap-2">
-            <Scale className="w-5 h-5 text-blue-400" />
+            <Scale className="w-5 h-5 text-[var(--accent)]" />
             <span className="text-sm font-semibold">
               Comparing ({comparedStrategies.length} / 4 strategies):
             </span>
@@ -348,7 +367,10 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setComparedStrategies([])}
+              onClick={() => {
+                setComparedStrategies([]);
+                setCompareNotice(null);
+              }}
               className="text-xs text-slate-300 border-slate-700 hover:bg-slate-800"
             >
               Clear
@@ -360,7 +382,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
                   onCompareStrategies(comparedStrategies);
                 }
               }}
-              className="text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white gap-1.5"
+              className="text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] gap-1.5"
             >
               <Scale className="w-3.5 h-3.5" /> Launch Side-by-Side Comparison
             </Button>
@@ -378,12 +400,12 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
             <div
               key={strategy.id}
               onClick={() => setActiveStrategy(strategy)}
-              className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
+              className="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
             >
               <div className="space-y-3">
                 {/* Header Badge Row */}
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
                     {strategy.category}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -395,7 +417,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
 
                 {/* Strategy Title */}
                 <div>
-                  <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-[var(--accent)] transition-colors">
                     {strategy.name}
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 line-clamp-2 leading-relaxed">
@@ -471,7 +493,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
                   className={cn(
                     "text-xs font-semibold px-2.5 py-1.5 rounded-lg border flex items-center gap-1 transition-colors",
                     isCompared 
-                      ? "bg-blue-50 dark:bg-blue-950/60 border-blue-300 text-blue-700 dark:text-blue-300"
+                      ? "bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent)]"
                       : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                   )}
                 >
@@ -484,7 +506,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
                     size="sm"
                     variant="ghost"
                     onClick={(e) => handleQuickClone(strategy, e)}
-                    className="text-xs h-8 px-2 text-slate-600 dark:text-slate-400 hover:text-blue-600"
+                    className="text-xs h-8 px-2 text-slate-600 dark:text-slate-400 hover:text-[var(--accent)]"
                   >
                     {isCloned ? (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -495,7 +517,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-xs h-8 px-3 font-semibold text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900/60 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                    className="text-xs h-8 px-3 font-semibold text-[var(--accent)] border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
                   >
                     View Dossier
                   </Button>

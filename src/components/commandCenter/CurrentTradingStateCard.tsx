@@ -59,7 +59,7 @@ export const CurrentTradingStateCard: React.FC<CurrentTradingStateCardProps> = (
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+          <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
             <Activity className="w-5 h-5" />
           </div>
           <div>
@@ -81,9 +81,9 @@ export const CurrentTradingStateCard: React.FC<CurrentTradingStateCardProps> = (
             <button
               key={size}
               onClick={() => onWindowSizeChange(size)}
-              className={`px-2.5 py-1 text-xs rounded-lg font-semibold transition-all ${
+              className={`px-2.5 py-1 text-xs rounded-lg font-semibold transition-all cursor-pointer ${
                 state.windowSize === size
-                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -149,7 +149,7 @@ export const CurrentTradingStateCard: React.FC<CurrentTradingStateCardProps> = (
 
             <button
               onClick={() => onInspectCohort(state.recentTradeIds, `Recent ${state.recentTradesCount} Trades (${metric.label})`)}
-              className="mt-3 flex items-center justify-center gap-1.5 w-full py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+              className="mt-3 flex items-center justify-center gap-1.5 w-full py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)] rounded-lg transition-colors cursor-pointer"
             >
               <span>Inspect {state.recentTradesCount} Trades</span>
               <ArrowRight className="w-3 h-3" />

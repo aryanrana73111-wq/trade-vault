@@ -35,6 +35,7 @@ import {
   Palette,
   LogIn,
   HelpCircle,
+  LayoutGrid,
   LucideIcon
 } from 'lucide-react';
 
@@ -61,6 +62,15 @@ export interface NavSection {
 }
 
 export const NAVIGATION_CONFIG: NavSection[] = [
+  {
+    id: 'all-features',
+    label: 'All Features',
+    path: '/features',
+    icon: LayoutGrid,
+    description: 'Centralized directory of all 26 TradeVault features and operational desks',
+    badge: 'Hub',
+    keywords: ['features', 'hub', 'all', 'directory', 'tools', 'navigation', 'overview'],
+  },
   {
     id: 'command-center',
     label: 'Command Center',

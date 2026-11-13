@@ -5,14 +5,52 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const CRYPTO_CURRENCY_CONFIG: Record<string, { prefix?: string; suffix?: string; decimals?: number }> = {
+  USDT: { prefix: '$', suffix: ' USDT', decimals: 2 },
+  USDC: { prefix: '$', suffix: ' USDC', decimals: 2 },
+  BTC: { prefix: '₿', decimals: 4 },
+  ETH: { prefix: 'Ξ', decimals: 3 },
+  SOL: { suffix: ' SOL', decimals: 2 },
+  XRP: { suffix: ' XRP', decimals: 2 }
+};
+
 export function formatCurrency(value: number | null | undefined, currency = 'USD') {
   if (value === undefined || value === null || typeof value !== 'number' || isNaN(value) || !isFinite(value)) {
     return '$0.00';
   }
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(value);
+
+  const clean = (currency || 'USD').trim().toUpperCase();
+
+  // Known crypto pseudo-currencies
+  if (CRYPTO_CURRENCY_CONFIG[clean]) {
+    const conf = CRYPTO_CURRENCY_CONFIG[clean];
+    const dec = conf.decimals !== undefined ? conf.decimals : 2;
+    const num = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
+    }).format(value);
+
+    if (conf.prefix && conf.suffix) {
+      return `${conf.prefix}${num}${conf.suffix}`;
+    }
+    if (conf.prefix) return `${conf.prefix}${num}`;
+    if (conf.suffix) return `${num}${conf.suffix}`;
+    return `${clean} ${num}`;
+  }
+
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: clean,
+    }).format(value);
+  } catch {
+    // Fallback for non-ISO currency codes (e.g. USDT, custom tokens, commodities)
+    const num = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(value);
+    return `${clean} ${num}`;
+  }
 }
 
 export function formatNumber(value: number | null | undefined, decimals = 2) {

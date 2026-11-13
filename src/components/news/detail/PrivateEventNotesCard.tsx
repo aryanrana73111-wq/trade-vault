@@ -53,7 +53,7 @@ export function PrivateEventNotesCard({
         onChange={(e) => setNote(e.target.value)}
         placeholder="Write your trade thesis, post-release observations, or execution checklist reminders for this event..."
         rows={3}
-        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500/50 resize-y"
+        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)] resize-y"
       />
 
       <div className="flex items-center justify-between pt-1">

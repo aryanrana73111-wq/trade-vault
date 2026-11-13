@@ -129,7 +129,7 @@ export function PrivacyCenterTab({
       {/* Transparent Data Privacy Architecture */}
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
         <div>
-          <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
+          <span className="text-xs font-semibold text-[var(--accent)] uppercase tracking-wider block">
             Data Governance & Trust
           </span>
           <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -143,7 +143,7 @@ export function PrivacyCenterTab({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1.5 text-xs">
             <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Database className="w-4 h-4 text-[var(--accent)]" />
               What TradeVault Stores
             </div>
             <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -173,7 +173,7 @@ export function PrivacyCenterTab({
 
           <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl space-y-1.5 text-xs">
             <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
               Zero Commercial Monetization
             </div>
             <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -187,7 +187,7 @@ export function PrivacyCenterTab({
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
         <div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <Download className="w-4 h-4 text-[var(--accent)]" />
             Data Portability & Export Center
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -252,7 +252,7 @@ export function PrivacyCenterTab({
       <div className="p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs space-y-4">
         <div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <EyeOff className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <EyeOff className="w-4 h-4 text-[var(--accent)]" />
             Privacy & Feature Toggles
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -278,7 +278,7 @@ export function PrivacyCenterTab({
                 onChange={(e) => handleTogglePreference('aiSuggestions', e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[var(--accent)]"></div>
             </label>
           </div>
 
@@ -299,7 +299,7 @@ export function PrivacyCenterTab({
                 onChange={(e) => handleTogglePreference('psychologyAnalysis', e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[var(--accent)]"></div>
             </label>
           </div>
 
@@ -320,7 +320,7 @@ export function PrivacyCenterTab({
                 onChange={(e) => handleTogglePreference('privacyMasking', e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
+              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[var(--accent)]"></div>
             </label>
           </div>
         </div>

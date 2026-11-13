@@ -75,6 +75,7 @@ import { TradingOperatingSystemBoard } from '@/components/commandCenter/TradingO
 import { CommandCenterGlobalSearch } from '@/components/commandCenter/CommandCenterGlobalSearch';
 import { EvidenceDrawer } from '@/components/commandCenter/EvidenceDrawer';
 import { LayoutCustomizerModal } from '@/components/commandCenter/LayoutCustomizerModal';
+import { PremiumCard } from '@/components/ui/PremiumCard';
 import { formatDistanceToNow } from 'date-fns';
 
 const DEFAULT_LAYOUT: CommandCenterLayoutConfig = {
@@ -272,73 +273,84 @@ export function CommandCenter() {
   return (
     <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-16 min-w-0">
       {/* 1. TOP COMMAND BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4 p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/90 dark:border-white/[0.08] shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="p-2 sm:p-2.5 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25 shrink-0">
-            <Compass className="w-5 h-5 sm:w-6 sm:h-6" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-100">
-                Command Center
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/60">
-                Trading Cockpit OS
-              </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center gap-1">
-                <Eye className="w-3 h-3 text-slate-400" /> Read-Only
-              </span>
+      <PremiumCard
+        tone="blue"
+        striped={true}
+        glow={true}
+        className="p-4"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
+          <div className="flex items-center gap-3">
+            <div
+              className="p-2 sm:p-2.5 rounded-2xl text-[var(--accent-foreground)] shadow-lg shrink-0"
+              style={{ backgroundColor: 'var(--accent)' }}
+            >
+              <Compass className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Observe → Understand → Diagnose → Decide → Execute → Review → Learn → Improve.
-            </p>
-          </div>
-        </div>
-
-        {/* Controls: Account, Time Range, Refresh */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Account Filter */}
-          <select
-            value={selectedAccount}
-            onChange={(e) => setSelectedAccount(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
-          >
-            <option value="ALL">Account: All</option>
-            <option value="MANUAL">Manual Journal</option>
-            {dashboards?.map(d => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
-
-          {/* Time Range Pills */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
-            {(['today', '7d', '30d', '90d', 'all'] as CommandCenterTimeRange[]).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setTimeRange(r)}
-                className={`px-2.5 py-1 rounded-lg uppercase text-[11px] transition-all cursor-pointer ${
-                  timeRange === r
-                    ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs font-extrabold'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                {r === 'all' ? 'All' : r}
-              </button>
-            ))}
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl lg:text-2xl font-black tracking-tight text-slate-900 dark:text-slate-100">
+                  Command Center
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
+                  Trading Cockpit OS
+                </span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center gap-1">
+                  <Eye className="w-3 h-3 text-slate-400" /> Read-Only
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Observe → Understand → Diagnose → Decide → Execute → Review → Learn → Improve.
+              </p>
+            </div>
           </div>
 
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={handleRefresh}
-            title="Refresh Command Center derived analytics"
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-blue-600' : ''}`} />
-          </button>
+          {/* Controls: Account, Time Range, Refresh */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Account Filter */}
+            <select
+              value={selectedAccount}
+              onChange={(e) => setSelectedAccount(e.target.value)}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
+            >
+              <option value="ALL">Account: All</option>
+              <option value="MANUAL">Manual Journal</option>
+              {dashboards?.map(d => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </select>
+
+            {/* Time Range Pills */}
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+              {(['today', '7d', '30d', '90d', 'all'] as CommandCenterTimeRange[]).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setTimeRange(r)}
+                  className={`px-2.5 py-1 rounded-lg uppercase text-[11px] transition-all cursor-pointer ${
+                    timeRange === r
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-2xs font-extrabold'
+                      : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {r === 'all' ? 'All' : r}
+                </button>
+              ))}
+            </div>
+
+            {/* Refresh Button */}
+            <button
+              type="button"
+              onClick={handleRefresh}
+              title="Refresh Command Center derived analytics"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[var(--accent)]' : ''}`} />
+            </button>
+          </div>
         </div>
-      </div>
+      </PremiumCard>
+
 
       {/* 2. UNIVERSAL COMMAND SEARCH BAR */}
       <CommandCenterGlobalSearch

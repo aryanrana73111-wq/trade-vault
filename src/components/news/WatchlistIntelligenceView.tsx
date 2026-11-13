@@ -88,7 +88,7 @@ export const WatchlistIntelligenceView: React.FC<WatchlistIntelligenceViewProps>
         <div className="flex items-center justify-between">
           <div className="space-y-1">
             <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-              <Activity className="w-5 h-5 text-primary-500" />
+              <Activity className="w-5 h-5 text-[var(--accent)]" />
               Markets From Your Trade Journal
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -101,7 +101,7 @@ export const WatchlistIntelligenceView: React.FC<WatchlistIntelligenceViewProps>
           {userTradedMarkets.map((market, idx) => (
             <div
               key={`watchlist-mkt-${market}-${idx}`}
-              className="p-4 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-primary-500 dark:hover:border-primary-500 transition-colors flex items-center justify-between group cursor-pointer"
+              className="p-4 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[var(--accent)] transition-colors flex items-center justify-between group cursor-pointer"
               onClick={() => onFilterNewsByAsset(market)}
             >
               <div>
@@ -112,7 +112,7 @@ export const WatchlistIntelligenceView: React.FC<WatchlistIntelligenceViewProps>
                   Click to view news
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all" />
+              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition-all" />
             </div>
           ))}
         </div>
@@ -173,7 +173,7 @@ export const WatchlistIntelligenceView: React.FC<WatchlistIntelligenceViewProps>
                     </span>
                     <button
                       onClick={() => onSelectEvent(event.id)}
-                      className="font-semibold text-primary-600 dark:text-primary-400 hover:underline inline-flex items-center gap-1"
+                      className="font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                     >
                       View Intelligence →
                     </button>
@@ -250,7 +250,7 @@ export const WatchlistIntelligenceView: React.FC<WatchlistIntelligenceViewProps>
                   <span className="text-neutral-500 truncate max-w-[200px]">Source: {ind.source}</span>
                   <button
                     onClick={() => onSelectIndicator(ind.code)}
-                    className="font-semibold text-primary-600 dark:text-primary-400 hover:underline inline-flex items-center gap-1"
+                    className="font-semibold text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     Explore Series →
                   </button>

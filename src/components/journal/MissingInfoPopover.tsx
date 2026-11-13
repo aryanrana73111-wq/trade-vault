@@ -78,7 +78,7 @@ export function MissingInfoPopover({
       {/* Popover Card */}
       {isOpen && (
         <div 
-          className="absolute z-50 mt-1.5 w-72 sm:w-80 -right-2 sm:right-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl p-4 text-slate-900 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150 text-left"
+          className="absolute z-50 mt-1.5 w-[min(19rem,calc(100vw-2.5rem))] sm:w-80 left-0 sm:left-auto sm:right-0 bg-white dark:bg-[#161c2b] border border-slate-200 dark:border-white/[0.12] rounded-xl shadow-xl p-4 text-slate-900 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-150 text-left"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -125,7 +125,7 @@ export function MissingInfoPopover({
               {missingItems.map((item) => (
                 <div 
                   key={item.id}
-                  className="flex items-start gap-2 text-xs p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+                  className="flex items-start gap-2 text-xs p-1.5 rounded-lg bg-slate-50 dark:bg-[#1e263a]/80 border border-slate-100 dark:border-white/[0.08]"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mt-1.5 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
@@ -140,7 +140,7 @@ export function MissingInfoPopover({
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-400 dark:text-slate-500 italic mb-3">
+          <div className="text-[11px] text-slate-400 dark:text-slate-400 italic mb-3">
             TradeVault preserves incomplete trades for data integrity. Complete missing fields anytime.
           </div>
 
@@ -152,7 +152,7 @@ export function MissingInfoPopover({
               setIsOpen(false);
               onCompleteTrade();
             }}
-            className="w-full flex items-center justify-center gap-1.5 font-semibold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
+            className="w-full flex items-center justify-center gap-1.5 font-semibold text-xs bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-sm"
           >
             <span>Complete Trade</span>
             <ChevronRight className="w-3.5 h-3.5" />

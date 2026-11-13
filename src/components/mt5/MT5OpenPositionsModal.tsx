@@ -64,7 +64,7 @@ export function MT5OpenPositionsModal({ account, onClose, isOpen = true }: MT5Op
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center">
               <Layers className="w-4 h-4" />
             </div>
             <div>
@@ -87,7 +87,7 @@ export function MT5OpenPositionsModal({ account, onClose, isOpen = true }: MT5Op
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
               title="Refresh positions"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[var(--accent)]' : ''}`} />
             </button>
             <button
               onClick={onClose}
@@ -129,7 +129,7 @@ export function MT5OpenPositionsModal({ account, onClose, isOpen = true }: MT5Op
             </div>
           ) : loading ? (
             <div className="py-12 text-center space-y-3">
-              <div className="w-7 h-7 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <div className="w-7 h-7 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto"></div>
               <p className="text-xs text-slate-400">Loading live positions from MT5...</p>
             </div>
           ) : positions.length === 0 ? (

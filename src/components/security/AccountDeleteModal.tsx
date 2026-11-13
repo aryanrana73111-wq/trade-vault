@@ -164,7 +164,7 @@ export function AccountDeleteModal({
           )}
 
           {hasGoogleProvider && !hasPasswordProvider && (
-            <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40 rounded-xl flex items-center justify-between">
+            <div className="p-3 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl flex items-center justify-between">
               <div className="text-xs text-slate-700 dark:text-slate-300">
                 <span className="font-semibold block">Google Authentication Security</span>
                 <span>Confirm ownership with your Google credentials.</span>

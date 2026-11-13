@@ -107,7 +107,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-850 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
                 {strategy.category}
               </span>
               <span className="text-slate-300 dark:text-slate-600">•</span>
@@ -146,7 +146,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
               size="sm"
               onClick={handleCreateMyVersion}
               disabled={isCloning}
-              className="gap-1.5 text-xs font-semibold border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              className="gap-1.5 text-xs font-semibold border-[var(--accent-border)] text-[var(--accent)] hover:bg-[var(--accent-soft)]"
             >
               {cloneSuccess ? (
                 <>
@@ -173,7 +173,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('overview')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'overview' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'overview' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <BookOpen className="w-4 h-4" /> Overview & Logic
@@ -182,7 +182,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('execution')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'execution' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'execution' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <FileText className="w-4 h-4" /> Rules & Setup
@@ -191,7 +191,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('regimes')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'regimes' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'regimes' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <Activity className="w-4 h-4" /> Market Regimes
@@ -200,7 +200,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('backtest')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'backtest' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'backtest' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <ShieldCheck className="w-4 h-4" /> Backtest & Integrity
@@ -209,7 +209,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('psychology')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'psychology' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'psychology' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <Brain className="w-4 h-4" /> Psychology & Mistakes
@@ -218,7 +218,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
             onClick={() => setActiveTab('sources')}
             className={cn(
               "px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition-colors flex items-center gap-1.5",
-              activeTab === 'sources' ? "border-blue-600 text-blue-600 dark:text-blue-400" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              activeTab === 'sources' ? "border-[var(--accent)] text-[var(--accent)]" : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             <GraduationCap className="w-4 h-4" /> Sources ({strategy.sources.length})
@@ -233,7 +233,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
               <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-slate-100">
-                    <ShieldCheck className="w-4 h-4 text-blue-600" />
+                    <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
                     <span>Evidence Grade: Grade {strategy.evidenceGrade}</span>
                   </div>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -344,7 +344,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
                 <ul className="space-y-2">
                   {strategy.entryConditions.map((cond, i) => (
                     <li key={i} className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 flex items-start gap-2 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800">
-                      <span className="font-bold text-blue-600 dark:text-blue-400">{i + 1}.</span>
+                      <span className="font-bold text-[var(--accent)]">{i + 1}.</span>
                       <span>{cond}</span>
                     </li>
                   ))}
@@ -566,7 +566,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
                     }}
                     className="gap-1.5 text-xs font-semibold bg-white dark:bg-slate-850"
                   >
-                    <Calculator className="w-3.5 h-3.5 text-blue-600" />
+                    <Calculator className="w-3.5 h-3.5 text-[var(--accent)]" />
                     Open in Risk Calculator
                   </Button>
                 </div>
@@ -615,7 +615,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
                 <ul className="text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
                   {strategy.preTradeChecklist.map((item, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <input type="checkbox" className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500" readOnly checked />
+                      <input type="checkbox" className="mt-0.5 rounded border-slate-300 accent-[var(--accent)] focus:ring-[var(--accent-ring)]" readOnly checked />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -632,7 +632,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
               {strategy.sources.map(src => (
                 <div key={src.id} className="p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
                       {src.sourceType} • {src.institution || 'Academic Publication'}
                     </span>
                     <span className="text-xs text-slate-400">{src.publicationDate}</span>
@@ -676,7 +676,7 @@ export const RecommendedStrategyDetailModal: React.FC<ModalProps> = ({
               size="sm"
               onClick={handleCreateMyVersion}
               disabled={isCloning}
-              className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+              className="gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold"
             >
               {cloneSuccess ? (
                 <>
