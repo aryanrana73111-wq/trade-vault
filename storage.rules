@@ -1,0 +1,56 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidCompetitionImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)')
+        && (
+          !('ownerUid' in request.resource.metadata)
+          || request.resource.metadata.ownerUid == request.auth.uid
+        );
+    }
+
+    function isStoredOwner() {
+      return resource == null
+        || !('ownerUid' in resource.metadata)
+        || resource.metadata.ownerUid == request.auth.uid;
+    }
+
+    // Competition Poster Images
+    match /competitions/{competitionId}/poster/{fileId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidCompetitionImage();
+      allow delete: if isSignedIn() && isStoredOwner();
+    }
+
+    // Competition Prize Pool Images (supports both singular prize/ and plural prizes/)
+    match /competitions/{competitionId}/prize/{fileId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidCompetitionImage();
+      allow delete: if isSignedIn() && isStoredOwner();
+    }
+
+    match /competitions/{competitionId}/prizes/{fileId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidCompetitionImage();
+      allow delete: if isSignedIn() && isStoredOwner();
+    }
+
+    // User Avatar Uploads
+    match /users/{userId}/avatar/{fileId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}

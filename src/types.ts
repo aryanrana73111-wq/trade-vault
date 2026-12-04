@@ -14,6 +14,11 @@ export interface Dashboard {
   currency: string;
   startingBalance: number;
   balance?: number;
+  accountType?: 'Live' | 'Demo' | 'Funded' | 'Personal Live' | 'Prop Firm' | 'Backtesting' | string;
+  broker?: string;
+  description?: string;
+  archived?: boolean;
+  archivedAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -739,6 +744,17 @@ export interface RuleEvaluationLog {
   result: 'PASS' | 'WARNING' | 'VIOLATION';
 }
 
+export type ParticipantResultStatus =
+  | 'active'
+  | 'target_achieved'
+  | 'eligibility_pending'
+  | 'qualified'
+  | 'winner'
+  | 'daily_loss_breached'
+  | 'maximum_loss_breached'
+  | 'disqualified'
+  | 'completed';
+
 export interface ArenaMember {
   userId: string;
   joinedAt: number;
@@ -749,13 +765,16 @@ export interface ArenaMember {
   sharingPermissions: ArenaSharingPermissions;
   stats?: ParticipantStats;
   complianceStatus?: 'ACTIVE' | 'WARNING' | 'DISQUALIFIED' | 'COMPLETED' | 'LEFT';
+  resultStatus?: ParticipantResultStatus;
   isDisqualified?: boolean;
   disqualifiedAt?: number;
   disqualificationReason?: string;
   disqualifiedRuleId?: string;
   disqualifiedRuleName?: string;
+  disqualifiedRuleType?: string;
   disqualifiedActualValue?: number | string;
   disqualifiedLimitValue?: number | string;
+  breachEventId?: string;
   firstViolationAt?: number;
   firstViolationRuleId?: string;
   firstViolationType?: string;
@@ -763,6 +782,11 @@ export interface ArenaMember {
   firstViolationLimit?: number;
   ruleVersionAccepted?: number;
   ruleAcceptedAt?: number;
+  // Minimum Trading Days & Eligibility tracking
+  completedTradingDays?: number;
+  qualifyingTradingDates?: string[];
+  tradingDaysStatus?: TradingDaysStatus;
+  eligibilityStatus?: ParticipantEligibilityStatus;
 }
 
 export interface MiniChallenge {
@@ -846,12 +870,28 @@ export type TieBreakRule =
 
 export type CompetitionVisibility = 'public' | 'private';
 
+export interface CompetitionImageMeta {
+  fileName: string;
+  fileSize: number;
+  contentType: string;
+  uploadedAt: number;
+  ownerUid?: string;
+  uploadedBy?: string;
+  storagePath?: string;
+  imageVersion?: number;
+  kind?: 'poster' | 'prize';
+}
+
 export interface Arena {
   id: string;
   name: string;
   description?: string;
   code: string; // Unique invite code (4-digit numeric or legacy alphanumeric)
   visibility?: CompetitionVisibility;
+  posterUrl?: string;
+  posterStoragePath?: string;
+  posterMeta?: CompetitionImageMeta;
+  posterImageVersion?: number;
   ownerId: string;
   createdAt: number;
   updatedAt: number;
@@ -910,6 +950,15 @@ export interface Arena {
   allowRuleChangesDuringCompetition?: boolean;
   violations?: CompetitionViolation[];
   evaluationLogs?: RuleEvaluationLog[];
+  // Minimum Trading Days Rule
+  minTradingDaysEnabled?: boolean;
+  minTradingDays?: number;
+  // Prize Pool
+  prizePool?: PrizePoolConfig;
+  // Optional verified payout records (never fabricated)
+  payoutHistory?: { id: string; date: number; amount: number; label?: string }[];
+  // Verified Final Winner Event (one-time celebration & official result)
+  winnerEvent?: VerifiedWinnerEvent;
   settings: {
     fairPlayEnabled: boolean;
     compositeWeights?: {
@@ -923,11 +972,240 @@ export interface Arena {
   };
 }
 
+export type TradingDaysStatus =
+  | 'Not Started'
+  | 'In Progress'
+  | 'Completed'
+  | 'Insufficient Trading Days'
+  | 'Under Review';
+
+export type ParticipantEligibilityStatus =
+  | 'Not Started'
+  | 'In Progress'
+  | 'Completed'
+  | 'Insufficient Trading Days'
+  | 'Target Achieved — Eligibility Pending'
+  | 'Eligible'
+  | 'Not Eligible — Minimum Trading Days Not Completed'
+  | 'Disqualified'
+  | 'Under Review';
+
+export interface ParticipantTradingDaysProgress {
+  userId: string;
+  isEnabled: boolean;
+  requiredTradingDays: number;
+  completedTradingDays: number;
+  remainingTradingDays: number;
+  qualifyingTradingDates: string[];
+  isMet: boolean;
+  status: TradingDaysStatus;
+  timezone: string;
+}
+
+export type PrizeType = 'cash' | 'physical_item' | 'food_gift' | 'recognition' | 'custom';
+export type PrizeFulfillmentStatus = 'pending' | 'awarded' | 'fulfilled';
+
+export interface PrizeRankAllocation {
+  rank: number;
+  label: string;
+  reward: string;
+}
+
+export interface PrizePoolHistoryEntry {
+  version: number;
+  changedBy: string;
+  changedByName: string;
+  timestamp: number;
+  summary: string;
+  previousTitle?: string;
+  newTitle: string;
+}
+
+export interface PrizePoolConfig {
+  enabled: boolean;
+  title: string;
+  description?: string;
+  prizeType: PrizeType;
+  amount?: number;
+  currency?: string;
+  winnerCount?: number;
+  rankAllocation?: PrizeRankAllocation[];
+  imageUrl?: string;
+  imageStoragePath?: string;
+  imageMeta?: CompetitionImageMeta;
+  imageContentType?: string;
+  imageFileSize?: number;
+  imageUploadedBy?: string;
+  imageUploadedAt?: number;
+  imageVersion?: number;
+  fulfillmentStatus: PrizeFulfillmentStatus;
+  fulfillmentNote?: string;
+  fulfilledAt?: number;
+  fulfilledBy?: string;
+  version?: number;
+  updatedAt: number;
+  updatedBy?: string;
+  history?: PrizePoolHistoryEntry[];
+}
+
+export interface VerifiedWinnerSummary {
+  userId: string;
+  userName: string;
+  avatar?: string;
+  rank: number;
+  returnPct: number;
+  netPnl: number;
+  totalR: number;
+  prizeLabel?: string;
+}
+
+export interface VerifiedWinnerEvent {
+  eventId: string;
+  competitionId: string;
+  competitionName: string;
+  winnerUserId: string;
+  winnerName: string;
+  winnerAvatar?: string;
+  officialRank?: number;
+  additionalWinners?: VerifiedWinnerSummary[];
+  verifiedResultLabel: string;
+  returnPct: number;
+  netPnl: number;
+  totalR: number;
+  completedTradingDays: number;
+  requiredTradingDays: number;
+  criteriaSatisfied: string;
+  winningCriteria: WinningCriteria;
+  prizeTitle?: string;
+  prizeSummary?: string;
+  prizeImageUrl?: string;
+  prizeImageStoragePath?: string;
+  finalizedAt: number;
+  verifiedBy: 'system' | 'host';
+}
+
+export type CompetitionEventType =
+  | 'TRADE_ADDED'
+  | 'TRADE_ENDED'
+  | 'TRADE_EDITED'
+  | 'TRADE_DELETED'
+  | 'TRADE_REJECTED'
+  | 'TRADE_APPROVED'
+  | 'PARTICIPANT_JOINED'
+  | 'PARTICIPANT_LEFT'
+  | 'PARTICIPANT_REMOVED'
+  | 'PARTICIPANT_DISQUALIFIED'
+  | 'PARTICIPANT_REINSTATED'
+  | 'RULES_UPDATED'
+  | 'WINNING_CRITERIA_UPDATED'
+  | 'MIN_TRADING_DAYS_UPDATED'
+  | 'PRIZE_POOL_UPDATED'
+  | 'COMPETITION_STARTED'
+  | 'COMPETITION_PAUSED'
+  | 'COMPETITION_RESUMED'
+  | 'COMPETITION_ENDED'
+  | 'COMPETITION_EXTENDED'
+  | 'TARGET_ACHIEVED'
+  | 'PARTICIPANT_QUALIFIED'
+  | 'PROVISIONAL_WINNER'
+  | 'FINAL_WINNER'
+  | 'RULE_BREACH'
+  | 'HOST_ANNOUNCEMENT';
+
+export type NotificationCategory =
+  | 'competition'
+  | 'trading'
+  | 'feature_unlock'
+  | 'account_security'
+  | 'platform';
+
+export interface CompetitionNotification {
+  id: string;
+  eventId: string;
+  competitionId: string;
+  competitionName: string;
+  recipientUid: string;
+  actorUid: string;
+  actorName: string;
+  type: CompetitionEventType;
+  category?: NotificationCategory;
+  title: string;
+  message: string;
+  link: string;
+  actionUrl?: string;
+  read: boolean;
+  readAt?: number | null;
+  createdAt: number;
+  metadata?: Record<string, any>;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  category: NotificationCategory;
+  type: string;
+  title: string;
+  message: string;
+  link?: string;
+  actionUrl?: string;
+  read: boolean;
+  readAt: number | null;
+  createdAt: number;
+  competitionId?: string;
+  competitionName?: string;
+  actorUid?: string;
+  actorName?: string;
+  eventId?: string;
+  metadata?: Record<string, any>;
+  sourceCollection?: 'notifications' | 'competition_notifications';
+}
+
+export interface CompetitionNotificationPreference {
+  competitionId: string;
+  userId: string;
+  enabled: boolean;
+  emailEnabled?: boolean;
+  updatedAt: number;
+}
+
+export type CompetitionEmailDeliveryStatus =
+  | 'Pending'
+  | 'Processing'
+  | 'Sent'
+  | 'Retry Scheduled'
+  | 'Failed'
+  | 'Suppressed'
+  | 'Suppressed by Preference';
+
+export interface CompetitionEmailStatus {
+  providerConfigured: boolean;
+  provider: 'resend' | 'sendgrid' | 'none';
+  iamAvailable: boolean;
+  missingFields: string[];
+  senderConfigured: boolean;
+  fromAddressConfigured?: boolean;
+  status?: 'Ready' | 'Requires Email Configuration';
+  warning?: string;
+}
+
+export interface CompetitionEmailDispatchResult {
+  success: boolean;
+  providerConfigured: boolean;
+  iamAvailable?: boolean;
+  status: CompetitionEmailDeliveryStatus | 'Requires Email Configuration';
+  sentCount: number;
+  failedCount: number;
+  suppressedCount: number;
+  deduplicated?: boolean;
+  message?: string;
+}
+
 export type Competition = Arena;
 
 export interface SharedTradeProjection {
   id: string;
   arenaId: string;
+  competitionId?: string;
   originalTradeId: string;
   userId: string;
   userDisplayName?: string;

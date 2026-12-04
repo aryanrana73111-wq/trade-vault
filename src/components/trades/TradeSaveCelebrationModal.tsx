@@ -230,26 +230,26 @@ export function TradeSaveCelebrationModal({
       />
 
       <div 
-        className="relative z-20 w-full max-w-md bg-slate-900 border border-emerald-500/30 rounded-2xl shadow-2xl shadow-emerald-950/40 p-6 text-center space-y-5 animate-in zoom-in-95 duration-200"
+        className="relative z-20 w-full max-w-md bg-white dark:bg-slate-900 border border-emerald-500/30 rounded-2xl shadow-2xl shadow-emerald-950/20 dark:shadow-emerald-950/40 p-6 text-center space-y-5 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar with sound toggle & close button */}
-        <div className="flex items-center justify-between text-xs text-slate-400">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <button
             type="button"
             onClick={handleToggleSound}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-800 hover:text-slate-200 border border-slate-700/60 transition-colors text-[11px]"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/60 transition-colors text-[11px]"
             title={soundEnabled ? 'Disable Celebration Sound' : 'Enable Celebration Sound'}
           >
             {soundEnabled ? (
               <>
-                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-slate-300">Sound: <strong className="text-emerald-400 font-semibold">ON</strong></span>
+                <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-slate-700 dark:text-slate-300">Sound: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">ON</strong></span>
               </>
             ) : (
               <>
                 <VolumeX className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-slate-400">Sound: <strong className="text-slate-500 font-semibold">OFF</strong></span>
+                <span className="text-slate-500 dark:text-slate-400">Sound: <strong className="text-slate-600 dark:text-slate-500 font-semibold">OFF</strong></span>
               </>
             )}
           </button>
@@ -257,7 +257,7 @@ export function TradeSaveCelebrationModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             title="Close"
           >
             <X className="w-4 h-4" />
@@ -274,26 +274,26 @@ export function TradeSaveCelebrationModal({
 
         {/* Main Title & Subtitle */}
         <div className="space-y-1">
-          <h3 className="text-xl font-extrabold text-white tracking-tight flex items-center justify-center gap-2">
+          <h3 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center justify-center gap-2">
             <span>🎉</span> Trade Saved Successfully!
           </h3>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             Your trade has been added to TradeVault.
           </p>
         </div>
 
         {/* Compact Trade Summary Card */}
-        <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 text-left space-y-3">
+        <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 text-left space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-base font-bold text-white tracking-wide">
+              <span className="text-base font-bold text-slate-900 dark:text-white tracking-wide">
                 {trade.market}
               </span>
               <span 
                 className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold tracking-wider ${
                   isBuy 
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                    : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' 
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30'
                 }`}
               >
                 {isBuy ? (
@@ -306,35 +306,35 @@ export function TradeSaveCelebrationModal({
             </div>
 
             {lotSizeFormatted && (
-              <span className="text-xs font-medium text-slate-300 bg-slate-900/60 px-2 py-0.5 rounded border border-slate-700/50">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900/60 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700/50">
                 {lotSizeFormatted}
               </span>
             )}
           </div>
 
           {/* PnL and Source Row */}
-          <div className="flex items-center justify-between pt-1 border-t border-slate-700/50 text-xs">
+          <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-700/50 text-xs">
             <div className="flex items-center gap-1.5">
               {isScreenshotImport ? (
-                <span className="inline-flex items-center gap-1 text-[11px] text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 rounded-md font-medium">
-                  <Camera className="w-3 h-3 text-indigo-400" />
+                <span className="inline-flex items-center gap-1 text-[11px] text-indigo-700 dark:text-indigo-300 bg-indigo-500/10 dark:bg-indigo-500/15 border border-indigo-500/25 dark:border-indigo-500/30 px-2 py-0.5 rounded-md font-medium">
+                  <Camera className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                   Imported from MT5 Screenshot
                 </span>
               ) : isCompetition ? (
-                <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
-                  <Sparkles className="w-3 h-3 text-amber-400" />
+                <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 dark:border-amber-500/30 px-2 py-0.5 rounded-md font-medium">
+                  <Sparkles className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                   Competition Entry
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-300 bg-slate-700/40 border border-slate-600/40 px-2 py-0.5 rounded-md font-medium">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                <span className="inline-flex items-center gap-1 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-200/60 dark:bg-slate-700/40 border border-slate-300 dark:border-slate-600/40 px-2 py-0.5 rounded-md font-medium">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   Added Manually
                 </span>
               )}
             </div>
 
             {pnlNum !== null ? (
-              <span className={`font-mono font-bold text-sm ${pnlNum >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <span className={`font-mono font-bold text-sm ${pnlNum >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pnlNum >= 0 ? `+${formatCurrency(pnlNum)}` : `-${formatCurrency(Math.abs(pnlNum))}`}
               </span>
             ) : (

@@ -22,6 +22,10 @@
         "name": { "type": "string" },
         "currency": { "type": "string" },
         "startingBalance": { "type": "number" },
+        "accountType": { "type": "string" },
+        "broker": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "archivedAt": { "type": "number" },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" }
       },
@@ -85,6 +89,18 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["uid", "fullName", "email"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public display name and avatar URL synced for live participant avatars",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 2048 },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["uid", "fullName", "updatedAt"]
     },
     "CalculatorHistory": {
       "title": "CalculatorHistory",
@@ -220,6 +236,10 @@
         "name": { "type": "string" },
         "description": { "type": "string" },
         "code": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "posterUrl": { "type": "string" },
+        "posterStoragePath": { "type": "string" },
+        "posterMeta": { "type": "object" },
         "ownerId": { "type": "string" },
         "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" },
@@ -235,9 +255,31 @@
         "timezone": { "type": "string" },
         "maxMembers": { "type": "number" },
         "minTrades": { "type": "number" },
+        "minTradingDaysEnabled": { "type": "boolean" },
+        "minTradingDays": { "type": "number" },
+        "prizePool": { "type": "object" },
+        "winnerEvent": { "type": "object" },
         "memberIds": { "type": "array", "items": { "type": "string" } }
       },
       "required": ["id", "name", "code", "ownerId", "createdAt", "startDate", "endDate"]
+    },
+    "ArenaInvite": {
+      "title": "ArenaInvite",
+      "description": "Exact-match 4-digit invitation code index for joining competitions without exposing private arena lists",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "arenaId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "status": { "type": "string" },
+        "state": { "type": "string" },
+        "endDate": { "type": "number" },
+        "maxMembers": { "type": "number" },
+        "memberCount": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["code", "arenaId", "ownerId"]
     },
     "CompetitionTrade": {
       "title": "CompetitionTrade",
@@ -245,6 +287,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "arenaId": { "type": "string" },
         "competitionId": { "type": "string" },
         "userId": { "type": "string" },
         "date": { "type": "number" },
@@ -255,7 +298,7 @@
         "rMultiple": { "type": "number" },
         "status": { "type": "string" }
       },
-      "required": ["id", "competitionId", "userId", "date", "market", "direction", "entry"]
+      "required": ["id", "arenaId", "userId", "date", "market", "direction", "entry"]
     },
     "ConnectedTradingAccount": {
       "title": "ConnectedTradingAccount",
@@ -346,9 +389,430 @@
         "updatedAt": { "type": "number" }
       },
       "required": ["id", "userId", "dashboardId", "symbol", "type", "points", "createdAt"]
+    },
+    "InvestmentWatchlist": {
+      "title": "InvestmentWatchlist",
+      "description": "User-scoped investment center watchlist",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "assetIds": { "type": "array" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "assetIds", "createdAt"]
+    },
+    "InvestmentRecentlyViewed": {
+      "title": "InvestmentRecentlyViewed",
+      "description": "User recently viewed investment assets",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "symbol": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 200 },
+        "assetClass": { "type": "string", "maxLength": 40 },
+        "viewedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "assetId", "symbol", "viewedAt"]
+    },
+    "InvestmentResearchNote": {
+      "title": "InvestmentResearchNote",
+      "description": "Private investment research thesis and valuation note",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "symbol": { "type": "string", "maxLength": 40 },
+        "assetName": { "type": "string", "maxLength": 200 },
+        "thesis": { "type": "string", "maxLength": 4000 },
+        "conviction": { "type": "string", "enum": ["High", "Medium", "Speculative"] },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "assetId", "symbol", "thesis", "createdAt"]
+    },
+    "InvestmentSavedScreener": {
+      "title": "InvestmentSavedScreener",
+      "description": "Saved Indian or US stock screener filter configuration",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "market": { "type": "string", "enum": ["india", "us"] },
+        "filters": { "type": "object" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "market", "createdAt"]
+    },
+    "InvestmentSavedComparison": {
+      "title": "InvestmentSavedComparison",
+      "description": "Saved multi-asset or mutual fund comparison",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["multi-asset", "mutual-fund", "metals"] },
+        "assetIds": { "type": "array" },
+        "period": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "type", "assetIds", "createdAt"]
+    },
+    "InvestmentCalculatorScenario": {
+      "title": "InvestmentCalculatorScenario",
+      "description": "Saved SIP, Step-Up SIP, SWP, Lump-Sum, or CAGR calculator scenario",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "calculatorType": { "type": "string" },
+        "inputs": { "type": "object" },
+        "outputs": { "type": "object" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "calculatorType", "createdAt"]
+    },
+    "InvestmentAlertRule": {
+      "title": "InvestmentAlertRule",
+      "description": "User price alert rule for an investment asset",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "assetId": { "type": "string", "maxLength": 128 },
+        "symbol": { "type": "string", "maxLength": 40 },
+        "conditionType": { "type": "string" },
+        "thresholdValue": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "assetId", "symbol", "conditionType", "thresholdValue", "createdAt"]
+    },
+    "InvestmentAlertEvent": {
+      "title": "InvestmentAlertEvent",
+      "description": "Evaluated price alert trigger log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "ruleId": { "type": "string", "maxLength": 128 },
+        "symbol": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "maxLength": 500 },
+        "triggeredAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "ruleId", "symbol", "triggeredAt"]
+    },
+    "CompetitionNotification": {
+      "title": "CompetitionNotification",
+      "description": "Idempotent in-app competition activity notification scoped strictly to an opted-in recipient",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200 },
+        "eventId": { "type": "string", "maxLength": 160 },
+        "competitionId": { "type": "string", "maxLength": 128 },
+        "competitionName": { "type": "string", "maxLength": 200 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 40 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "link": { "type": "string", "maxLength": 300 },
+        "read": { "type": "boolean" },
+        "readAt": { "type": ["number", "null"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "eventId", "competitionId", "recipientUid", "actorUid", "type", "title", "message", "read", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Unified platform notification for trading milestones, unlocks, security events, and updates",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["competition", "trading", "feature_unlock", "account_security", "platform"] },
+        "type": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "actionUrl": { "type": "string", "maxLength": 300 },
+        "read": { "type": "boolean" },
+        "readAt": { "type": ["number", "null"] },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "category", "type", "title", "message", "read", "createdAt"]
+    },
+    "CompetitionNotificationPreference": {
+      "title": "CompetitionNotificationPreference",
+      "description": "Per-participant per-competition opt-in notification preference (defaults to OFF)",
+      "type": "object",
+      "properties": {
+        "competitionId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "emailEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["competitionId", "userId", "enabled", "updatedAt"]
+    },
+    "WinnerAcknowledgment": {
+      "title": "WinnerAcknowledgment",
+      "description": "One-time per-user acknowledgment record for a verified competition winner celebration",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 160 },
+        "competitionId": { "type": "string", "maxLength": 128 },
+        "seenAt": { "type": "number" }
+      },
+      "required": ["eventId", "competitionId", "seenAt"]
+    },
+    "DailyDrawdownSnapshot": {
+      "title": "DailyDrawdownSnapshot",
+      "description": "Idempotent per-participant per-competition-day daily drawdown baseline and intraday tracking snapshot",
+      "type": "object",
+      "properties": {
+        "snapshotId": { "type": "string", "maxLength": 128 },
+        "competitionId": { "type": "string", "maxLength": 128 },
+        "participantUid": { "type": "string", "maxLength": 128 },
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "timeZone": { "type": "string", "maxLength": 64 },
+        "startingBalance": { "type": "number" },
+        "startingEquity": { "type": "number" },
+        "dailyDrawdownEnabled": { "type": "boolean" },
+        "dailyDrawdownLimit": { "type": "number" },
+        "dailyFloor": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "currentEquity": { "type": "number" },
+        "realizedPnlToday": { "type": "number" },
+        "unrealizedPnlToday": { "type": "number" },
+        "todayNetPnl": { "type": "number" },
+        "dailyDrawdownUsed": { "type": "number" },
+        "dailyDrawdownRemaining": { "type": "number" },
+        "maxIntradayDrawdownToday": { "type": "number" },
+        "breachedToday": { "type": "boolean" },
+        "breachedAt": { "type": ["number", "null"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["snapshotId", "competitionId", "participantUid", "dateKey", "timeZone", "startingBalance", "startingEquity", "dailyDrawdownEnabled", "dailyDrawdownLimit", "dailyFloor", "createdAt", "updatedAt"]
+    },
+    "InvestmentPortfolio": {
+      "title": "InvestmentPortfolio",
+      "description": "User-scoped investment portfolio ledger metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "baseCurrency": { "type": "string", "enum": ["INR", "USD"] },
+        "benchmarkId": { "type": "string" },
+        "cashBalance": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "baseCurrency"]
+    },
+    "InvestmentTransaction": {
+      "title": "InvestmentTransaction",
+      "description": "User-scoped buy/sell/dividend transaction inside an investment portfolio",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "portfolioId": { "type": "string" },
+        "assetId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "name": { "type": "string" },
+        "exchange": { "type": "string" },
+        "type": { "type": "string", "enum": ["BUY", "SELL", "DIVIDEND"] },
+        "quantity": { "type": "number" },
+        "price": { "type": "number" },
+        "fees": { "type": "number" },
+        "tradeDate": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "portfolioId", "assetId", "symbol", "type", "quantity", "price", "tradeDate"]
+    },
+    "InvestmentSipPlan": {
+      "title": "InvestmentSipPlan",
+      "description": "User-scoped systematic investment plan and recorded monthly installments",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "assetId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "assetName": { "type": "string" },
+        "monthlyAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Paused"] },
+        "installments": { "type": "array" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "assetId", "symbol", "monthlyAmount"]
+    },
+    "InvestmentGoal": {
+      "title": "InvestmentGoal",
+      "description": "User-scoped financial planning goal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "targetAmount": { "type": "number" },
+        "currentSavings": { "type": "number" },
+        "targetYear": { "type": "number" },
+        "expectedAnnualReturnPct": { "type": "number" },
+        "inflationPct": { "type": "number" },
+        "currency": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "name", "targetAmount", "targetYear"]
+    },
+    "InvestmentJournalEntry": {
+      "title": "InvestmentJournalEntry",
+      "description": "User-scoped long-term investment decision journal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "actionType": { "type": "string" },
+        "title": { "type": "string" },
+        "rationale": { "type": "string" },
+        "lessonsLearned": { "type": "string" },
+        "entryDate": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "title", "rationale", "entryDate"]
+    },
+    "InvestmentThesisEntry": {
+      "title": "InvestmentThesisEntry",
+      "description": "User-scoped structured company investment thesis tracker",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "assetId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "assetName": { "type": "string" },
+        "originalThesis": { "type": "string" },
+        "status": { "type": "string" },
+        "reviewDate": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "assetId", "symbol", "originalThesis"]
+    },
+    "InvestmentInsiderEntry": {
+      "title": "InvestmentInsiderEntry",
+      "description": "User-tracked insider, promoter, and bulk deal disclosures",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "symbol": { "type": "string" },
+        "companyName": { "type": "string" },
+        "personName": { "type": "string" },
+        "transactionType": { "type": "string" },
+        "shares": { "type": "number" },
+        "pricePerShare": { "type": "number" },
+        "disclosureDate": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "symbol", "personName", "disclosureDate"]
+    },
+    "InvestmentAcademyProgress": {
+      "title": "InvestmentAcademyProgress",
+      "description": "User progress and quiz scores for Investor Academy",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "completedModuleIds": { "type": "array", "items": { "type": "string" } },
+        "quizScores": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id", "userId", "completedModuleIds"]
     }
   },
   "firestore": {
+    "/users/{userId}/investmentWatchlists/{watchlistId}": {
+      "schema": { "$ref": "#/entities/InvestmentWatchlist" },
+      "description": "User investment watchlists"
+    },
+    "/users/{userId}/investmentRecentlyViewed/{assetId}": {
+      "schema": { "$ref": "#/entities/InvestmentRecentlyViewed" },
+      "description": "User recently viewed investment assets"
+    },
+    "/users/{userId}/investmentResearchNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/InvestmentResearchNote" },
+      "description": "User private research notes and thesis"
+    },
+    "/users/{userId}/investmentSavedScreeners/{screenerId}": {
+      "schema": { "$ref": "#/entities/InvestmentSavedScreener" },
+      "description": "User saved stock screener configurations"
+    },
+    "/users/{userId}/investmentSavedComparisons/{comparisonId}": {
+      "schema": { "$ref": "#/entities/InvestmentSavedComparison" },
+      "description": "User saved multi-asset and mutual fund comparisons"
+    },
+    "/users/{userId}/investmentCalculatorScenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/InvestmentCalculatorScenario" },
+      "description": "User saved SIP/SWP/CAGR calculator scenarios"
+    },
+    "/users/{userId}/investmentAlertRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/InvestmentAlertRule" },
+      "description": "User investment price alert rules"
+    },
+    "/users/{userId}/investmentAlertEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/InvestmentAlertEvent" },
+      "description": "User investment price alert events"
+    },
+    "/users/{userId}/investmentPortfolios/{portfolioId}": {
+      "schema": { "$ref": "#/entities/InvestmentPortfolio" },
+      "description": "User investment portfolios"
+    },
+    "/users/{userId}/investmentTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/InvestmentTransaction" },
+      "description": "User investment portfolio transactions"
+    },
+    "/users/{userId}/investmentSipPlans/{planId}": {
+      "schema": { "$ref": "#/entities/InvestmentSipPlan" },
+      "description": "User investment SIP plans"
+    },
+    "/users/{userId}/investmentGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/InvestmentGoal" },
+      "description": "User financial goals"
+    },
+    "/users/{userId}/investmentJournalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/InvestmentJournalEntry" },
+      "description": "User investment journal entries"
+    },
+    "/users/{userId}/investmentTheses/{thesisId}": {
+      "schema": { "$ref": "#/entities/InvestmentThesisEntry" },
+      "description": "User structured investment theses"
+    },
+    "/users/{userId}/investmentInsiderLogs/{logId}": {
+      "schema": { "$ref": "#/entities/InvestmentInsiderEntry" },
+      "description": "User tracked insider disclosures"
+    },
+    "/users/{userId}/investmentAcademyProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/InvestmentAcademyProgress" },
+      "description": "User Investor Academy progress"
+    },
     "/users/{userId}/dashboards/{dashboardId}/chart_drawings/{drawingDocId}": {
       "schema": { "$ref": "#/entities/ChartDrawing" },
       "description": "User chart analysis drawings isolated by user, dashboard and symbol"
@@ -369,9 +833,33 @@
       "schema": { "$ref": "#/entities/Arena" },
       "description": "Competition arenas"
     },
+    "/arena_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ArenaInvite" },
+      "description": "Exact-match competition invite code lookup index"
+    },
     "/arenas/{arenaId}/shared_trades/{tradeId}": {
       "schema": { "$ref": "#/entities/CompetitionTrade" },
       "description": "Competition shared trade projections"
+    },
+    "/arenas/{arenaId}/notification_prefs/{userId}": {
+      "schema": { "$ref": "#/entities/CompetitionNotificationPreference" },
+      "description": "Per-participant opt-in notification preferences for a competition"
+    },
+    "/arenas/{arenaId}/daily_drawdown_snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/DailyDrawdownSnapshot" },
+      "description": "Idempotent per-participant per-day competition daily drawdown snapshots"
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Unified platform notifications scoped to user"
+    },
+    "/users/{userId}/competition_notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/CompetitionNotification" },
+      "description": "Recipient-isolated competition activity notifications"
+    },
+    "/users/{userId}/winner_acknowledgments/{eventId}": {
+      "schema": { "$ref": "#/entities/WinnerAcknowledgment" },
+      "description": "Per-user one-time winner celebration acknowledgment records"
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
@@ -388,6 +876,10 @@
     "/users/{userId}/profile/{profileId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "User profile details and preferences"
+    },
+    "/users/{userId}/public_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII public display name and avatar URL for competition participant rendering"
     },
     "/users/{userId}/dashboards/{dashboardId}": {
       "schema": { "$ref": "#/entities/Dashboard" },

@@ -67,38 +67,80 @@ export function TraderDetailModal({
   const startingBalance = arena.startingCapital || arena.startingBalance || 5000;
   const currency = arena.currency || 'USD';
 
-  // STRICT COMPETITION DATA ONLY: Filter trades strictly by this member & competition
+  // STRICT COMPETITION DATA ONLY: Filter trades strictly by this member, competition, and closed eligibility
   const memberTrades = trades
-    .filter((t) => t.userId === member.userId)
-    .sort((a, b) => (a.date || 0) - (b.date || 0));
+    .filter((t) => {
+      if (!t || t.userId !== member.userId) return false;
+      const anyT = t as any;
+      if (
+        anyT.isDeleted === true ||
+        (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)
+      ) {
+        return false;
+      }
+      const tCompId = anyT.competitionId || t.arenaId;
+      if (tCompId && arena.id && tCompId !== arena.id) return false;
+      const statusStr = String(t.status || 'Normal').toLowerCase();
+      const resultStr = String(t.result || '').toUpperCase();
+      if (
+        statusStr === 'deleted' ||
+        statusStr === 'invalidated' ||
+        statusStr === 'disputed' ||
+        statusStr === 'needs review' ||
+        statusStr === 'rejected' ||
+        statusStr === 'cancelled' ||
+        statusStr === 'canceled' ||
+        statusStr === 'draft' ||
+        statusStr === 'open' ||
+        resultStr === 'DELETED' ||
+        resultStr === 'PENDING'
+      ) {
+        return false;
+      }
+      const rawPnl =
+        anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+          ? anyT.realizedNetPnl
+          : t.pnl;
+      return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
+    })
+    .sort((a, b) => (a.date || a.createdAt || 0) - (b.date || b.createdAt || 0));
+
+  const getPnl = (t: CompetitionTrade) => {
+    const anyT = t as any;
+    return Number(
+      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+        ? anyT.realizedNetPnl
+        : t.pnl
+    );
+  };
 
   // Compute Competition Performance Metrics
   const totalTrades = memberTrades.length;
-  const winningTrades = memberTrades.filter((t) => t.result === 'WIN').length;
-  const losingTrades = memberTrades.filter((t) => t.result === 'LOSS').length;
-  const breakEvenTrades = memberTrades.filter((t) => t.result === 'BE').length;
+  const winningTrades = memberTrades.filter((t) => getPnl(t) > 0).length;
+  const losingTrades = memberTrades.filter((t) => getPnl(t) < 0).length;
+  const breakEvenTrades = memberTrades.filter((t) => getPnl(t) === 0).length;
 
-  const winRate = totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 100) : (member.stats?.winRate || 0);
+  const winRate = totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 100) : 0;
 
   // Net P&L
-  const netPnl = memberTrades.reduce((acc, t) => acc + (t.pnl || 0), 0);
+  const netPnl = memberTrades.reduce((acc, t) => acc + getPnl(t), 0);
   const currentEquity = startingBalance + netPnl;
   const returnPercent = startingBalance > 0 ? (netPnl / startingBalance) * 100 : 0;
 
   // Average R
-  const validRTrades = memberTrades.filter((t) => t.rMultiple !== undefined);
+  const validRTrades = memberTrades.filter((t) => Number.isFinite(Number(t.rMultiple)));
   const avgR = validRTrades.length > 0
-    ? Number((validRTrades.reduce((acc, t) => acc + (t.rMultiple || 0), 0) / validRTrades.length).toFixed(2))
-    : member.stats?.avgR || 0;
+    ? Number((validRTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0) / validRTrades.length).toFixed(2))
+    : 0;
 
   // Profit Factor
   const grossProfit = memberTrades
-    .filter((t) => (t.pnl || 0) > 0)
-    .reduce((acc, t) => acc + (t.pnl || 0), 0);
+    .filter((t) => getPnl(t) > 0)
+    .reduce((acc, t) => acc + getPnl(t), 0);
   const grossLoss = Math.abs(
     memberTrades
-      .filter((t) => (t.pnl || 0) < 0)
-      .reduce((acc, t) => acc + (t.pnl || 0), 0)
+      .filter((t) => getPnl(t) < 0)
+      .reduce((acc, t) => acc + getPnl(t), 0)
   );
   const profitFactor = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? '∞' : '-');
 
@@ -397,14 +439,14 @@ export function TraderDetailModal({
                           if (active && payload && payload.length) {
                             const d = payload[0].payload;
                             return (
-                              <div className="p-3 rounded-xl bg-slate-900 text-white text-xs border border-slate-700 shadow-xl space-y-1">
-                                <div className="font-bold text-indigo-300">{d.step}: {d.market}</div>
-                                <div>Date: <span className="text-slate-300">{d.date}</span></div>
-                                <div>P&L: <span className={d.tradePnl >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                              <div className="p-3 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs border border-slate-200 dark:border-slate-700 shadow-xl space-y-1">
+                                <div className="font-bold text-indigo-600 dark:text-indigo-300">{d.step}: {d.market}</div>
+                                <div>Date: <span className="text-slate-600 dark:text-slate-300">{d.date}</span></div>
+                                <div>P&L: <span className={d.tradePnl >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-600 dark:text-rose-400 font-bold'}>
                                   {d.tradePnl >= 0 ? `+$${d.tradePnl.toLocaleString()}` : `-$${Math.abs(d.tradePnl).toLocaleString()}`}
                                 </span></div>
-                                <div className="pt-1 border-t border-slate-800 font-semibold">
-                                  Equity: <span className="text-white">${d.equity.toLocaleString()}</span>
+                                <div className="pt-1 border-t border-slate-200 dark:border-slate-800 font-semibold">
+                                  Equity: <span className="text-slate-900 dark:text-white">${d.equity.toLocaleString()}</span>
                                 </div>
                               </div>
                             );

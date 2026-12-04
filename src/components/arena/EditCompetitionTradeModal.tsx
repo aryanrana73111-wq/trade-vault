@@ -3,7 +3,8 @@ import { Arena, Direction, Result, CompetitionTrade } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
-import { updateCompetitionTrade } from '@/lib/arenaService';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { updateCompetitionTrade, deleteExecutedCompetitionTrade } from '@/lib/arenaService';
 import { MarketSelector } from '@/components/common/MarketSelector';
 import { format } from 'date-fns';
 import {
@@ -28,6 +29,7 @@ interface EditCompetitionTradeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onTradeUpdated: (updatedTrade: CompetitionTrade) => void;
+  onTradeDeleted?: (tradeId: string) => void;
 }
 
 export function EditCompetitionTradeModal({
@@ -35,7 +37,8 @@ export function EditCompetitionTradeModal({
   arena,
   isOpen,
   onClose,
-  onTradeUpdated
+  onTradeUpdated,
+  onTradeDeleted
 }: EditCompetitionTradeModalProps) {
   const { user } = useAuth();
 
@@ -61,7 +64,10 @@ export function EditCompetitionTradeModal({
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showConfirmEndTrade, setShowConfirmEndTrade] = useState(false);
+  const [showConfirmDeleteTrade, setShowConfirmDeleteTrade] = useState(false);
 
   const tradeDateStr = trade.date
     ? format(new Date(trade.date), 'yyyy-MM-dd')
@@ -155,7 +161,7 @@ export function EditCompetitionTradeModal({
       defaultPnl = (riskAmt * rr).toFixed(2);
     } else if (newResult === 'LOSS') {
       defaultPnl = (-riskAmt).toFixed(2);
-    } else if (newResult === 'BREAK EVEN') {
+    } else if (newResult === 'BREAK EVEN' || newResult === 'PENDING') {
       defaultPnl = '0';
     }
 
@@ -182,6 +188,9 @@ export function EditCompetitionTradeModal({
     }
   };
 
+  const isClosingPendingTrade =
+    !isMT5Trade && trade.result === 'PENDING' && formData.result !== 'PENDING';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -195,9 +204,7 @@ export function EditCompetitionTradeModal({
 
     const entry = parseFloat(formData.entry);
     const stopLoss = parseFloat(formData.stopLoss);
-    const takeProfit = parseFloat(formData.takeProfit);
     const riskAmt = parseFloat(formData.riskAmount);
-    let pnl = parseFloat(formData.pnl);
 
     if (isNaN(entry) || entry <= 0) {
       setErrorMessage('Please enter a valid positive Entry price.');
@@ -212,13 +219,31 @@ export function EditCompetitionTradeModal({
       return;
     }
 
-    // Client-side rule check: Maximum Risk Per Trade
     if (maxRiskAllowedDollars !== null && maxRiskAllowedDollars > 0 && riskAmt > maxRiskAllowedDollars) {
       setErrorMessage(`Trade risk ($${riskAmt}) exceeds competition limit of $${maxRiskAllowedDollars}.00. Please reduce your risk.`);
       return;
     }
 
-    if (isNaN(pnl)) {
+    if (isClosingPendingTrade) {
+      setShowConfirmEndTrade(true);
+      return;
+    }
+
+    await executeUpdateTrade();
+  };
+
+  const executeUpdateTrade = async () => {
+    if (!user) return;
+
+    const entry = parseFloat(formData.entry);
+    const stopLoss = parseFloat(formData.stopLoss);
+    const takeProfit = parseFloat(formData.takeProfit);
+    const riskAmt = parseFloat(formData.riskAmount);
+    let pnl = parseFloat(formData.pnl);
+
+    if (formData.result === 'PENDING') {
+      pnl = 0;
+    } else if (isNaN(pnl)) {
       if (formData.result === 'WIN') {
         const rr = calculatedMetrics.rrRatio > 0 ? calculatedMetrics.rrRatio : 2;
         pnl = riskAmt * rr;
@@ -271,24 +296,57 @@ export function EditCompetitionTradeModal({
         syncToPersonalJournal
       });
 
+      setShowConfirmEndTrade(false);
       onTradeUpdated(updatedTrade);
       onClose();
     } catch (err: any) {
       console.error('Failed to update trade:', err);
       const raw = err.message || '';
-      if (raw.includes('TRADE_REJECTED')) {
-        setErrorMessage(raw.replace('TRADE_REJECTED: ', ''));
-      } else if (raw.includes('COMPETITION_PARTICIPANT_DISQUALIFIED')) {
-        setErrorMessage(raw.replace('COMPETITION_PARTICIPANT_DISQUALIFIED: ', ''));
-      } else {
-        setErrorMessage(raw || 'Failed to update trade.');
-      }
+      const friendly = raw.includes('TRADE_REJECTED')
+        ? raw.replace('TRADE_REJECTED: ', '')
+        : raw.includes('COMPETITION_PARTICIPANT_DISQUALIFIED')
+        ? raw.replace('COMPETITION_PARTICIPANT_DISQUALIFIED: ', '')
+        : raw || 'Failed to update trade.';
+      setErrorMessage(friendly);
+      throw new Error(friendly);
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const executeDeleteTrade = async () => {
+    if (!user || isDeleting) return;
+    setIsDeleting(true);
+    setErrorMessage(null);
+    try {
+      await deleteExecutedCompetitionTrade(arena.id, trade.id);
+      setShowConfirmDeleteTrade(false);
+      onTradeDeleted?.(trade.id);
+      onClose();
+    } catch (err: any) {
+      const msg = err.message || 'Failed to delete trade.';
+      setErrorMessage(msg);
+      throw new Error(msg);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (!isOpen) return null;
+
+  const isCompetitionLocked = Boolean(
+    arena.state === 'ENDED' ||
+    arena.state === 'ARCHIVED' ||
+    arena.status === 'completed' ||
+    arena.status === 'closed'
+  );
+  const canDeleteTrade = Boolean(
+    user &&
+    user.uid === trade.userId &&
+    !isMT5Trade &&
+    !isDisqualified &&
+    !isCompetitionLocked
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -302,7 +360,7 @@ export function EditCompetitionTradeModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                Edit Competition Trade
+                Edit Tradebook
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 Update record in <span className="font-semibold text-slate-700 dark:text-slate-300">{arena.name}</span>
@@ -557,7 +615,7 @@ export function EditCompetitionTradeModal({
           {/* 4. Result & Profit/Loss */}
           <div className="space-y-2">
             <Label className="text-xs">Outcome / Result *</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 disabled={isMT5Trade}
@@ -599,6 +657,20 @@ export function EditCompetitionTradeModal({
                 }`}
               >
                 BREAK EVEN
+              </button>
+              <button
+                type="button"
+                disabled={isMT5Trade}
+                onClick={() => handleResultChange('PENDING')}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border-2 ${
+                  isMT5Trade ? 'cursor-not-allowed opacity-80 ' : ''
+                }${
+                  formData.result === 'PENDING'
+                    ? 'border-amber-600 bg-amber-600 text-white shadow-sm'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-400'
+                }`}
+              >
+                OPEN / PENDING
               </button>
             </div>
 
@@ -757,21 +829,43 @@ export function EditCompetitionTradeModal({
             <span>Sync changes to my private Personal Journal</span>
           </label>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting || isDisqualified}
-              className={`${
-                isDisqualified
-                  ? 'bg-slate-400 dark:bg-slate-700 text-slate-200 cursor-not-allowed'
-                  : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]'
-              } min-w-[140px] font-bold`}
-            >
-              {isSubmitting ? 'Updating...' : isDisqualified ? 'Locked (Disqualified)' : 'Save Trade Edits 💾'}
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              {canDeleteTrade && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowConfirmDeleteTrade(true)}
+                  disabled={isSubmitting || isDeleting}
+                  className="text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5 text-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Executed Trade
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting || isDeleting}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting || isDeleting || isDisqualified}
+                className={`${
+                  isDisqualified
+                    ? 'bg-slate-400 dark:bg-slate-700 text-slate-200 cursor-not-allowed'
+                    : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]'
+                } min-w-[140px] font-bold`}
+              >
+                {isSubmitting
+                  ? 'Updating...'
+                  : isDisqualified
+                  ? 'Locked (Disqualified)'
+                  : isClosingPendingTrade
+                  ? 'End Trade & Save'
+                  : 'Save Trade Edits'}
+              </Button>
+            </div>
           </div>
         </form>
       </div>
@@ -782,23 +876,23 @@ export function EditCompetitionTradeModal({
           onClick={() => setPreviewImage(null)}
         >
           <div
-            className="max-w-4xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
+            className="max-w-4xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-white flex items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Camera className="w-4 h-4 text-[var(--accent)]" />
                 {previewImage.title}
               </span>
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-[75vh]">
+            <div className="rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center max-h-[75vh]">
               <img
                 src={previewImage.url}
                 alt={previewImage.title}
@@ -808,6 +902,45 @@ export function EditCompetitionTradeModal({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={showConfirmEndTrade}
+        onClose={() => setShowConfirmEndTrade(false)}
+        onConfirm={executeUpdateTrade}
+        title="End this trade?"
+        description="Closing this open trade will lock in its realized result and recalculate competition standings and trading days."
+        confirmLabel="End Trade"
+        variant="warning"
+        isLoading={isSubmitting}
+        details={[
+          { label: 'Market', value: `${formData.market} (${formData.direction})` },
+          { label: 'Final Result', value: formData.result },
+          {
+            label: 'Realized P&L',
+            value: `${Number(formData.pnl || 0) >= 0 ? '+' : ''}$${Number(formData.pnl || 0).toFixed(2)}`
+          }
+        ]}
+      />
+
+      <ConfirmDialog
+        isOpen={showConfirmDeleteTrade}
+        onClose={() => {
+          if (!isDeleting) setShowConfirmDeleteTrade(false);
+        }}
+        onConfirm={executeDeleteTrade}
+        title="Delete Executed Trade?"
+        description="Are you sure you want to delete this executed trade from the competition? Your competition performance, leaderboard, drawdown, and trading-day statistics will be recalculated."
+        confirmLabel="Delete Trade"
+        variant="danger"
+        isLoading={isDeleting}
+        details={[
+          { label: 'Market', value: `${trade.market} (${trade.direction})` },
+          { label: 'Result', value: trade.result || 'N/A' },
+          {
+            label: 'P&L',
+            value: `${(trade.pnl || 0) >= 0 ? '+' : ''}$${(trade.pnl || 0).toFixed(2)}`
+          }
+        ]}
+      />
     </div>
   );
 }

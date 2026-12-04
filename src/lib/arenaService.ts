@@ -10,7 +10,10 @@ import {
   query,
   where,
   writeBatch,
-  deleteField
+  deleteField,
+  arrayUnion,
+  runTransaction,
+  serverTimestamp
 } from 'firebase/firestore';
 import {
   Arena,
@@ -40,10 +43,16 @@ import {
   RuleEnforcement,
   RuleHistoryEntry,
   TieBreakRule,
-  CompetitionVisibility
+  CompetitionVisibility,
+  CompetitionImageMeta,
+  PrizePoolConfig,
+  PrizeFulfillmentStatus,
+  PrizePoolHistoryEntry,
+  VerifiedWinnerEvent
 } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 import { cleanUndefined } from '@/lib/utils';
+import { deleteCompetitionImage } from './competitionImageStorage';
 import {
   evaluateCompetitionRules,
   generateDefaultCompetitionRules,
@@ -51,6 +60,291 @@ import {
   calculatePercentageFromAmount,
   syncCapitalRulesToRuleArray
 } from './competitionRuleEngine';
+import {
+  calculateParticipantTradingDays,
+  computeMemberScoringMetric,
+  determineVerifiedWinner,
+  evaluateParticipantEligibility,
+  validateMinimumTradingDaysConfig
+} from './minimumTradingDays';
+import { dispatchCompetitionEvent } from './competitionNotificationService';
+
+function syncMinTradingDaysRuleToArray(
+  rules: CompetitionRule[],
+  arenaId: string,
+  hostId: string,
+  enabled: boolean,
+  requiredDays?: number
+): CompetitionRule[] {
+  const now = Date.now();
+  const safeDays = Math.max(1, Math.floor(Number(requiredDays) || 1));
+  const existingIdx = rules.findIndex((r) => r.type === 'MIN_TRADING_DAYS');
+
+  if (!enabled) {
+    if (existingIdx === -1) return rules;
+    return rules.map((r, idx) =>
+      idx === existingIdx ? { ...r, isActive: false, updatedAt: now } : r
+    );
+  }
+
+  if (existingIdx !== -1) {
+    return rules.map((r, idx) =>
+      idx === existingIdx
+        ? {
+            ...r,
+            name: 'Minimum Trading Days',
+            description: `Participants must trade on at least ${safeDays} distinct calendar day${safeDays === 1 ? '' : 's'} to be eligible to win.`,
+            limitValue: safeDays,
+            unit: 'days',
+            isActive: true,
+            updatedAt: now
+          }
+        : r
+    );
+  }
+
+  const newRule: CompetitionRule = {
+    id: `min_trading_days_${arenaId}`,
+    competitionId: arenaId,
+    type: 'MIN_TRADING_DAYS',
+    name: 'Minimum Trading Days',
+    description: `Participants must trade on at least ${safeDays} distinct calendar day${safeDays === 1 ? '' : 's'} to be eligible to win.`,
+    limitValue: safeDays,
+    unit: 'days',
+    severity: 'WARNING',
+    enforcement: 'AUTOMATIC',
+    isActive: true,
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    createdBy: hostId,
+    createdByName: 'Host',
+    history: []
+  };
+
+  return [...rules, newRule];
+}
+
+async function evaluateCompetitionServerAuthoritative(
+  arena: Arena,
+  members: ArenaMember[],
+  trades: CompetitionTrade[]
+) {
+  const localFallback = determineVerifiedWinner(arena, members, trades, Date.now());
+  try {
+    const resp = await fetch('/api/arena/evaluate-trading-days', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        arena,
+        members,
+        trades,
+        nowMs: Date.now()
+      })
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data?.winnerResolution) {
+        return {
+          ...localFallback,
+          ...data.winnerResolution,
+          evaluations: Array.isArray(data.winnerResolution.evaluations)
+            ? data.winnerResolution.evaluations
+            : localFallback.evaluations,
+          winner: data.winnerResolution.winner ?? localFallback.winner,
+        } as ReturnType<typeof determineVerifiedWinner>;
+      }
+    }
+  } catch {
+    // Graceful fallback to shared pure engine
+  }
+  return localFallback;
+}
+
+export async function resolveFreshParticipantAvatar(
+  uid: string,
+  fallbackUrl?: string
+): Promise<string | undefined> {
+  const safeFallback =
+    fallbackUrl && !fallbackUrl.startsWith('blob:') ? fallbackUrl : undefined;
+  if (!uid) return safeFallback;
+  try {
+    const pubSnap = await getDoc(doc(db, 'users', uid, 'public_profile', 'info'));
+    if (pubSnap.exists()) {
+      const data = pubSnap.data() as { avatarUrl?: string };
+      if (data?.avatarUrl && !data.avatarUrl.startsWith('blob:')) {
+        return data.avatarUrl;
+      }
+    }
+  } catch {
+    // Graceful fallback to member photoURL
+  }
+  return safeFallback;
+}
+
+export function buildVerifiedWinnerEvent(
+  arena: Arena,
+  winnerEval: NonNullable<ReturnType<typeof determineVerifiedWinner>['winner']>,
+  criterionSatisfied: string,
+  now: number,
+  verifiedBy: 'system' | 'host' = 'system',
+  resolvedAvatar?: string,
+  allEvaluations?: ReturnType<typeof determineVerifiedWinner>['evaluations']
+): VerifiedWinnerEvent {
+  const formattedReturn = `${winnerEval.returnPct >= 0 ? '+' : ''}${winnerEval.returnPct.toFixed(2)}%`;
+  const prizeImageUrl =
+    arena.prizePool?.enabled &&
+    arena.prizePool?.imageUrl &&
+    !arena.prizePool.imageUrl.startsWith('blob:')
+      ? arena.prizePool.imageUrl
+      : undefined;
+  const prizeImageStoragePath =
+    arena.prizePool?.enabled && arena.prizePool?.imageStoragePath
+      ? arena.prizePool.imageStoragePath
+      : undefined;
+
+  const configuredWinners = Math.max(1, Number(arena.prizePool?.winnerCount || 1));
+  const eligibleOthers = (allEvaluations || [])
+    .filter((ev) => ev.isEligibleForWin && ev.userId !== winnerEval.userId)
+    .slice(0, configuredWinners > 1 ? configuredWinners - 1 : 0)
+    .map((ev, idx) => ({
+      userId: ev.userId,
+      userName: ev.member.displayName || 'Trader',
+      avatar:
+        ev.member.photoURL && !ev.member.photoURL.startsWith('blob:')
+          ? ev.member.photoURL
+          : undefined,
+      rank: idx + 2,
+      returnPct: Number(ev.returnPct.toFixed(2)),
+      netPnl: ev.netPnl,
+      totalR: ev.totalR,
+      prizeLabel: arena.prizePool?.rankAllocation?.find((r) => r.rank === idx + 2)?.reward,
+    }));
+
+  const primaryAvatar =
+    resolvedAvatar && !resolvedAvatar.startsWith('blob:')
+      ? resolvedAvatar
+      : winnerEval.member.photoURL && !winnerEval.member.photoURL.startsWith('blob:')
+      ? winnerEval.member.photoURL
+      : undefined;
+
+  return {
+    eventId: `winner_${arena.id}_${winnerEval.userId}`,
+    competitionId: arena.id,
+    competitionName: arena.name,
+    winnerUserId: winnerEval.userId,
+    winnerName: winnerEval.member.displayName || 'Trader',
+    winnerAvatar: primaryAvatar,
+    officialRank: 1,
+    ...(eligibleOthers.length > 0 ? { additionalWinners: eligibleOthers } : {}),
+    verifiedResultLabel: formattedReturn,
+    finalizedAt: now,
+    winningCriteria: arena.winningCriteria || 'Profit Target',
+    criteriaSatisfied: criterionSatisfied,
+    netPnl: winnerEval.netPnl,
+    returnPct: Number(winnerEval.returnPct.toFixed(2)),
+    totalR: winnerEval.totalR,
+    completedTradingDays: winnerEval.tradingDays.completedTradingDays,
+    requiredTradingDays: winnerEval.tradingDays.requiredTradingDays,
+    prizeTitle: arena.prizePool?.enabled ? arena.prizePool.title : undefined,
+    prizeSummary: arena.prizePool?.enabled ? arena.prizePool.description : undefined,
+    prizeImageUrl,
+    prizeImageStoragePath,
+    verifiedBy,
+  };
+}
+
+/**
+ * Automatically evaluates & persists Verified Winner + ENDED status when a competition's
+ * endDate has passed and no winnerEvent has been declared yet (covers Highest Return at Competition End
+ * and expired Profit Target competitions when loaded later by any participant).
+ */
+export async function finalizeExpiredCompetitionIfNeeded(
+  arena: Arena,
+  allTrades: CompetitionTrade[]
+): Promise<VerifiedWinnerEvent | null> {
+  const now = Date.now();
+  if (!arena?.id || !arena.endDate || arena.endDate > now) return arena?.winnerEvent || null;
+  if (arena.state === 'ARCHIVED' || arena.state === 'CANCELLED') return arena.winnerEvent || null;
+  if (arena.winnerEvent && arena.state === 'ENDED') return arena.winnerEvent;
+
+  const membersList = Object.values(arena.members || {}).filter((m) => m && m.status === 'accepted');
+  if (membersList.length === 0) return arena.winnerEvent || null;
+
+  const endedPreview: Arena = {
+    ...arena,
+    state: 'ENDED',
+    status: 'completed',
+  };
+  const resolution = await evaluateCompetitionServerAuthoritative(endedPreview, membersList, allTrades);
+
+  const memberUpdates: Record<string, any> = {};
+  for (const evalItem of resolution.evaluations || []) {
+    memberUpdates[`members.${evalItem.userId}.completedTradingDays`] = evalItem.tradingDays.completedTradingDays;
+    memberUpdates[`members.${evalItem.userId}.qualifyingTradingDates`] = evalItem.tradingDays.qualifyingTradingDates;
+    memberUpdates[`members.${evalItem.userId}.tradingDaysStatus`] = evalItem.tradingDays.status;
+    memberUpdates[`members.${evalItem.userId}.eligibilityStatus`] = evalItem.eligibilityStatus;
+  }
+
+  let verifiedWinnerEvent: VerifiedWinnerEvent | undefined = arena.winnerEvent;
+  if (!verifiedWinnerEvent && resolution.hasFinalWinner && resolution.winner && resolution.winner.isEligibleForWin) {
+    const freshAvatar = await resolveFreshParticipantAvatar(
+      resolution.winner.userId,
+      resolution.winner.member.photoURL
+    );
+    verifiedWinnerEvent = buildVerifiedWinnerEvent(
+      arena,
+      resolution.winner,
+      resolution.criterionSatisfied,
+      now,
+      'system',
+      freshAvatar,
+      resolution.evaluations
+    );
+  }
+
+  try {
+    const arenaRef = doc(db, 'arenas', arena.id);
+    await updateDoc(
+      arenaRef,
+      cleanUndefined({
+        ...memberUpdates,
+        state: 'ENDED',
+        status: 'completed',
+        ...(verifiedWinnerEvent ? { winnerEvent: verifiedWinnerEvent } : {}),
+        updatedAt: now,
+      })
+    );
+
+    if (verifiedWinnerEvent && !arena.winnerEvent) {
+      const callerUid = auth.currentUser?.uid || verifiedWinnerEvent.winnerUserId;
+      dispatchCompetitionEvent({
+        eventId: verifiedWinnerEvent.eventId,
+        arena,
+        actorUid: callerUid,
+        actorName: verifiedWinnerEvent.winnerName,
+        type: 'FINAL_WINNER',
+        title: 'Official Competition Winner Declared!',
+        message: `${verifiedWinnerEvent.winnerName} won ${arena.name} (${verifiedWinnerEvent.criteriaSatisfied}).`,
+        link: `/competitions/${arena.id}/overview`,
+        winnerName: verifiedWinnerEvent.winnerName,
+        verifiedResult: verifiedWinnerEvent.verifiedResultLabel,
+        prizeSummary: verifiedWinnerEvent.prizeTitle
+          ? `${verifiedWinnerEvent.prizeTitle}${verifiedWinnerEvent.prizeSummary ? ` — ${verifiedWinnerEvent.prizeSummary}` : ''}`
+          : undefined,
+        criteriaSatisfied: verifiedWinnerEvent.criteriaSatisfied,
+        metadata: {
+          winnerUserId: verifiedWinnerEvent.winnerUserId,
+          winnerName: verifiedWinnerEvent.winnerName,
+        },
+      }).catch(() => {});
+    }
+  } catch {
+    // Non-fatal if caller lacks write privileges (e.g. guest public viewer)
+  }
+
+  return verifiedWinnerEvent || null;
+}
 
 // In-memory rate limiting tracker to prevent brute-force 4-digit code guessing
 const joinAttempts: Record<string, { count: number; lastAttempt: number }> = {};
@@ -107,13 +401,12 @@ export async function generateUniqueFourDigitCode(): Promise<string> {
   for (let i = 0; i < maxAttempts; i++) {
     const candidate = generateFourDigitCode();
     try {
-      const q = query(collection(db, 'arenas'), where('code', '==', candidate));
-      const snap = await getDocs(q);
-      const isCollision = snap.docs.some(doc => {
-        const a = doc.data() as Arena;
-        return a.status !== 'completed' && a.status !== 'closed';
-      });
-      if (!isCollision) {
+      const inviteSnap = await getDoc(doc(db, 'arena_invites', candidate));
+      if (!inviteSnap.exists()) {
+        return candidate;
+      }
+      const existing = inviteSnap.data() as any;
+      if (existing.status === 'completed' || existing.status === 'closed' || existing.state === 'ENDED') {
         return candidate;
       }
     } catch {
@@ -121,6 +414,34 @@ export async function generateUniqueFourDigitCode(): Promise<string> {
     }
   }
   return generateFourDigitCode();
+}
+
+export async function syncArenaInviteIndex(arena: Pick<Arena, 'id' | 'code' | 'ownerId' | 'name' | 'visibility' | 'status' | 'state' | 'endDate' | 'maxMembers'>): Promise<void> {
+  const currentUid = auth.currentUser?.uid;
+  if (!arena?.id || !arena?.code) return;
+  if (currentUid && arena.ownerId !== currentUid) return;
+  const cleanCode = arena.code.trim().toUpperCase();
+  if (!cleanCode) return;
+  try {
+    await setDoc(
+      doc(db, 'arena_invites', cleanCode),
+      cleanUndefined({
+        arenaId: arena.id,
+        code: cleanCode,
+        ownerId: arena.ownerId,
+        name: arena.name,
+        visibility: arena.visibility === 'public' ? 'public' : 'private',
+        status: arena.status,
+        state: arena.state,
+        endDate: arena.endDate,
+        maxMembers: arena.maxMembers,
+        updatedAt: Date.now(),
+      }),
+      { merge: true }
+    );
+  } catch {
+    // Non-fatal index sync notice
+  }
 }
 
 export function generateArenaCode(): string {
@@ -154,10 +475,14 @@ export function createInitialParticipantStats(): ParticipantStats {
 }
 
 export interface CreateCompetitionParams {
+  id?: string;
   ownerId: string;
   name: string;
   description?: string;
   visibility?: CompetitionVisibility;
+  posterUrl?: string;
+  posterStoragePath?: string;
+  posterMeta?: CompetitionImageMeta;
   durationDays: number;
   startDate?: number;
   endDate?: number;
@@ -189,6 +514,9 @@ export interface CreateCompetitionParams {
   maxMembers?: number;
   minTrades?: number;
   maxTrades?: number;
+  minTradingDaysEnabled?: boolean;
+  minTradingDays?: number;
+  prizePool?: PrizePoolConfig;
   allowedMarkets?: string[];
   allowedStrategies?: string[];
   allowedSessions?: string[];
@@ -221,7 +549,7 @@ export async function createArena(
 }
 
 export async function createCompetition(params: CreateCompetitionParams): Promise<Arena> {
-  const arenaRef = doc(collection(db, 'arenas'));
+  const arenaRef = params.id ? doc(db, 'arenas', params.id) : doc(collection(db, 'arenas'));
   const now = Date.now();
   const startDate = params.startDate || now;
   const endDate = params.endDate || (startDate + params.durationDays * 24 * 60 * 60 * 1000);
@@ -287,6 +615,17 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
         : calculateCapitalPercentage(startingCapital, ddPct, currency))
     : undefined;
 
+  const minDaysEnabled = Boolean(params.minTradingDaysEnabled);
+  const minDaysCount = minDaysEnabled ? Math.floor(Number(params.minTradingDays) || 0) : undefined;
+  const minDaysError = validateMinimumTradingDaysConfig(
+    minDaysEnabled,
+    minDaysCount || 0,
+    params.durationDays
+  );
+  if (minDaysError) {
+    throw new Error(minDaysError);
+  }
+
   const baseRules = generateDefaultCompetitionRules(arenaRef.id, params.ownerId);
   let initialRules = syncCapitalRulesToRuleArray(baseRules, arenaRef.id, params.ownerId, {
     startingCapital,
@@ -305,6 +644,7 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
       'PROFIT_TARGET',
       'MAX_DRAWDOWN',
       ...(ddEnabled ? (['MAX_DAILY_LOSS'] as CompetitionRuleType[]) : []),
+      ...(minDaysEnabled ? (['MIN_TRADING_DAYS'] as CompetitionRuleType[]) : []),
       ...params.supportedRuleTypes
     ]);
     initialRules = initialRules.map((r) => ({
@@ -313,13 +653,50 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
     }));
   }
 
+  initialRules = syncMinTradingDaysRuleToArray(
+    initialRules,
+    arenaRef.id,
+    params.ownerId,
+    minDaysEnabled,
+    minDaysCount
+  );
+
+  const normalizedPrizePool: PrizePoolConfig | undefined = params.prizePool
+    ? {
+        ...params.prizePool,
+        enabled: Boolean(params.prizePool.enabled),
+        fulfillmentStatus: params.prizePool.fulfillmentStatus || 'pending',
+        version: 1,
+        updatedAt: now,
+        updatedBy: params.ownerId,
+        history: params.prizePool.enabled
+          ? [
+              {
+                version: 1,
+                changedBy: params.ownerId,
+                changedByName: params.ownerDisplayName || 'Host',
+                timestamp: now,
+                summary: `Configured prize pool: ${params.prizePool.title || params.prizePool.prizeType}`,
+                newTitle: params.prizePool.title
+              }
+            ]
+          : []
+      }
+    : undefined;
+
   const code = await generateUniqueFourDigitCode();
+
+  const safePosterUrl = params.posterUrl && !params.posterUrl.startsWith('blob:') ? params.posterUrl : undefined;
 
   const arena: Arena = {
     id: arenaRef.id,
     name: params.name,
     description: params.description || '',
     visibility: params.visibility || 'private',
+    posterUrl: safePosterUrl,
+    posterStoragePath: safePosterUrl ? params.posterStoragePath : undefined,
+    posterMeta: safePosterUrl ? params.posterMeta : undefined,
+    posterImageVersion: safePosterUrl ? (params.posterMeta?.imageVersion || 1) : undefined,
     code,
     ownerId: params.ownerId,
     createdAt: now,
@@ -357,6 +734,9 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
     maxMembers: params.maxMembers,
     minTrades: params.minTrades || 3,
     maxTrades: params.maxTrades,
+    minTradingDaysEnabled: minDaysEnabled,
+    minTradingDays: minDaysEnabled ? minDaysCount : undefined,
+    prizePool: normalizedPrizePool,
     allowedMarkets: params.allowedMarkets || [],
     allowedStrategies: params.allowedStrategies || [],
     allowedSessions: params.allowedSessions || [],
@@ -386,7 +766,7 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
         userId: params.ownerId,
         userName: params.ownerDisplayName || 'Host',
         action: 'CREATED_COMPETITION',
-        details: `Created competition "${params.name}" (${currency} ${startingCapital}, Winning Criteria: ${params.winningCriteria || 'Profit Target'}, Scoring: ${params.scoringMode})`
+        details: `Created competition "${params.name}" (${currency} ${startingCapital}, Visibility: ${(params.visibility || 'private').toUpperCase()}, Winning Criteria: ${params.winningCriteria || 'Profit Target'}, Scoring: ${params.scoringMode})`
       }
     ],
     activities: [
@@ -413,11 +793,144 @@ export async function createCompetition(params: CreateCompetitionParams): Promis
   };
 
   await setDoc(arenaRef, cleanUndefined(arena));
+  await syncArenaInviteIndex(arena);
   return arena;
+}
+
+export async function updateCompetitionVisibility(
+  competitionId: string,
+  hostId: string,
+  visibility: CompetitionVisibility,
+  hostProfile?: { displayName?: string }
+): Promise<void> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostId) {
+    throw new Error('Only the competition host can change competition visibility.');
+  }
+
+  const hostName = hostProfile?.displayName || arena.members[hostId]?.displayName || 'Host';
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostName,
+    action: 'UPDATED_VISIBILITY',
+    details: `Changed competition visibility to ${visibility.toUpperCase()}.`
+  };
+  const activityEntry: CompetitionActivity = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostName,
+    type: 'system',
+    message: `Updated competition visibility to ${visibility === 'public' ? 'Public' : 'Private'}.`
+  };
+
+  await updateDoc(arenaRef, cleanUndefined({
+    visibility,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    activities: [activityEntry, ...(arena.activities || [])].slice(0, 50),
+    updatedAt: now
+  }));
+
+  await syncArenaInviteIndex({ ...arena, visibility });
+}
+
+export async function updateCompetitionPoster(
+  competitionId: string,
+  hostId: string,
+  poster: { posterUrl?: string; posterStoragePath?: string; posterMeta?: CompetitionImageMeta } | null,
+  hostProfile?: { displayName?: string }
+): Promise<void> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostId) {
+    throw new Error('Only the competition host can update the competition poster.');
+  }
+
+  const hostName = hostProfile?.displayName || arena.members[hostId]?.displayName || 'Host';
+  const previousPath = arena.posterStoragePath;
+
+  const nextPosterVersion = (arena.posterImageVersion || 0) + 1;
+  const updatePayload: Record<string, any> = {
+    updatedAt: now,
+    posterImageVersion: nextPosterVersion,
+    auditTrail: [
+      {
+        id: uuidv4(),
+        timestamp: now,
+        userId: hostId,
+        userName: hostName,
+        action: poster?.posterUrl ? 'UPDATED_POSTER' : 'REMOVED_POSTER',
+        details: poster?.posterUrl ? 'Updated competition poster image.' : 'Removed competition poster image.'
+      },
+      ...(arena.auditTrail || [])
+    ].slice(0, 100)
+  };
+
+  if (poster?.posterUrl && !poster.posterUrl.startsWith('blob:')) {
+    updatePayload.posterUrl = poster.posterUrl;
+    updatePayload.posterStoragePath = poster.posterStoragePath || deleteField();
+    updatePayload.posterMeta = poster.posterMeta
+      ? cleanUndefined({ ...poster.posterMeta, imageVersion: nextPosterVersion, kind: 'poster' })
+      : deleteField();
+  } else {
+    updatePayload.posterUrl = deleteField();
+    updatePayload.posterStoragePath = deleteField();
+    updatePayload.posterMeta = deleteField();
+  }
+
+  await updateDoc(arenaRef, updatePayload);
+
+  // Verify Firestore persistence succeeded before removing any replaced Storage object
+  const verifySnap = await getDoc(arenaRef).catch(() => null);
+  const committed = verifySnap?.exists() ? (verifySnap.data() as Arena) : null;
+  const expectedPath = poster?.posterUrl && !poster.posterUrl.startsWith('blob:') ? poster.posterStoragePath : undefined;
+  const persistenceVerified = Boolean(
+    committed &&
+      committed.posterStoragePath === expectedPath &&
+      committed.posterUrl === (poster?.posterUrl && !poster.posterUrl.startsWith('blob:') ? poster.posterUrl : undefined)
+  );
+
+  if (persistenceVerified && previousPath && previousPath !== poster?.posterStoragePath) {
+    deleteCompetitionImage(previousPath).catch(() => {});
+  }
 }
 
 export async function joinArena(userId: string, code: string, permissions: any, userProfile?: any) {
   return joinCompetition(userId, code, permissions, userProfile);
+}
+
+async function reportJoinAttemptToServer(code: string, userId: string, reportOutcome?: 'failed' | 'succeeded'): Promise<void> {
+  try {
+    const resp = await fetch('/api/arena/join-by-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, userId, ...(reportOutcome ? { reportOutcome } : {}) }),
+    });
+    if (!reportOutcome && resp.status === 429) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error || 'Too many invalid invite code attempts. Please wait before trying again.');
+    }
+    if (!reportOutcome && resp.status === 400) {
+      const data = await resp.json().catch(() => ({}));
+      throw new Error(data.error || 'Please enter a valid 4-digit competition invitation code.');
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('Too many invalid') || err?.message?.includes('valid 4-digit')) {
+      throw err;
+    }
+    // Fail-open if backend server is unreachable in offline/dev conditions; local checkJoinRateLimit still protects
+  }
 }
 
 export async function joinCompetition(userId: string, code: string, permissions: any, userProfile?: any) {
@@ -425,41 +938,100 @@ export async function joinCompetition(userId: string, code: string, permissions:
   checkJoinRateLimit(rateLimitKey);
 
   const cleanCode = code.trim().toUpperCase();
-  const q = query(collection(db, 'arenas'), where('code', '==', cleanCode));
-  const snapshot = await getDocs(q);
+  await reportJoinAttemptToServer(cleanCode, userId);
 
-  if (snapshot.empty) {
+  let targetArenaId: string | null = null;
+  let knownArena: Arena | null = null;
+
+  // 1. Primary secure lookup via /arena_invites/{code} (supports BOTH public and private competitions cleanly)
+  try {
+    const inviteSnap = await getDoc(doc(db, 'arena_invites', cleanCode));
+    if (inviteSnap.exists()) {
+      const invite = inviteSnap.data() as any;
+      if (
+        invite.status === 'completed' ||
+        invite.status === 'closed' ||
+        invite.state === 'ENDED' ||
+        invite.state === 'CANCELLED' ||
+        (invite.endDate && invite.endDate < Date.now())
+      ) {
+        recordFailedJoinAttempt(rateLimitKey);
+        reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
+        throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
+      }
+      targetArenaId = invite.arenaId || null;
+    }
+  } catch (err: any) {
+    if (err?.message?.includes('already completed')) {
+      throw err;
+    }
+  }
+
+  // 2. Fallback discovery ONLY on public competitions when an older competition hasn't indexed arena_invites yet
+  if (!targetArenaId) {
+    try {
+      const q = query(
+        collection(db, 'arenas'),
+        where('code', '==', cleanCode),
+        where('visibility', '==', 'public')
+      );
+      const snapshot = await getDocs(q);
+      if (!snapshot.empty) {
+        const docSnap = snapshot.docs[0];
+        targetArenaId = docSnap.id;
+        knownArena = { ...(docSnap.data() as Arena), id: docSnap.id };
+      }
+    } catch {
+      // Non-fatal fallback notice
+    }
+  }
+
+  if (!targetArenaId) {
     recordFailedJoinAttempt(rateLimitKey);
+    reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
     throw new Error('Invalid competition invite code. Please check the 4-digit code and try again.');
   }
 
-  const arenaDoc = snapshot.docs[0];
-  const arena = arenaDoc.data() as Arena;
-
-  if (
-    arena.status === 'completed' || 
-    arena.status === 'closed' || 
-    arena.state === 'ENDED' || 
-    arena.state === 'CANCELLED' || 
-    (arena.endDate && arena.endDate < Date.now())
-  ) {
-    recordFailedJoinAttempt(rateLimitKey);
-    throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
+  // 3. Try reading arena if already visible (public or existing member), otherwise self-join directly on private arena
+  const arenaRef = doc(db, 'arenas', targetArenaId);
+  if (!knownArena) {
+    try {
+      const snap = await getDoc(arenaRef);
+      if (snap.exists()) {
+        knownArena = { ...(snap.data() as Arena), id: snap.id };
+      }
+    } catch {
+      // Expected for private competitions when caller is not yet a participant
+      knownArena = null;
+    }
   }
 
-  if (arena.members[userId] && arena.members[userId].status === 'accepted') {
-    throw new Error('You have already joined this competition.');
+  if (knownArena) {
+    if (
+      knownArena.status === 'completed' ||
+      knownArena.status === 'closed' ||
+      knownArena.state === 'ENDED' ||
+      knownArena.state === 'CANCELLED' ||
+      (knownArena.endDate && knownArena.endDate < Date.now())
+    ) {
+      recordFailedJoinAttempt(rateLimitKey);
+      reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
+      throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
+    }
+
+    if (knownArena.members?.[userId]?.status === 'accepted') {
+      throw new Error('You have already joined this competition.');
+    }
+
+    if (knownArena.maxMembers && (knownArena.memberIds?.length || 0) >= knownArena.maxMembers) {
+      throw new Error(`This competition is full (maximum ${knownArena.maxMembers} participants).`);
+    }
   }
 
-  if (arena.maxMembers && (arena.memberIds?.length || 0) >= arena.maxMembers) {
-    throw new Error(`This competition is full (maximum ${arena.maxMembers} participants).`);
-  }
-
-  recordSuccessfulJoinAttempt(rateLimitKey);
-
+  const now = Date.now();
   const member: ArenaMember = {
     userId,
-    joinedAt: Date.now(),
+    joinedAt: now,
     status: 'accepted',
     role: 'member',
     displayName: userProfile?.fullName || userProfile?.name || 'Trader',
@@ -474,36 +1046,68 @@ export async function joinCompetition(userId: string, code: string, permissions:
     },
     complianceStatus: 'ACTIVE',
     isDisqualified: false,
-    ruleVersionAccepted: arena.rulesVersion || 1,
-    ruleAcceptedAt: Date.now(),
+    ruleVersionAccepted: knownArena?.rulesVersion || 1,
+    ruleAcceptedAt: now,
     stats: createInitialParticipantStats()
   };
 
-  const updatedMemberIds = Array.from(new Set([...(arena.memberIds || []), userId]));
   const joinActivity: CompetitionActivity = {
     id: uuidv4(),
-    timestamp: Date.now(),
+    timestamp: now,
     userId,
     userName: member.displayName || 'Trader',
     type: 'system',
     message: `${member.displayName || 'A trader'} joined the competition.`
   };
 
-  const newActivities = [joinActivity, ...(arena.activities || [])].slice(0, 50);
+  await updateDoc(
+    arenaRef,
+    cleanUndefined({
+      [`members.${userId}`]: member,
+      memberIds: arrayUnion(userId),
+      activities: knownArena
+        ? [joinActivity, ...(knownArena.activities || [])].slice(0, 50)
+        : arrayUnion(joinActivity),
+      updatedAt: now
+    })
+  );
 
-  await updateDoc(arenaDoc.ref, cleanUndefined({
-    [`members.${userId}`]: member,
-    memberIds: updatedMemberIds,
-    activities: newActivities,
-    updatedAt: Date.now()
-  }));
+  recordSuccessfulJoinAttempt(rateLimitKey);
+  reportJoinAttemptToServer(cleanCode, userId, 'succeeded').catch(() => {});
 
-  return {
-    ...arena,
-    members: { ...arena.members, [userId]: member },
-    memberIds: updatedMemberIds,
-    activities: newActivities
-  };
+  // Now that userId is in memberIds, reading the arena succeeds for both public and private competitions
+  let updatedArena: Arena;
+  try {
+    const joinedSnap = await getDoc(arenaRef);
+    updatedArena = joinedSnap.exists()
+      ? ({ ...(joinedSnap.data() as Arena), id: joinedSnap.id })
+      : ({
+          ...(knownArena || ({} as Arena)),
+          id: targetArenaId,
+          members: { ...(knownArena?.members || {}), [userId]: member },
+          memberIds: Array.from(new Set([...(knownArena?.memberIds || []), userId])),
+        });
+  } catch {
+    updatedArena = {
+      ...(knownArena || ({} as Arena)),
+      id: targetArenaId,
+      members: { ...(knownArena?.members || {}), [userId]: member },
+      memberIds: Array.from(new Set([...(knownArena?.memberIds || []), userId])),
+    };
+  }
+
+  dispatchCompetitionEvent({
+    eventId: `join_${updatedArena.id}_${userId}_${member.joinedAt}`,
+    arena: updatedArena,
+    actorUid: userId,
+    actorName: member.displayName || 'Trader',
+    type: 'PARTICIPANT_JOINED',
+    title: 'New Participant Joined',
+    message: `${member.displayName || 'A trader'} joined ${updatedArena.name || 'the competition'}.`,
+    link: `/competitions/${updatedArena.id}/participants`
+  }).catch(() => {});
+
+  return updatedArena;
 }
 
 export function calculateParticipantStats(
@@ -517,7 +1121,45 @@ export function calculateParticipantStats(
     return stats;
   }
 
-  stats.tradeCount = trades.length;
+  const eligibleClosedTrades = trades.filter((t) => {
+    if (!t) return false;
+    const anyT = t as any;
+    if (
+      anyT.isDeleted === true ||
+      (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)
+    ) {
+      return false;
+    }
+    const statusStr = String(t.status || 'Normal').toLowerCase();
+    const resultStr = String(t.result || '').toUpperCase();
+    if (
+      statusStr === 'deleted' ||
+      statusStr === 'invalidated' ||
+      statusStr === 'disputed' ||
+      statusStr === 'needs review' ||
+      statusStr === 'rejected' ||
+      statusStr === 'cancelled' ||
+      statusStr === 'canceled' ||
+      statusStr === 'draft' ||
+      statusStr === 'open' ||
+      resultStr === 'DELETED' ||
+      resultStr === 'PENDING'
+    ) {
+      return false;
+    }
+    const rawPnl =
+      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+        ? anyT.realizedNetPnl
+        : t.pnl;
+    return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
+  });
+
+  if (eligibleClosedTrades.length === 0) {
+    stats.qualified = false;
+    return stats;
+  }
+
+  stats.tradeCount = eligibleClosedTrades.length;
   let totalPnl = 0;
   let totalR = 0;
   let grossWins = 0;
@@ -532,12 +1174,33 @@ export function calculateParticipantStats(
   let ruleCount = 0;
   let completedJournalCount = 0;
 
-  // Sort trades chronologically to compute streaks and drawdown correctly
-  const sortedTrades = [...trades].sort((a, b) => (a.date || a.createdAt) - (b.date || b.createdAt));
+  const getRealizationTs = (t: CompetitionTrade): number => {
+    const anyT = t as any;
+    const candidates = [anyT.closeTimeUtc, anyT.closeTime, anyT.exitTime, anyT.closedAt, t.date, t.createdAt];
+    for (const c of candidates) {
+      const n = Number(c);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+  };
+
+  // Sort trades chronologically by realization timestamp to compute streaks and drawdown accurately
+  const sortedTrades = [...eligibleClosedTrades].sort(
+    (a, b) => getRealizationTs(a) - getRealizationTs(b)
+  );
 
   sortedTrades.forEach((trade) => {
-    const pnl = Number(trade.pnl) || 0;
-    const r = Number(trade.rMultiple) || (pnl !== 0 && trade.riskAmount && trade.riskAmount > 0 ? pnl / trade.riskAmount : 0);
+    const anyT = trade as any;
+    const pnl = Number(
+      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+        ? anyT.realizedNetPnl
+        : trade.pnl
+    );
+    const r = Number.isFinite(Number(trade.rMultiple))
+      ? Number(trade.rMultiple)
+      : pnl !== 0 && trade.riskAmount && trade.riskAmount > 0
+      ? pnl / trade.riskAmount
+      : 0;
 
     totalPnl += pnl;
     totalR += r;
@@ -549,13 +1212,13 @@ export function calculateParticipantStats(
       stats.worstSingleLoss = pnl;
     }
 
-    if (trade.result === 'WIN' || pnl > 0) {
+    if (pnl > 0 || (pnl === 0 && trade.result === 'WIN')) {
       stats.winCount++;
       grossWins += pnl;
       totalWinR += r;
       currentStreak = currentStreak >= 0 ? currentStreak + 1 : 1;
       if (currentStreak > maxStreak) maxStreak = currentStreak;
-    } else if (trade.result === 'LOSS' || pnl < 0) {
+    } else if (pnl < 0 || (pnl === 0 && trade.result === 'LOSS')) {
       stats.lossCount++;
       grossLosses += Math.abs(pnl);
       totalLossR += Math.abs(r);
@@ -731,6 +1394,7 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
   const projection: CompetitionTrade = {
     id: projectionId,
     arenaId: competitionId,
+    competitionId: competitionId,
     originalTradeId: canonicalTradeId,
     userId,
     userDisplayName: permissions.profile ? (userDisplayName || member.displayName || 'Trader') : 'Anonymous Trader',
@@ -914,26 +1578,38 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
   if (activeDqViolation || (!ruleEvaluation.isCompliant && ruleEvaluation.firstDisqualifyingViolation)) {
     const dqViolation = (activeDqViolation || ruleEvaluation.firstDisqualifyingViolation)!;
     const dqBatch = writeBatch(db);
+    const breachDateKey = new Date(now).toISOString().slice(0, 10);
+    const deterministicBreachId = `dq_${competitionId}_${userId}_${dqViolation.ruleType}_${breachDateKey}`;
+    const breachResultStatus =
+      dqViolation.ruleType === 'MAX_DAILY_LOSS'
+        ? 'daily_loss_breached'
+        : dqViolation.ruleType === 'MAX_DRAWDOWN' || dqViolation.ruleType === 'MAX_TOTAL_LOSS'
+        ? 'maximum_loss_breached'
+        : 'disqualified';
+    const normalizedViolation = { ...dqViolation, id: deterministicBreachId };
 
     // Flag trade with violation metadata and save as evidence
     projection.hasViolation = true;
-    projection.violationRuleName = dqViolation.ruleName;
-    projection.violationSeverity = dqViolation.severity;
-    projection.violationDetails = dqViolation.details;
+    projection.violationRuleName = normalizedViolation.ruleName;
+    projection.violationSeverity = normalizedViolation.severity;
+    projection.violationDetails = normalizedViolation.details;
     dqBatch.set(projectionRef, cleanUndefined(projection));
 
-    // Write to dedicated immutable violation_log subcollection
-    const violationLogRef = doc(db, 'arenas', competitionId, 'violation_log', dqViolation.id);
-    dqBatch.set(violationLogRef, cleanUndefined(dqViolation));
+    // Write idempotently using deterministic breachEventId
+    const violationLogRef = doc(db, 'arenas', competitionId, 'violation_log', deterministicBreachId);
+    dqBatch.set(violationLogRef, cleanUndefined(normalizedViolation), { merge: true });
 
-    const updatedViolations = [dqViolation, ...(arena.violations || [])];
+    const existingViolationIds = new Set((arena.violations || []).map((v) => v.id));
+    const updatedViolations = existingViolationIds.has(deterministicBreachId)
+      ? (arena.violations || [])
+      : [normalizedViolation, ...(arena.violations || [])];
     const dqAuditEntry: AuditLog = {
       id: uuidv4(),
       timestamp: now,
       userId,
       userName: userDisplayName || member.displayName || 'Trader',
       action: 'DISQUALIFIED_RULE_VIOLATION',
-      details: `Disqualified: ${dqViolation.ruleName} (Limit: ${dqViolation.limitValue} ${dqViolation.unit}, Actual: ${dqViolation.actualValue} ${dqViolation.unit}) [Source: ${isMT5Trade ? 'MT5 Sync' : 'Manual Entry'}]`,
+      details: `Disqualified: ${normalizedViolation.ruleName} (Limit: ${normalizedViolation.limitValue} ${normalizedViolation.unit}, Actual: ${normalizedViolation.actualValue} ${normalizedViolation.unit}) [Source: ${isMT5Trade ? 'MT5 Sync' : 'Manual Entry'}]`,
       tradeId: canonicalTradeId,
       flagged: true
     };
@@ -943,23 +1619,26 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
       userId,
       userName: userDisplayName || member.displayName || 'Trader',
       type: 'dispute',
-      message: `Disqualified from competition: breached ${dqViolation.ruleName} limit (${isMT5Trade ? 'MT5 Auto-Sync' : 'Trade Entry'}).`
+      message: `Disqualified from competition: breached ${normalizedViolation.ruleName} limit (${isMT5Trade ? 'MT5 Auto-Sync' : 'Trade Entry'}).`
     };
 
     dqBatch.update(arenaDocRef, cleanUndefined({
       [`members.${userId}.isDisqualified`]: true,
       [`members.${userId}.complianceStatus`]: 'DISQUALIFIED',
+      [`members.${userId}.resultStatus`]: breachResultStatus,
       [`members.${userId}.disqualifiedAt`]: now,
-      [`members.${userId}.disqualificationReason`]: dqViolation.details || `Violated rule ${dqViolation.ruleName}`,
-      [`members.${userId}.disqualifiedRuleId`]: dqViolation.ruleId,
-      [`members.${userId}.disqualifiedRuleName`]: dqViolation.ruleName,
-      [`members.${userId}.disqualifiedActualValue`]: dqViolation.actualValue,
-      [`members.${userId}.disqualifiedLimitValue`]: dqViolation.limitValue,
+      [`members.${userId}.disqualificationReason`]: normalizedViolation.details || `Violated rule ${normalizedViolation.ruleName}`,
+      [`members.${userId}.disqualifiedRuleId`]: normalizedViolation.ruleId,
+      [`members.${userId}.disqualifiedRuleName`]: normalizedViolation.ruleName,
+      [`members.${userId}.disqualifiedRuleType`]: normalizedViolation.ruleType,
+      [`members.${userId}.disqualifiedActualValue`]: normalizedViolation.actualValue,
+      [`members.${userId}.disqualifiedLimitValue`]: normalizedViolation.limitValue,
+      [`members.${userId}.breachEventId`]: deterministicBreachId,
       [`members.${userId}.firstViolationAt`]: member.firstViolationAt || now,
-      [`members.${userId}.firstViolationRuleId`]: member.firstViolationRuleId || dqViolation.ruleId,
-      [`members.${userId}.firstViolationType`]: member.firstViolationType || dqViolation.ruleType,
-      [`members.${userId}.firstViolationValue`]: member.firstViolationValue || Number(dqViolation.actualValue) || 0,
-      [`members.${userId}.firstViolationLimit`]: member.firstViolationLimit || Number(dqViolation.limitValue) || 0,
+      [`members.${userId}.firstViolationRuleId`]: member.firstViolationRuleId || normalizedViolation.ruleId,
+      [`members.${userId}.firstViolationType`]: member.firstViolationType || normalizedViolation.ruleType,
+      [`members.${userId}.firstViolationValue`]: member.firstViolationValue || Number(normalizedViolation.actualValue) || 0,
+      [`members.${userId}.firstViolationLimit`]: member.firstViolationLimit || Number(normalizedViolation.limitValue) || 0,
       violations: updatedViolations,
       auditTrail: [dqAuditEntry, ...(arena.auditTrail || [])].slice(0, 100),
       activities: [dqActivityEntry, ...(arena.activities || [])].slice(0, 50),
@@ -968,14 +1647,40 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
 
     await dqBatch.commit();
 
+    dispatchCompetitionEvent({
+      eventId: deterministicBreachId,
+      arena,
+      actorUid: userId,
+      actorName: userDisplayName || member.displayName || 'Trader',
+      type: 'PARTICIPANT_DISQUALIFIED',
+      title: 'Participant Disqualified',
+      message: `${userDisplayName || member.displayName || 'Trader'} breached ${normalizedViolation.ruleName} and was disqualified.`,
+      link: `/competitions/${competitionId}/rules`,
+      affectedUid: userId,
+      notifyAffectedEvenIfOptedOut: true
+    }).catch(() => {});
+
     throw new Error(
-      `COMPETITION_PARTICIPANT_DISQUALIFIED: Trade violated competition rule "${dqViolation.ruleName}". Allowed: ${dqViolation.limitValue} ${dqViolation.unit}, Actual: ${dqViolation.actualValue} ${dqViolation.unit}. You have been disqualified from logging trades in this competition.`
+      `COMPETITION_PARTICIPANT_DISQUALIFIED: Trade violated competition rule "${normalizedViolation.ruleName}". Allowed: ${normalizedViolation.limitValue} ${normalizedViolation.unit}, Actual: ${normalizedViolation.actualValue} ${normalizedViolation.unit}. You have been disqualified from logging trades in this competition.`
     );
   }
 
-  // Include candidate trade in final stats
+  // Include candidate trade in final stats using competition's authoritative starting capital
   allUserTrades.push(projection);
-  const updatedStats = calculateParticipantStats(allUserTrades, 10000, arena.minTrades || 3);
+  const startingCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 10000;
+  const updatedStats = calculateParticipantStats(allUserTrades, startingCap, arena.minTrades || 3);
+
+  // Compute authoritative Minimum Trading Days progress & participant eligibility
+  const tradingDaysProgress = calculateParticipantTradingDays(allUserTrades, arena, userId, now);
+  const updatedMemberPreview: ArenaMember = {
+    ...member,
+    stats: updatedStats,
+    complianceStatus: ruleEvaluation.complianceStatus,
+    completedTradingDays: tradingDaysProgress.completedTradingDays,
+    qualifyingTradingDates: tradingDaysProgress.qualifyingTradingDates,
+    tradingDaysStatus: tradingDaysProgress.status
+  };
+  const eligibilityEval = evaluateParticipantEligibility(arena, updatedMemberPreview, allUserTrades, now);
 
   // If there are warnings, log each into the immutable violation_log subcollection as well
   if (ruleEvaluation.warnings.length > 0) {
@@ -989,16 +1694,140 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
     ? [...ruleEvaluation.warnings, ...(arena.violations || [])].slice(0, 100)
     : (arena.violations || []);
 
+  // Evaluate whether this trade completes all verified winner criteria (Profit Target + Min Trading Days + Risk Compliance)
+  let verifiedWinnerEvent: VerifiedWinnerEvent | undefined;
+  let achievedTargetPendingDays = false;
+  const updatedMembersMap: Record<string, ArenaMember> = {
+    ...arena.members,
+    [userId]: {
+      ...updatedMemberPreview,
+      eligibilityStatus: eligibilityEval.eligibilityStatus
+    }
+  };
+
+  if (
+    !arena.winnerEvent &&
+    (arena.winningCriteria === 'Profit Target' || arena.winningCriteria === 'Profit Target + Risk Compliance')
+  ) {
+    const allCompTrades = await fetchCompetitionTrades(competitionId).catch(() => allUserTrades);
+    const mergedCompTrades = [
+      ...allCompTrades.filter((t) => t.id !== projection.id),
+      projection,
+    ];
+    const winnerRes = await evaluateCompetitionServerAuthoritative(
+      { ...arena, members: updatedMembersMap },
+      Object.values(updatedMembersMap),
+      mergedCompTrades
+    );
+
+    if (winnerRes.hasFinalWinner && winnerRes.winner && winnerRes.winner.userId === userId && winnerRes.winner.isEligibleForWin) {
+      const freshAvatar = await resolveFreshParticipantAvatar(
+        winnerRes.winner.userId,
+        winnerRes.winner.member.photoURL
+      );
+      verifiedWinnerEvent = buildVerifiedWinnerEvent(
+        arena,
+        winnerRes.winner,
+        winnerRes.criterionSatisfied,
+        now,
+        'system',
+        freshAvatar,
+        winnerRes.evaluations
+      );
+    } else if (
+      winnerRes.statusLabel === 'Target Achieved — Eligibility Pending' &&
+      winnerRes.winner?.userId === userId
+    ) {
+      achievedTargetPendingDays = true;
+    }
+  }
+
+  const nextAddResultStatus = verifiedWinnerEvent
+    ? 'winner'
+    : achievedTargetPendingDays
+    ? 'eligibility_pending'
+    : 'active';
+
   batch.update(arenaDocRef, cleanUndefined({
     [`members.${userId}.stats`]: updatedStats,
     [`members.${userId}.complianceStatus`]: ruleEvaluation.complianceStatus,
+    [`members.${userId}.resultStatus`]: nextAddResultStatus,
+    [`members.${userId}.completedTradingDays`]: tradingDaysProgress.completedTradingDays,
+    [`members.${userId}.qualifyingTradingDates`]: tradingDaysProgress.qualifyingTradingDates,
+    [`members.${userId}.tradingDaysStatus`]: tradingDaysProgress.status,
+    [`members.${userId}.eligibilityStatus`]: eligibilityEval.eligibilityStatus,
+    ...(verifiedWinnerEvent ? { winnerEvent: verifiedWinnerEvent } : {}),
     violations: updatedViolations,
     auditTrail: newAuditTrail,
     activities: newActivities,
     updatedAt: now
   }));
 
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (err: any) {
+    console.error('Firestore Error adding competition trade:', {
+      operationType: 'write',
+      path: `arenas/${competitionId}/shared_trades/${projectionId}`,
+      authUid: auth.currentUser?.uid,
+      code: err?.code,
+      message: err?.message,
+    });
+    throw err;
+  }
+
+  // Dispatch idempotent competition activity notifications AFTER primary write succeeds
+  const actorLabel = userDisplayName || member.displayName || 'Trader';
+  dispatchCompetitionEvent({
+    eventId: `${isExisting ? 'trade_upd' : 'trade_add'}_${competitionId}_${projectionId}_${projection.editsCount || 0}`,
+    arena: { ...arena, members: updatedMembersMap },
+    actorUid: userId,
+    actorName: actorLabel,
+    type: isExisting ? 'TRADE_EDITED' : 'TRADE_ADDED',
+    title: isExisting ? 'Competition Trade Updated' : 'New Competition Trade Added',
+    message: `${actorLabel} ${isExisting ? 'updated' : 'added'} ${trade.direction} on ${trade.market} (${trade.result || 'PENDING'}).`,
+    link: `/competitions/${competitionId}/tradebook`,
+    tradeId: projectionId,
+    symbol: trade.market,
+    direction: trade.direction,
+  }).catch(() => {});
+
+  if (achievedTargetPendingDays) {
+    dispatchCompetitionEvent({
+      eventId: `target_pending_${competitionId}_${userId}_${tradingDaysProgress.completedTradingDays}`,
+      arena: { ...arena, members: updatedMembersMap },
+      actorUid: userId,
+      actorName: actorLabel,
+      type: 'TARGET_ACHIEVED',
+      title: 'Profit Target Reached — Eligibility Pending',
+      message: `${actorLabel} reached the profit target, with ${tradingDaysProgress.remainingTradingDays} trading day${tradingDaysProgress.remainingTradingDays === 1 ? '' : 's'} remaining for final eligibility.`,
+      link: `/competitions/${competitionId}/overview`
+    }).catch(() => {});
+  }
+
+  if (verifiedWinnerEvent) {
+    dispatchCompetitionEvent({
+      eventId: verifiedWinnerEvent.eventId,
+      arena: { ...arena, members: updatedMembersMap },
+      actorUid: userId,
+      actorName: actorLabel,
+      type: 'FINAL_WINNER',
+      title: 'Verified Final Winner Declared!',
+      message: `${verifiedWinnerEvent.winnerName} satisfied all competition criteria (${verifiedWinnerEvent.criteriaSatisfied}).`,
+      link: `/competitions/${competitionId}/overview`,
+      winnerName: verifiedWinnerEvent.winnerName,
+      verifiedResult: verifiedWinnerEvent.verifiedResultLabel,
+      prizeSummary: verifiedWinnerEvent.prizeTitle
+        ? `${verifiedWinnerEvent.prizeTitle}${verifiedWinnerEvent.prizeSummary ? ` — ${verifiedWinnerEvent.prizeSummary}` : ''}`
+        : undefined,
+      criteriaSatisfied: verifiedWinnerEvent.criteriaSatisfied,
+      metadata: {
+        winnerUserId: verifiedWinnerEvent.winnerUserId,
+        winnerName: verifiedWinnerEvent.winnerName,
+      },
+    }).catch(() => {});
+  }
+
   return projection;
 }
 
@@ -1090,6 +1919,8 @@ export async function updateCompetitionTrade(input: UpdateCompetitionTradeInput)
 
   const updatedProjection: CompetitionTrade = {
     ...currentTrade,
+    arenaId: currentTrade.arenaId || competitionId,
+    competitionId: currentTrade.competitionId || competitionId,
     updatedAt: now,
     editsCount: (currentTrade.editsCount || 0) + 1,
     date: updates.date !== undefined ? updates.date : currentTrade.date,
@@ -1197,31 +2028,742 @@ export async function updateCompetitionTrade(input: UpdateCompetitionTradeInput)
   const newAuditTrail = [auditEntry, ...(arena.auditTrail || [])].slice(0, 100);
   const newActivities = [activityEntry, ...(arena.activities || [])].slice(0, 50);
 
-  // Recalculate stats for this user
+  // Recalculate stats and evaluate competition rules for this participant
   const qUserTrades = query(
     collection(db, 'arenas', competitionId, 'shared_trades'),
-    where('userId', '==', userId)
+    where('userId', '==', currentTrade.userId)
   );
   const userTradesSnap = await getDocs(qUserTrades);
-  const allUserTrades: CompetitionTrade[] = [];
+  const existingOtherUserTrades: CompetitionTrade[] = [];
   userTradesSnap.forEach((d) => {
     if (d.id !== tradeDocRef.id) {
-      allUserTrades.push(d.data() as CompetitionTrade);
+      existingOtherUserTrades.push(d.data() as CompetitionTrade);
     }
   });
-  allUserTrades.push(updatedProjection);
 
-  const updatedStats = calculateParticipantStats(allUserTrades, 10000, arena.minTrades || 3);
+  const ruleEvaluation = evaluateCompetitionRules(arena, currentTrade.userId, existingOtherUserTrades, updatedProjection);
+  const updateDqViolation = ruleEvaluation.firstDisqualifyingViolation;
+  if (updateDqViolation) {
+    const dqBatch = writeBatch(db);
+    const breachDateKey = new Date(now).toISOString().slice(0, 10);
+    const deterministicBreachId = `dq_${competitionId}_${currentTrade.userId}_${updateDqViolation.ruleType}_${breachDateKey}`;
+    const breachResultStatus =
+      updateDqViolation.ruleType === 'MAX_DAILY_LOSS'
+        ? 'daily_loss_breached'
+        : updateDqViolation.ruleType === 'MAX_DRAWDOWN' || updateDqViolation.ruleType === 'MAX_TOTAL_LOSS'
+        ? 'maximum_loss_breached'
+        : 'disqualified';
+    const normalizedViolation = { ...updateDqViolation, id: deterministicBreachId };
+    const targetMemberRef = arena.members[currentTrade.userId] || member;
 
-  batch.update(arenaDocRef, {
-    [`members.${userId}.stats`]: updatedStats,
+    updatedProjection.hasViolation = true;
+    updatedProjection.violationRuleName = normalizedViolation.ruleName;
+    updatedProjection.violationSeverity = normalizedViolation.severity;
+    updatedProjection.violationDetails = normalizedViolation.details;
+    dqBatch.set(tradeDocRef, cleanUndefined(updatedProjection));
+
+    const violationLogRef = doc(db, 'arenas', competitionId, 'violation_log', deterministicBreachId);
+    dqBatch.set(violationLogRef, cleanUndefined(normalizedViolation), { merge: true });
+
+    const existingViolationIds = new Set((arena.violations || []).map((v) => v.id));
+    const updatedViolations = existingViolationIds.has(deterministicBreachId)
+      ? (arena.violations || [])
+      : [normalizedViolation, ...(arena.violations || [])];
+
+    dqBatch.update(arenaDocRef, cleanUndefined({
+      [`members.${currentTrade.userId}.isDisqualified`]: true,
+      [`members.${currentTrade.userId}.complianceStatus`]: 'DISQUALIFIED',
+      [`members.${currentTrade.userId}.resultStatus`]: breachResultStatus,
+      [`members.${currentTrade.userId}.disqualifiedAt`]: now,
+      [`members.${currentTrade.userId}.disqualificationReason`]: normalizedViolation.details || `Violated rule ${normalizedViolation.ruleName}`,
+      [`members.${currentTrade.userId}.disqualifiedRuleId`]: normalizedViolation.ruleId,
+      [`members.${currentTrade.userId}.disqualifiedRuleName`]: normalizedViolation.ruleName,
+      [`members.${currentTrade.userId}.disqualifiedRuleType`]: normalizedViolation.ruleType,
+      [`members.${currentTrade.userId}.disqualifiedActualValue`]: normalizedViolation.actualValue,
+      [`members.${currentTrade.userId}.disqualifiedLimitValue`]: normalizedViolation.limitValue,
+      [`members.${currentTrade.userId}.breachEventId`]: deterministicBreachId,
+      [`members.${currentTrade.userId}.firstViolationAt`]: targetMemberRef?.firstViolationAt || now,
+      [`members.${currentTrade.userId}.firstViolationRuleId`]: targetMemberRef?.firstViolationRuleId || normalizedViolation.ruleId,
+      [`members.${currentTrade.userId}.firstViolationType`]: targetMemberRef?.firstViolationType || normalizedViolation.ruleType,
+      [`members.${currentTrade.userId}.firstViolationValue`]: targetMemberRef?.firstViolationValue || Number(normalizedViolation.actualValue) || 0,
+      [`members.${currentTrade.userId}.firstViolationLimit`]: targetMemberRef?.firstViolationLimit || Number(normalizedViolation.limitValue) || 0,
+      violations: updatedViolations,
+      auditTrail: newAuditTrail,
+      activities: newActivities,
+      updatedAt: now
+    }));
+
+    await dqBatch.commit();
+
+    dispatchCompetitionEvent({
+      eventId: deterministicBreachId,
+      arena,
+      actorUid: currentTrade.userId,
+      actorName: targetMemberRef?.displayName || input.userDisplayName || 'Trader',
+      type: 'PARTICIPANT_DISQUALIFIED',
+      title: 'Participant Disqualified',
+      message: `${targetMemberRef?.displayName || 'Trader'} breached ${normalizedViolation.ruleName} and was disqualified.`,
+      link: `/competitions/${competitionId}/rules`,
+      affectedUid: currentTrade.userId,
+      notifyAffectedEvenIfOptedOut: true
+    }).catch(() => {});
+
+    throw new Error(
+      `COMPETITION_PARTICIPANT_DISQUALIFIED: Trade update breached competition rule "${normalizedViolation.ruleName}". Allowed: ${normalizedViolation.limitValue} ${normalizedViolation.unit}, Actual: ${normalizedViolation.actualValue} ${normalizedViolation.unit}. You have been disqualified from logging trades in this competition.`
+    );
+  }
+
+  const allUserTrades: CompetitionTrade[] = [...existingOtherUserTrades, updatedProjection];
+  const startingCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 10000;
+  const updatedStats = calculateParticipantStats(allUserTrades, startingCap, arena.minTrades || 3);
+  const tradingDaysProgress = calculateParticipantTradingDays(allUserTrades, arena, currentTrade.userId, now);
+  const targetMember = arena.members[currentTrade.userId] || member;
+  const eligibilityEval = targetMember
+    ? evaluateParticipantEligibility(
+        arena,
+        { ...targetMember, stats: updatedStats },
+        allUserTrades,
+        now
+      )
+    : null;
+
+  const isClosingTrade =
+    (currentTrade.result === 'PENDING' || !currentTrade.result) &&
+    updatedProjection.result &&
+    updatedProjection.result !== 'PENDING';
+
+  const updatedMemberPreview: ArenaMember = {
+    ...(targetMember || ({ userId: currentTrade.userId, status: 'accepted' } as ArenaMember)),
+    stats: updatedStats,
+    completedTradingDays: tradingDaysProgress.completedTradingDays,
+    qualifyingTradingDates: tradingDaysProgress.qualifyingTradingDates,
+    tradingDaysStatus: tradingDaysProgress.status,
+    ...(eligibilityEval ? { eligibilityStatus: eligibilityEval.eligibilityStatus } : {}),
+  };
+  const updatedMembersMap: Record<string, ArenaMember> = {
+    ...arena.members,
+    [currentTrade.userId]: updatedMemberPreview,
+  };
+
+  let verifiedWinnerEvent: VerifiedWinnerEvent | undefined;
+  let clearStaleWinner = false;
+  let achievedTargetPendingDays = false;
+
+  if (arena.winningCriteria === 'Profit Target' || arena.winningCriteria === 'Profit Target + Risk Compliance') {
+    const allCompTrades = await fetchCompetitionTrades(competitionId).catch(() => allUserTrades);
+    const mergedCompTrades = [
+      ...allCompTrades.filter((t) => t.id !== tradeDocRef.id),
+      updatedProjection,
+    ];
+    const winnerRes = await evaluateCompetitionServerAuthoritative(
+      { ...arena, members: updatedMembersMap },
+      Object.values(updatedMembersMap),
+      mergedCompTrades
+    );
+
+    if (winnerRes.hasFinalWinner && winnerRes.winner && winnerRes.winner.isEligibleForWin) {
+      if (!arena.winnerEvent || arena.winnerEvent.winnerUserId !== winnerRes.winner.userId) {
+        const freshAvatar = await resolveFreshParticipantAvatar(
+          winnerRes.winner.userId,
+          winnerRes.winner.member.photoURL
+        );
+        verifiedWinnerEvent = buildVerifiedWinnerEvent(
+          arena,
+          winnerRes.winner,
+          winnerRes.criterionSatisfied,
+          now,
+          'system',
+          freshAvatar,
+          winnerRes.evaluations
+        );
+      }
+    } else if (arena.winnerEvent) {
+      clearStaleWinner = true;
+    }
+
+    if (
+      winnerRes.statusLabel === 'Target Achieved — Eligibility Pending' &&
+      winnerRes.winner?.userId === currentTrade.userId
+    ) {
+      achievedTargetPendingDays = true;
+    }
+  }
+
+  const nextUpdateResultStatus = verifiedWinnerEvent
+    ? 'winner'
+    : achievedTargetPendingDays
+    ? 'eligibility_pending'
+    : 'active';
+
+  batch.update(arenaDocRef, cleanUndefined({
+    [`members.${currentTrade.userId}.stats`]: updatedStats,
+    [`members.${currentTrade.userId}.complianceStatus`]: ruleEvaluation.complianceStatus,
+    [`members.${currentTrade.userId}.resultStatus`]: nextUpdateResultStatus,
+    [`members.${currentTrade.userId}.completedTradingDays`]: tradingDaysProgress.completedTradingDays,
+    [`members.${currentTrade.userId}.qualifyingTradingDates`]: tradingDaysProgress.qualifyingTradingDates,
+    [`members.${currentTrade.userId}.tradingDaysStatus`]: tradingDaysProgress.status,
+    ...(eligibilityEval ? { [`members.${currentTrade.userId}.eligibilityStatus`]: eligibilityEval.eligibilityStatus } : {}),
+    ...(verifiedWinnerEvent ? { winnerEvent: verifiedWinnerEvent } : clearStaleWinner ? { winnerEvent: deleteField() } : {}),
     auditTrail: newAuditTrail,
     activities: newActivities,
     updatedAt: now
-  });
+  }));
 
   await batch.commit();
+
+  const actorLabel = member?.displayName || input.userDisplayName || 'Trader';
+  dispatchCompetitionEvent({
+    eventId: `${isClosingTrade ? 'trade_end' : 'trade_upd'}_${competitionId}_${updatedProjection.id}_${updatedProjection.editsCount || 1}`,
+    arena: { ...arena, members: updatedMembersMap },
+    actorUid: userId,
+    actorName: actorLabel,
+    type: isClosingTrade ? 'TRADE_ENDED' : 'TRADE_EDITED',
+    title: isClosingTrade ? 'Competition Trade Closed' : 'Competition Trade Updated',
+    message: `${actorLabel} ${isClosingTrade ? 'closed' : 'updated'} ${updatedProjection.market} (${updatedProjection.result || 'OPEN'}).`,
+    link: `/competitions/${competitionId}/tradebook`,
+    tradeId: updatedProjection.id,
+    symbol: updatedProjection.market,
+    direction: String(updatedProjection.direction || '').toLowerCase() === 'sell' ? 'sell' : 'buy',
+  }).catch(() => {});
+
+  if (achievedTargetPendingDays) {
+    dispatchCompetitionEvent({
+      eventId: `target_pending_${competitionId}_${currentTrade.userId}_${tradingDaysProgress.completedTradingDays}`,
+      arena: { ...arena, members: updatedMembersMap },
+      actorUid: currentTrade.userId,
+      actorName: actorLabel,
+      type: 'TARGET_ACHIEVED',
+      title: 'Profit Target Reached — Eligibility Pending',
+      message: `${actorLabel} reached the profit target, with ${tradingDaysProgress.remainingTradingDays} trading day${tradingDaysProgress.remainingTradingDays === 1 ? '' : 's'} remaining for final eligibility.`,
+      link: `/competitions/${competitionId}/overview`,
+    }).catch(() => {});
+  }
+
+  if (verifiedWinnerEvent) {
+    dispatchCompetitionEvent({
+      eventId: verifiedWinnerEvent.eventId,
+      arena: { ...arena, members: updatedMembersMap },
+      actorUid: userId,
+      actorName: actorLabel,
+      type: 'FINAL_WINNER',
+      title: 'Verified Final Winner Declared!',
+      message: `${verifiedWinnerEvent.winnerName} satisfied all competition criteria (${verifiedWinnerEvent.criteriaSatisfied}).`,
+      link: `/competitions/${competitionId}/overview`,
+      winnerName: verifiedWinnerEvent.winnerName,
+      verifiedResult: verifiedWinnerEvent.verifiedResultLabel,
+      prizeSummary: verifiedWinnerEvent.prizeTitle
+        ? `${verifiedWinnerEvent.prizeTitle}${verifiedWinnerEvent.prizeSummary ? ` — ${verifiedWinnerEvent.prizeSummary}` : ''}`
+        : undefined,
+      criteriaSatisfied: verifiedWinnerEvent.criteriaSatisfied,
+      metadata: {
+        winnerUserId: verifiedWinnerEvent.winnerUserId,
+        winnerName: verifiedWinnerEvent.winnerName,
+      },
+    }).catch(() => {});
+  }
+
   return updatedProjection;
+}
+
+export async function endCompetitionTrade(params: {
+  competitionId: string;
+  tradeId: string;
+  userId: string;
+  result: 'WIN' | 'LOSS' | 'BREAK EVEN';
+  pnl: number;
+  exitPrice?: number;
+  userDisplayName?: string;
+}): Promise<CompetitionTrade> {
+  return updateCompetitionTrade({
+    competitionId: params.competitionId,
+    tradeId: params.tradeId,
+    userId: params.userId,
+    userDisplayName: params.userDisplayName,
+    updates: {
+      result: params.result,
+      pnl: params.pnl,
+      ...(params.exitPrice !== undefined ? { exit: params.exitPrice } : {})
+    }
+  });
+}
+
+export async function deleteCompetitionTrade(
+  competitionId: string,
+  tradeId: string,
+  actorUid: string,
+  actorName: string
+): Promise<void> {
+  const now = Date.now();
+  const arenaDocRef = doc(db, 'arenas', competitionId);
+  const arenaSnap = await getDoc(arenaDocRef);
+  if (!arenaSnap.exists()) throw new Error('Competition not found.');
+  const arena = arenaSnap.data() as Arena;
+
+  if (
+    arena.state === 'ENDED' ||
+    arena.state === 'ARCHIVED' ||
+    arena.status === 'completed' ||
+    arena.status === 'closed'
+  ) {
+    throw new Error('This competition has ended or been archived. Executed trades cannot be deleted.');
+  }
+
+  let tradeRef = doc(db, 'arenas', competitionId, 'shared_trades', tradeId);
+  let tradeSnap = await getDoc(tradeRef);
+  if (!tradeSnap.exists()) {
+    tradeRef = doc(db, 'arenas', competitionId, 'shared_trades', `${competitionId}_${tradeId}`);
+    tradeSnap = await getDoc(tradeRef);
+  }
+  if (!tradeSnap.exists()) throw new Error('Executed trade not found in this competition.');
+
+  const targetTrade = tradeSnap.data() as CompetitionTrade;
+  // Strict trade-owner authorization: another participant or host cannot delete a participant's executed trade
+  if (targetTrade.userId !== actorUid) {
+    throw new Error('Unauthorized: You can only delete your own executed competition trades.');
+  }
+
+  const ownerMember = arena.members[targetTrade.userId];
+  if (!ownerMember || ownerMember.status !== 'accepted') {
+    throw new Error('You must be an active participant in this competition to delete a trade.');
+  }
+  if (ownerMember.isDisqualified || ownerMember.complianceStatus === 'DISQUALIFIED') {
+    throw new Error('Disqualified participants cannot modify or delete competition trade records.');
+  }
+
+  const isMT5 = Boolean(
+    targetTrade.tradeSource === 'mt5' ||
+    targetTrade.tradeSource === 'competition_mt5' ||
+    targetTrade.tradingAccountId ||
+    targetTrade.mt5AccountId
+  );
+  if (isMT5) {
+    throw new Error('Broker-verified MT5 trades cannot be manually deleted.');
+  }
+
+  // Delete ONLY the competition trade projection; preserve any linked Personal Journal record untouched
+  await deleteDoc(tradeRef);
+
+  // Fetch ALL remaining competition trades to recalculate stats, trading days, eligibility & winner status
+  const remainingCompTrades = (await fetchCompetitionTrades(competitionId).catch(() => []))
+    .filter((t) => t.id !== tradeRef.id);
+  const remainingUserTrades = remainingCompTrades.filter((t) => t.userId === targetTrade.userId);
+
+  const startingCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 10000;
+  const updatedStats = calculateParticipantStats(remainingUserTrades, startingCap, arena.minTrades || 3);
+  const tradingDays = calculateParticipantTradingDays(remainingUserTrades, arena, targetTrade.userId, now);
+  const eligibility = evaluateParticipantEligibility(
+    arena,
+    {
+      ...ownerMember,
+      stats: updatedStats,
+      completedTradingDays: tradingDays.completedTradingDays,
+      qualifyingTradingDates: tradingDays.qualifyingTradingDates,
+      tradingDaysStatus: tradingDays.status,
+    },
+    remainingUserTrades,
+    now
+  );
+
+  const updatedMembersMap: Record<string, ArenaMember> = {
+    ...arena.members,
+    [targetTrade.userId]: {
+      ...ownerMember,
+      stats: updatedStats,
+      completedTradingDays: tradingDays.completedTradingDays,
+      qualifyingTradingDates: tradingDays.qualifyingTradingDates,
+      tradingDaysStatus: tradingDays.status,
+      eligibilityStatus: eligibility.eligibilityStatus,
+    },
+  };
+
+  let winnerUpdate: Record<string, any> = {};
+  if (arena.winnerEvent) {
+    const winnerRes = await evaluateCompetitionServerAuthoritative(
+      { ...arena, members: updatedMembersMap },
+      Object.values(updatedMembersMap),
+      remainingCompTrades
+    );
+    if (!winnerRes.hasFinalWinner || !winnerRes.winner || winnerRes.winner.userId !== arena.winnerEvent.winnerUserId) {
+      if (winnerRes.hasFinalWinner && winnerRes.winner && winnerRes.winner.isEligibleForWin) {
+        winnerUpdate = {
+          winnerEvent: buildVerifiedWinnerEvent(
+            arena,
+            winnerRes.winner,
+            winnerRes.criterionSatisfied,
+            now,
+            'system'
+          ),
+        };
+      } else {
+        winnerUpdate = { winnerEvent: deleteField() };
+      }
+    }
+  }
+
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: actorUid,
+    userName: actorName,
+    action: 'TRADE_DELETED',
+    details: `Deleted executed competition trade ${tradeRef.id.slice(0, 12)} (${targetTrade.direction || ''} ${targetTrade.market || ''}); recalculated competition standings and trading days.`,
+    tradeId: tradeRef.id
+  };
+  const activityEntry: CompetitionActivity = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: actorUid,
+    userName: actorName,
+    type: 'trade',
+    message: `${actorName} deleted an executed competition trade (${targetTrade.market || 'tradebook'}).`
+  };
+
+  await updateDoc(arenaDocRef, cleanUndefined({
+    [`members.${targetTrade.userId}.stats`]: updatedStats,
+    [`members.${targetTrade.userId}.completedTradingDays`]: tradingDays.completedTradingDays,
+    [`members.${targetTrade.userId}.qualifyingTradingDates`]: tradingDays.qualifyingTradingDates,
+    [`members.${targetTrade.userId}.tradingDaysStatus`]: tradingDays.status,
+    [`members.${targetTrade.userId}.eligibilityStatus`]: eligibility.eligibilityStatus,
+    ...winnerUpdate,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    activities: [activityEntry, ...(arena.activities || [])].slice(0, 50),
+    updatedAt: now
+  }));
+
+  dispatchCompetitionEvent({
+    eventId: `trade_del_${competitionId}_${tradeRef.id}_${now}`,
+    arena: { ...arena, members: updatedMembersMap },
+    actorUid,
+    actorName,
+    type: 'TRADE_DELETED',
+    title: 'Competition Trade Removed',
+    message: `${actorName} deleted an executed ${targetTrade.market || ''} trade from the competition tradebook.`,
+    link: `/competitions/${competitionId}/tradebook`,
+    tradeId: tradeRef.id,
+    symbol: targetTrade.market,
+    direction: String(targetTrade.direction || '').toLowerCase() === 'sell' ? 'sell' : 'buy',
+  }).catch(() => {});
+}
+
+export async function removeCompetitionParticipant(
+  competitionId: string,
+  targetUserId: string,
+  hostUid: string,
+  hostName: string,
+  reason?: string
+): Promise<void> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostUid) {
+    throw new Error('Only the competition host can remove participants.');
+  }
+  if (targetUserId === arena.ownerId) {
+    throw new Error('The competition host cannot be removed.');
+  }
+  const targetMember = arena.members[targetUserId];
+  if (!targetMember) throw new Error('Participant not found.');
+
+  const updatedMemberIds = (arena.memberIds || []).filter((id) => id !== targetUserId);
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostUid,
+    userName: hostName,
+    action: 'REMOVED_PARTICIPANT',
+    details: `Removed ${targetMember.displayName || targetUserId} from competition.${reason ? ` Reason: ${reason}` : ''}`,
+    flagged: true
+  };
+  const activityEntry: CompetitionActivity = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostUid,
+    userName: hostName,
+    type: 'system',
+    message: `Removed ${targetMember.displayName || 'a participant'} from the competition.`
+  };
+
+  await updateDoc(arenaRef, cleanUndefined({
+    [`members.${targetUserId}.status`]: 'removed',
+    memberIds: updatedMemberIds,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    activities: [activityEntry, ...(arena.activities || [])].slice(0, 50),
+    updatedAt: now
+  }));
+
+  dispatchCompetitionEvent({
+    eventId: `remove_${competitionId}_${targetUserId}_${now}`,
+    arena,
+    actorUid: hostUid,
+    actorName: hostName,
+    type: 'PARTICIPANT_REMOVED',
+    title: 'Participant Removed',
+    message: `${targetMember.displayName || 'A participant'} was removed from ${arena.name}.${reason ? ` Reason: ${reason}` : ''}`,
+    link: `/competitions/${competitionId}/participants`,
+    affectedUid: targetUserId,
+    notifyAffectedEvenIfOptedOut: true
+  }).catch(() => {});
+}
+
+export async function disqualifyCompetitionParticipant(
+  competitionId: string,
+  targetUserId: string,
+  hostUid: string,
+  hostName: string,
+  reason: string
+): Promise<void> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostUid) {
+    throw new Error('Only the competition host can disqualify participants.');
+  }
+  const targetMember = arena.members[targetUserId];
+  if (!targetMember) throw new Error('Participant not found.');
+
+  const cleanReason = reason.trim() || 'Host governance disqualification';
+  const violation: CompetitionViolation = {
+    id: uuidv4(),
+    competitionId,
+    ruleId: 'host_manual_dq',
+    ruleVersion: arena.rulesVersion || 1,
+    ruleName: 'Host Governance Action',
+    ruleType: 'CUSTOM_RULE',
+    comparisonOperator: '==',
+    userId: targetUserId,
+    userName: targetMember.displayName || 'Trader',
+    userDisplayName: targetMember.displayName || 'Trader',
+    userAvatar: targetMember.photoURL,
+    timestamp: now,
+    actualValue: 'Manual DQ',
+    limitValue: 'Compliance',
+    unit: '',
+    severity: 'DISQUALIFY',
+    actionTaken: 'PARTICIPANT_DISQUALIFIED',
+    status: 'LOCKED',
+    details: cleanReason
+  };
+
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostUid,
+    userName: hostName,
+    action: 'HOST_DISQUALIFIED_PARTICIPANT',
+    details: `Disqualified ${targetMember.displayName || targetUserId}. Reason: ${cleanReason}`,
+    flagged: true
+  };
+  const activityEntry: CompetitionActivity = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostUid,
+    userName: hostName,
+    type: 'dispute',
+    message: `Disqualified ${targetMember.displayName || 'participant'}: ${cleanReason}`
+  };
+
+  await updateDoc(arenaRef, cleanUndefined({
+    [`members.${targetUserId}.isDisqualified`]: true,
+    [`members.${targetUserId}.complianceStatus`]: 'DISQUALIFIED',
+    [`members.${targetUserId}.eligibilityStatus`]: 'Disqualified',
+    [`members.${targetUserId}.disqualifiedAt`]: now,
+    [`members.${targetUserId}.disqualificationReason`]: cleanReason,
+    [`members.${targetUserId}.disqualifiedRuleName`]: 'Host Governance Action',
+    violations: [violation, ...(arena.violations || [])].slice(0, 100),
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    activities: [activityEntry, ...(arena.activities || [])].slice(0, 50),
+    updatedAt: now
+  }));
+
+  dispatchCompetitionEvent({
+    eventId: `host_dq_${competitionId}_${targetUserId}_${now}`,
+    arena,
+    actorUid: hostUid,
+    actorName: hostName,
+    type: 'PARTICIPANT_DISQUALIFIED',
+    title: 'Participant Disqualified',
+    message: `${targetMember.displayName || 'A participant'} was disqualified by the host (${cleanReason}).`,
+    link: `/competitions/${competitionId}/rules`,
+    affectedUid: targetUserId,
+    notifyAffectedEvenIfOptedOut: true
+  }).catch(() => {});
+}
+
+export async function updateCompetitionPrizePool(
+  competitionId: string,
+  hostId: string,
+  prizePool: PrizePoolConfig,
+  hostProfile?: { displayName?: string },
+  changeSummary?: string
+): Promise<PrizePoolConfig> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostId) {
+    throw new Error('Only the competition host can edit the Prize Pool.');
+  }
+
+  if (prizePool.enabled && !prizePool.title.trim()) {
+    throw new Error('Prize title is required when Prize Pool is enabled.');
+  }
+  if (prizePool.amount !== undefined && (!Number.isFinite(prizePool.amount) || prizePool.amount < 0)) {
+    throw new Error('Prize amount must be a valid non-negative number.');
+  }
+
+  const prevVersion = arena.prizePool?.version || 0;
+  const nextVersion = prevVersion + 1;
+  const hostName = hostProfile?.displayName || 'Host';
+
+  const historyEntry: PrizePoolHistoryEntry = {
+    version: nextVersion,
+    changedBy: hostId,
+    changedByName: hostName,
+    timestamp: now,
+    summary:
+      changeSummary?.trim() ||
+      (prizePool.enabled
+        ? `Updated prize pool to "${prizePool.title.trim()}"`
+        : 'Disabled competition prize pool'),
+    previousTitle: arena.prizePool?.title,
+    newTitle: prizePool.title.trim()
+  };
+
+  const safePrizeImgUrl =
+    prizePool.imageUrl && !prizePool.imageUrl.startsWith('blob:') ? prizePool.imageUrl : undefined;
+  const nextPrizePool: PrizePoolConfig = cleanUndefined({
+    ...prizePool,
+    title: prizePool.title.trim(),
+    description: prizePool.description.trim(),
+    imageUrl: safePrizeImgUrl,
+    imageStoragePath: safePrizeImgUrl ? prizePool.imageStoragePath : undefined,
+    imageMeta: safePrizeImgUrl ? prizePool.imageMeta : undefined,
+    imageContentType: safePrizeImgUrl ? (prizePool.imageContentType || prizePool.imageMeta?.contentType) : undefined,
+    imageFileSize: safePrizeImgUrl ? (prizePool.imageFileSize || prizePool.imageMeta?.fileSize) : undefined,
+    imageUploadedBy: safePrizeImgUrl ? (prizePool.imageUploadedBy || prizePool.imageMeta?.ownerUid || hostId) : undefined,
+    imageUploadedAt: safePrizeImgUrl ? (prizePool.imageUploadedAt || prizePool.imageMeta?.uploadedAt || now) : undefined,
+    imageVersion: safePrizeImgUrl ? (prizePool.imageVersion || prizePool.imageMeta?.imageVersion || ((arena.prizePool?.imageVersion || 0) + 1)) : undefined,
+    fulfillmentStatus: prizePool.fulfillmentStatus || arena.prizePool?.fulfillmentStatus || 'pending',
+    version: nextVersion,
+    updatedAt: now,
+    updatedBy: hostId,
+    history: [historyEntry, ...(arena.prizePool?.history || [])].slice(0, 25)
+  });
+
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostName,
+    action: 'UPDATED_PRIZE_POOL',
+    details: `Prize Pool v${nextVersion}: ${historyEntry.summary}`
+  };
+  const activityEntry: CompetitionActivity = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostName,
+    type: 'system',
+    message: historyEntry.summary
+  };
+
+  const previousImagePath = arena.prizePool?.imageStoragePath;
+
+  await updateDoc(arenaRef, cleanUndefined({
+    prizePool: nextPrizePool,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    activities: [activityEntry, ...(arena.activities || [])].slice(0, 50),
+    updatedAt: now
+  }));
+
+  // Verify Firestore persistence succeeded before removing replaced prize Storage object
+  const verifySnap = await getDoc(arenaRef).catch(() => null);
+  const committedPrize = verifySnap?.exists() ? (verifySnap.data() as Arena)?.prizePool : null;
+  const committedPath = committedPrize?.imageStoragePath;
+  const expectedPath = nextPrizePool.imageStoragePath;
+
+  if (committedPrize && committedPath === expectedPath && previousImagePath && previousImagePath !== expectedPath) {
+    deleteCompetitionImage(previousImagePath).catch(() => {});
+  }
+
+  dispatchCompetitionEvent({
+    eventId: `prize_upd_${competitionId}_v${nextVersion}`,
+    arena,
+    actorUid: hostId,
+    actorName: hostName,
+    type: 'PRIZE_POOL_UPDATED',
+    title: 'Competition Prize Pool Updated',
+    message: nextPrizePool.enabled
+      ? `${hostName} updated the prize pool: ${nextPrizePool.title}${nextPrizePool.amount ? ` (${nextPrizePool.currency || arena.currency || 'USD'} ${nextPrizePool.amount.toLocaleString()})` : ''}.`
+      : `${hostName} updated the prize pool configuration.`,
+    link: `/competitions/${competitionId}/overview`
+  }).catch(() => {});
+
+  return nextPrizePool;
+}
+
+export async function updatePrizeFulfillmentStatus(
+  competitionId: string,
+  hostId: string,
+  status: PrizeFulfillmentStatus,
+  hostProfile?: { displayName?: string }
+): Promise<void> {
+  const now = Date.now();
+  const arenaRef = doc(db, 'arenas', competitionId);
+  const snap = await getDoc(arenaRef);
+  if (!snap.exists()) throw new Error('Competition not found.');
+  const arena = snap.data() as Arena;
+
+  if (arena.ownerId !== hostId) {
+    throw new Error('Only the competition host can confirm prize fulfillment.');
+  }
+  if (!arena.prizePool) {
+    throw new Error('No prize pool is configured for this competition.');
+  }
+
+  const hostName = hostProfile?.displayName || 'Host';
+  const nextPrizePool: PrizePoolConfig = {
+    ...arena.prizePool,
+    fulfillmentStatus: status,
+    fulfilledAt: status === 'fulfilled' ? now : arena.prizePool.fulfilledAt,
+    fulfilledBy: status === 'fulfilled' ? hostId : arena.prizePool.fulfilledBy,
+    updatedAt: now,
+    updatedBy: hostId
+  };
+
+  const auditEntry: AuditLog = {
+    id: uuidv4(),
+    timestamp: now,
+    userId: hostId,
+    userName: hostName,
+    action: 'UPDATED_PRIZE_FULFILLMENT',
+    details: `Host confirmed prize fulfillment status: ${status.toUpperCase()}`
+  };
+
+  await updateDoc(arenaRef, cleanUndefined({
+    prizePool: nextPrizePool,
+    auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+    updatedAt: now
+  }));
+
+  dispatchCompetitionEvent({
+    eventId: `prize_fulfill_${competitionId}_${status}_${now}`,
+    arena,
+    actorUid: hostId,
+    actorName: hostName,
+    type: 'PRIZE_POOL_UPDATED',
+    title: 'Prize Fulfillment Status Updated',
+    message: `Host marked the competition prize ("${arena.prizePool.title}") as ${status}.`,
+    link: `/competitions/${competitionId}/overview`
+  }).catch(() => {});
 }
 
 export async function fetchCompetitionTrades(competitionId: string): Promise<CompetitionTrade[]> {
@@ -1327,17 +2869,86 @@ export async function endCompetition(competitionId: string, ownerId: string): Pr
     throw new Error('Only the competition creator can conclude this competition.');
   }
 
-  // Calculate podium based on scoring mode
+  const now = Date.now();
+  const allTrades = await fetchCompetitionTrades(competitionId).catch(() => [] as CompetitionTrade[]);
   const membersList = Object.values(arena.members).filter((m) => m.status === 'accepted');
-  const sorted = [...membersList].sort((a, b) => {
-    const statsA = a.stats || createInitialParticipantStats();
-    const statsB = b.stats || createInitialParticipantStats();
-    if (arena.scoringMode === 'P&L') return statsB.netPnl - statsA.netPnl;
-    if (arena.scoringMode === 'Total R') return statsB.totalR - statsA.totalR;
-    if (arena.scoringMode === 'Avg R') return statsB.avgR - statsA.avgR;
-    if (arena.scoringMode === 'ROI') return statsB.roi - statsA.roi;
-    if (arena.scoringMode === 'Discipline') return statsB.ruleAdherenceAvg - statsA.ruleAdherenceAvg;
-    return (statsB.score || 0) - (statsA.score || 0);
+
+  // Authoritative Minimum Trading Days & Winner evaluation with competition marked ENDED
+  const endedArenaPreview: Arena = {
+    ...arena,
+    state: 'ENDED',
+    status: 'completed',
+    endDate: Math.min(arena.endDate || now, now)
+  };
+  const winnerResolution = await evaluateCompetitionServerAuthoritative(
+    endedArenaPreview,
+    membersList,
+    allTrades
+  );
+
+  // Sync final trading days & eligibility status for every participant
+  const baseCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 10000;
+  const minTrades = arena.minTrades || 3;
+  const liveMembersList: ArenaMember[] = membersList.map((m) => {
+    const memberTrades = allTrades.filter((t) => t.userId === m.userId);
+    const liveStats = calculateParticipantStats(memberTrades, baseCap, minTrades);
+    return { ...m, stats: liveStats };
+  });
+
+  const memberEligibilityUpdates: Record<string, any> = {};
+  for (const m of liveMembersList) {
+    if (m.stats) {
+      memberEligibilityUpdates[`members.${m.userId}.stats`] = m.stats;
+    }
+  }
+  for (const evalItem of winnerResolution.evaluations) {
+    memberEligibilityUpdates[`members.${evalItem.userId}.completedTradingDays`] = evalItem.tradingDays.completedTradingDays;
+    memberEligibilityUpdates[`members.${evalItem.userId}.qualifyingTradingDates`] = evalItem.tradingDays.qualifyingTradingDates;
+    memberEligibilityUpdates[`members.${evalItem.userId}.tradingDaysStatus`] = evalItem.tradingDays.status;
+    memberEligibilityUpdates[`members.${evalItem.userId}.eligibilityStatus`] = evalItem.eligibilityStatus;
+  }
+
+  // Calculate podium based on authoritative scoring mode + eligibility + disqualification exclusion
+  const evalMap = new Map(winnerResolution.evaluations.map((e) => [e.userId, e]));
+  const eligiblePodiumMembers = liveMembersList.filter(
+    (m) => !m.isDisqualified && m.complianceStatus !== 'DISQUALIFIED' && (m.stats?.tradeCount || 0) > 0
+  );
+  const sorted = [...eligiblePodiumMembers].sort((a, b) => {
+    const winnerId = winnerResolution.winner?.userId || arena.winnerEvent?.winnerUserId;
+    if (winnerResolution.hasFinalWinner && winnerId) {
+      if (a.userId === winnerId) return -1;
+      if (b.userId === winnerId) return 1;
+    }
+    const eligA = evalMap.get(a.userId)?.isEligibleForWin ? 1 : 0;
+    const eligB = evalMap.get(b.userId)?.isEligibleForWin ? 1 : 0;
+    if (eligA !== eligB) return eligB - eligA;
+
+    const sA = a.stats || createInitialParticipantStats();
+    const sB = b.stats || createInitialParticipantStats();
+    const mA = computeMemberScoringMetric(arena, {
+      netPnl: sA.netPnl,
+      returnPct: sA.roi,
+      totalR: sA.totalR,
+      avgR: sA.avgR,
+      winRate: sA.winRate,
+      maxDrawdown: sA.maxDrawdown,
+      ruleAdherenceAvg: sA.ruleAdherenceAvg,
+      maxWinStreak: sA.maxWinStreak,
+      startingCapital: baseCap,
+    });
+    const mB = computeMemberScoringMetric(arena, {
+      netPnl: sB.netPnl,
+      returnPct: sB.roi,
+      totalR: sB.totalR,
+      avgR: sB.avgR,
+      winRate: sB.winRate,
+      maxDrawdown: sB.maxDrawdown,
+      ruleAdherenceAvg: sB.ruleAdherenceAvg,
+      maxWinStreak: sB.maxWinStreak,
+      startingCapital: baseCap,
+    });
+    if (Math.abs(mB - mA) > 0.0001) return mB - mA;
+    return (sB.winRate || 0) - (sA.winRate || 0);
   });
 
   const podium = sorted.slice(0, 3).map((m, idx) => ({
@@ -1351,12 +2962,13 @@ export async function endCompetition(competitionId: string, ownerId: string): Pr
     tradeCount: m.stats?.tradeCount || 0
   }));
 
-  // Metric leaders
-  const pnlLeader = [...membersList].sort((a, b) => (b.stats?.netPnl || 0) - (a.stats?.netPnl || 0))[0];
-  const rLeader = [...membersList].sort((a, b) => (b.stats?.totalR || 0) - (a.stats?.totalR || 0))[0];
-  const winRateLeader = [...membersList].sort((a, b) => (b.stats?.winRate || 0) - (a.stats?.winRate || 0))[0];
-  const ddLeader = [...membersList].sort((a, b) => (a.stats?.maxDrawdown || 0) - (b.stats?.maxDrawdown || 0))[0];
-  const disciplineLeader = [...membersList].sort((a, b) => (b.stats?.ruleAdherenceAvg || 0) - (a.stats?.ruleAdherenceAvg || 0))[0];
+  // Metric leaders computed from live trades (only non-disqualified active traders)
+  const tradingActive = eligiblePodiumMembers;
+  const pnlLeader = [...tradingActive].sort((a, b) => (b.stats?.netPnl || 0) - (a.stats?.netPnl || 0))[0];
+  const rLeader = [...tradingActive].sort((a, b) => (b.stats?.totalR || 0) - (a.stats?.totalR || 0))[0];
+  const winRateLeader = [...tradingActive].sort((a, b) => (b.stats?.winRate || 0) - (a.stats?.winRate || 0))[0];
+  const ddLeader = [...tradingActive].sort((a, b) => (a.stats?.maxDrawdown || 0) - (b.stats?.maxDrawdown || 0))[0];
+  const disciplineLeader = [...tradingActive].sort((a, b) => (b.stats?.ruleAdherenceAvg || 0) - (a.stats?.ruleAdherenceAvg || 0))[0];
 
   const metricLeaders = [
     { metric: 'Highest P&L', leaderName: pnlLeader?.displayName || 'N/A', value: pnlLeader?.stats ? `$${pnlLeader.stats.netPnl.toLocaleString()}` : '$0' },
@@ -1366,19 +2978,82 @@ export async function endCompetition(competitionId: string, ownerId: string): Pr
     { metric: 'Best Discipline', leaderName: disciplineLeader?.displayName || 'N/A', value: disciplineLeader?.stats ? `${disciplineLeader.stats.ruleAdherenceAvg}%` : '100%' }
   ];
 
+  // Create Verified Final Winner Event ONLY if an eligible verified winner exists
+  let verifiedWinnerEvent: VerifiedWinnerEvent | undefined = arena.winnerEvent;
+  if (!verifiedWinnerEvent && winnerResolution.hasFinalWinner && winnerResolution.winner) {
+    const freshAvatar = await resolveFreshParticipantAvatar(
+      winnerResolution.winner.userId,
+      winnerResolution.winner.member.photoURL
+    );
+    verifiedWinnerEvent = buildVerifiedWinnerEvent(
+      arena,
+      winnerResolution.winner,
+      winnerResolution.criterionSatisfied,
+      now,
+      'host',
+      freshAvatar,
+      winnerResolution.evaluations
+    );
+  }
+
   const report: FinalCompetitionReport = {
-    endedAt: Date.now(),
+    endedAt: now,
     podium,
     metricLeaders,
-    whatDecided: `Rank 1 achieved by ${podium[0]?.userName || 'Leader'} through disciplined execution and superior R expectancy across ${podium[0]?.tradeCount || 0} trades.`
+    whatDecided: verifiedWinnerEvent
+      ? `Verified Winner: ${verifiedWinnerEvent.winnerName} — ${verifiedWinnerEvent.criteriaSatisfied}.`
+      : winnerResolution.criterionSatisfied
   };
 
   await updateDoc(arenaRef, cleanUndefined({
+    ...memberEligibilityUpdates,
     state: 'ENDED',
     status: 'completed',
     finalReport: report,
-    updatedAt: Date.now()
+    ...(verifiedWinnerEvent ? { winnerEvent: verifiedWinnerEvent } : {}),
+    updatedAt: now
   }));
+
+  await syncArenaInviteIndex({
+    ...arena,
+    state: 'ENDED',
+    status: 'completed',
+  });
+
+  const hostName = arena.members[ownerId]?.displayName || 'Host';
+  dispatchCompetitionEvent({
+    eventId: `comp_end_${competitionId}_${now}`,
+    arena,
+    actorUid: ownerId,
+    actorName: hostName,
+    type: 'COMPETITION_ENDED',
+    title: 'Competition Concluded',
+    message: verifiedWinnerEvent
+      ? `${arena.name} has concluded. Final Winner: ${verifiedWinnerEvent.winnerName}.`
+      : `${arena.name} has concluded. ${winnerResolution.criterionSatisfied}`,
+    link: `/competitions/${competitionId}/overview`
+  }).catch(() => {});
+
+  if (verifiedWinnerEvent) {
+    dispatchCompetitionEvent({
+      eventId: verifiedWinnerEvent.eventId,
+      arena,
+      actorUid: ownerId,
+      actorName: hostName,
+      type: 'FINAL_WINNER',
+      title: 'Official Competition Winner Declared!',
+      message: `${verifiedWinnerEvent.winnerName} won ${arena.name} (${verifiedWinnerEvent.criteriaSatisfied}).`,
+      link: `/competitions/${competitionId}/overview`,
+      winnerName: verifiedWinnerEvent.winnerName,
+      verifiedResult: verifiedWinnerEvent.verifiedResultLabel,
+      prizeSummary: verifiedWinnerEvent.prizeSummary,
+      criteriaSatisfied: verifiedWinnerEvent.criteriaSatisfied,
+      metadata: {
+        winnerUserId: verifiedWinnerEvent.winnerUserId,
+        winnerName: verifiedWinnerEvent.winnerName,
+      },
+    }).catch(() => {});
+  }
 
   return report;
 }
@@ -1390,6 +3065,14 @@ export async function archiveCompetition(competitionId: string) {
     status: 'closed',
     updatedAt: Date.now()
   }));
+  try {
+    const snap = await getDoc(arenaRef);
+    if (snap.exists()) {
+      await syncArenaInviteIndex({ ...(snap.data() as Arena), id: snap.id, state: 'ARCHIVED', status: 'closed' });
+    }
+  } catch {
+    // Non-fatal invite index sync
+  }
 }
 
 export async function deleteCompetition(competitionId: string, userId?: string) {
@@ -1401,7 +3084,7 @@ export async function deleteCompetition(competitionId: string, userId?: string) 
     return;
   }
   
-  const arenaData = arenaSnap.data();
+  const arenaData = arenaSnap.data() as Arena;
   if (currentUid && arenaData.ownerId && arenaData.ownerId !== currentUid) {
     throw new Error('Only the competition host can delete this arena');
   }
@@ -1422,6 +3105,16 @@ export async function deleteCompetition(competitionId: string, userId?: string) 
   }
 
   await deleteDoc(arenaRef);
+
+  if (arenaData.code) {
+    deleteDoc(doc(db, 'arena_invites', arenaData.code.trim().toUpperCase())).catch(() => {});
+  }
+  if (arenaData.posterStoragePath) {
+    deleteCompetitionImage(arenaData.posterStoragePath).catch(() => {});
+  }
+  if (arenaData.prizePool?.imageStoragePath) {
+    deleteCompetitionImage(arenaData.prizePool.imageStoragePath).catch(() => {});
+  }
 }
 
 export async function syncTradeToArenas(userId: string, trade: Trade, activeArenas?: Arena[]) {
@@ -1537,6 +3230,17 @@ export async function createCompetitionRule(
     updatedAt: now
   }));
 
+  dispatchCompetitionEvent({
+    eventId: `rule_add_${competitionId}_${newRule.id}`,
+    arena,
+    actorUid: user.uid,
+    actorName: user.displayName || 'Host',
+    type: 'RULES_UPDATED',
+    title: 'New Competition Rule Added',
+    message: `${user.displayName || 'Host'} added rule "${newRule.name}" (${newRule.severity}).`,
+    link: `/competitions/${competitionId}/rules`
+  }).catch(() => {});
+
   return newRule;
 }
 
@@ -1603,6 +3307,17 @@ export async function updateCompetitionRule(
     updatedAt: now
   }));
 
+  dispatchCompetitionEvent({
+    eventId: `rule_upd_${competitionId}_${ruleId}_v${nextVersion}`,
+    arena,
+    actorUid: user.uid,
+    actorName: user.displayName || 'Host',
+    type: 'RULES_UPDATED',
+    title: 'Competition Rule Updated',
+    message: `${user.displayName || 'Host'} updated rule "${updatedRule.name}" to v${nextVersion}.`,
+    link: `/competitions/${competitionId}/rules`
+  }).catch(() => {});
+
   return updatedRule;
 }
 
@@ -1651,6 +3366,17 @@ export async function toggleCompetitionRule(
     auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
     updatedAt: now
   }));
+
+  dispatchCompetitionEvent({
+    eventId: `rule_toggle_${competitionId}_${ruleId}_${now}`,
+    arena,
+    actorUid: user.uid,
+    actorName: user.displayName || 'Host',
+    type: 'RULES_UPDATED',
+    title: isActive ? 'Competition Rule Enabled' : 'Competition Rule Disabled',
+    message: `${user.displayName || 'Host'} ${isActive ? 'enabled' : 'disabled'} rule "${currentRule.name}".`,
+    link: `/competitions/${competitionId}/rules`
+  }).catch(() => {});
 }
 
 export async function deleteCompetitionRule(
@@ -1685,6 +3411,17 @@ export async function deleteCompetitionRule(
     auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
     updatedAt: now
   }));
+
+  dispatchCompetitionEvent({
+    eventId: `rule_del_${competitionId}_${ruleId}_${now}`,
+    arena,
+    actorUid: user.uid,
+    actorName: user.displayName || 'Host',
+    type: 'RULES_UPDATED',
+    title: 'Competition Rule Removed',
+    message: `${user.displayName || 'Host'} removed rule "${ruleToDelete?.name || 'Rule'}".`,
+    link: `/competitions/${competitionId}/rules`
+  }).catch(() => {});
 }
 
 export async function initializeDefaultCompetitionRules(
@@ -1762,6 +3499,19 @@ export async function overrideParticipantDisqualification(
     auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
     updatedAt: now
   }));
+
+  dispatchCompetitionEvent({
+    eventId: `reinstate_${competitionId}_${targetUserId}_${now}`,
+    arena,
+    actorUid: reviewer.uid,
+    actorName: reviewer.displayName || 'Host',
+    type: 'PARTICIPANT_REINSTATED',
+    title: 'Participant Reinstated',
+    message: `${member.displayName || 'Participant'} was reinstated by the host.`,
+    link: `/competitions/${competitionId}/rules`,
+    affectedUid: targetUserId,
+    notifyAffectedEvenIfOptedOut: true
+  }).catch(() => {});
 }
 
 export interface UpdateCapitalRulesParams {
@@ -1780,6 +3530,8 @@ export interface UpdateCapitalRulesParams {
   minProfitTargetPercent?: number;
   minProfitTargetAmount?: number;
   minProfitTargetMode?: 'percent' | 'fixed';
+  minTradingDaysEnabled?: boolean;
+  minTradingDays?: number;
   winningCriteria?: 'Profit Target' | 'Highest Return at Competition End' | 'Profit Target + Risk Compliance';
   tieBreakRule?: TieBreakRule;
 }
@@ -1875,7 +3627,23 @@ export async function updateCompetitionCapitalRules(
           : calculateCapitalPercentage(baseCap, resolvedMinPtPct, currency))
       : undefined;
 
-  const syncedRules = syncCapitalRulesToRuleArray(
+  const nextMinDaysEnabled =
+    params.minTradingDaysEnabled !== undefined
+      ? Boolean(params.minTradingDaysEnabled)
+      : Boolean(arena.minTradingDaysEnabled);
+  const nextMinDaysCount = nextMinDaysEnabled
+    ? Math.floor(Number(params.minTradingDays ?? arena.minTradingDays ?? 1))
+    : undefined;
+  const minDaysError = validateMinimumTradingDaysConfig(
+    nextMinDaysEnabled,
+    nextMinDaysCount || 0,
+    arena.durationDays || 14
+  );
+  if (minDaysError) {
+    throw new Error(minDaysError);
+  }
+
+  let syncedRules = syncCapitalRulesToRuleArray(
     arena.rules || [],
     competitionId,
     hostId,
@@ -1891,6 +3659,13 @@ export async function updateCompetitionCapitalRules(
       dailyDrawdownPercent: resolvedDdPct
     }
   );
+  syncedRules = syncMinTradingDaysRuleToArray(
+    syncedRules,
+    competitionId,
+    hostId,
+    nextMinDaysEnabled,
+    nextMinDaysCount
+  );
 
   const nextWinningCriteria = params.winningCriteria || arena.winningCriteria || 'Profit Target';
   const nextTieBreakRule = params.tieBreakRule || arena.tieBreakRule || 'HIGHEST_WIN_RATE';
@@ -1902,7 +3677,7 @@ export async function updateCompetitionCapitalRules(
     userId: hostId,
     userName: hostProfile?.displayName || 'Host',
     action: 'UPDATED_CAPITAL_RULES',
-    details: `Updated Capital & Winning Rules (v${nextRulesVersion}): Capital ${currency} ${baseCap}, Target ${resolvedPtPct}% (${currency} ${resolvedPtAmt}), Max DD ${resolvedMdPct}% (${currency} ${resolvedMdAmt}), Daily DD ${ddEnabled ? `${resolvedDdPct}% (${currency} ${resolvedDdAmt})` : 'Disabled'}, Criteria: ${nextWinningCriteria}, Tie-Break: ${nextTieBreakRule}`
+    details: `Updated Capital & Winning Rules (v${nextRulesVersion}): Capital ${currency} ${baseCap}, Target ${resolvedPtPct}% (${currency} ${resolvedPtAmt}), Max DD ${resolvedMdPct}% (${currency} ${resolvedMdAmt}), Daily DD ${ddEnabled ? `${resolvedDdPct}% (${currency} ${resolvedDdAmt})` : 'Disabled'}, Min Trading Days: ${nextMinDaysEnabled ? `${nextMinDaysCount}d` : 'Disabled'}, Criteria: ${nextWinningCriteria}, Tie-Break: ${nextTieBreakRule}`
   };
 
   const basePayload = cleanUndefined({
@@ -1917,6 +3692,7 @@ export async function updateCompetitionCapitalRules(
     maxDrawdownAmount: resolvedMdAmt,
     maxDrawdownMode,
     dailyDrawdownEnabled: ddEnabled,
+    minTradingDaysEnabled: nextMinDaysEnabled,
     winningCriteria: nextWinningCriteria,
     tieBreakRule: nextTieBreakRule,
     rules: syncedRules,
@@ -1928,6 +3704,7 @@ export async function updateCompetitionCapitalRules(
 
   const updatePayload: Record<string, any> = {
     ...basePayload,
+    minTradingDays: nextMinDaysEnabled && nextMinDaysCount !== undefined ? nextMinDaysCount : deleteField(),
     dailyDrawdownPercent: ddEnabled && resolvedDdPct !== undefined ? resolvedDdPct : deleteField(),
     dailyDrawdownAmount: ddEnabled && resolvedDdAmt !== undefined ? resolvedDdAmt : deleteField(),
     dailyDrawdownMode: ddEnabled ? dailyDrawdownMode : deleteField(),
@@ -1940,5 +3717,358 @@ export async function updateCompetitionCapitalRules(
   };
 
   await updateDoc(arenaRef, updatePayload);
+
+  const minDaysChanged =
+    nextMinDaysEnabled !== Boolean(arena.minTradingDaysEnabled) ||
+    nextMinDaysCount !== arena.minTradingDays;
+  const criteriaChanged = nextWinningCriteria !== arena.winningCriteria;
+
+  dispatchCompetitionEvent({
+    eventId: `rules_upd_${competitionId}_v${nextRulesVersion}`,
+    arena,
+    actorUid: hostId,
+    actorName: hostProfile?.displayName || 'Host',
+    type: minDaysChanged
+      ? 'MIN_TRADING_DAYS_UPDATED'
+      : criteriaChanged
+      ? 'WINNING_CRITERIA_UPDATED'
+      : 'RULES_UPDATED',
+    title: minDaysChanged
+      ? 'Minimum Trading Days Rule Updated'
+      : criteriaChanged
+      ? 'Winning Criteria Updated'
+      : 'Competition Rules Updated',
+    message: `${hostProfile?.displayName || 'Host'} updated competition rules (v${nextRulesVersion})${nextMinDaysEnabled ? ` — Minimum ${nextMinDaysCount} trading day${nextMinDaysCount === 1 ? '' : 's'} required.` : '.'}`,
+    link: `/competitions/${competitionId}/rules`
+  }).catch(() => {});
 }
+
+export async function deleteExecutedCompetitionTrade(
+  competitionId: string,
+  tradeId: string
+) {
+  const currentUser = auth.currentUser;
+  const token = typeof window !== 'undefined' && currentUser ? await currentUser.getIdToken() : null;
+
+  try {
+    const response = await fetch(
+      `/api/competitions/${encodeURIComponent(competitionId)}/trades/${encodeURIComponent(tradeId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        credentials: 'include',
+      }
+    );
+
+    const contentType = response.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const result = isJson ? await response.json().catch(() => null) : null;
+
+    if (response.ok) {
+      return result || { success: true };
+    }
+
+    // Starter-tier or headless client fallback ONLY when Admin SDK is unavailable or route is not mounted
+    if (
+      (response.status === 503 && result?.code === 'ADMIN_SDK_UNAVAILABLE') ||
+      (!isJson && response.status >= 404)
+    ) {
+      if (!currentUser?.uid) {
+        throw new Error('Authentication required to delete competition trade.');
+      }
+      await deleteCompetitionTrade(
+        competitionId,
+        tradeId,
+        currentUser.uid,
+        currentUser.displayName || 'Trader'
+      );
+      return { success: true, fallback: 'client_sdk' };
+    }
+
+    throw new Error(
+      result?.message || result?.error || 'Unable to delete competition trade'
+    );
+  } catch (err: any) {
+    // Network unreachable fallback (e.g. static SPA hosting without Express server)
+    if (err instanceof TypeError && currentUser?.uid) {
+      await deleteCompetitionTrade(
+        competitionId,
+        tradeId,
+        currentUser.uid,
+        currentUser.displayName || 'Trader'
+      );
+      return { success: true, fallback: 'client_sdk' };
+    }
+    throw err;
+  }
+}
+
+export interface DailyDrawdownSnapshotSyncInput {
+  snapshotId: string;
+  competitionId: string;
+  participantUid: string;
+  dateKey: string;
+  timeZone: string;
+  todayStartingBalance: number;
+  todayStartingEquity: number;
+  dailyDrawdownEnabled: boolean;
+  dailyDrawdownLimit: number;
+  dailyFloor: number;
+  currentBalance: number;
+  currentEquity: number;
+  realizedPnlToday: number;
+  unrealizedPnlToday: number;
+  todayNetPnl: number;
+  dailyDrawdownUsed: number;
+  dailyDrawdownRemaining: number;
+  maxIntradayDrawdownToday: number;
+  breachedToday: boolean;
+}
+
+/**
+ * Idempotently create or update today's Daily Drawdown Snapshot in Firestore.
+ * Uses runTransaction so startingBalance, startingEquity, dailyFloor, dateKey,
+ * competitionId, participantUid, and createdAt remain immutable once initialized for the day.
+ */
+export async function syncDailyDrawdownSnapshot(
+  arena: Arena,
+  participantUid: string,
+  ddState: DailyDrawdownSnapshotSyncInput
+): Promise<void> {
+  if (!arena?.id || !participantUid || !ddState?.dateKey) return;
+  if (!auth.currentUser || auth.currentUser.uid !== participantUid) return;
+  if (!arena.members?.[participantUid] && arena.ownerId !== participantUid) return;
+
+  const snapshotId = ddState.snapshotId.slice(0, 128);
+  const snapRef = doc(db, 'arenas', arena.id, 'daily_drawdown_snapshots', snapshotId);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const existing = await tx.get(snapRef);
+      if (!existing.exists()) {
+        tx.set(snapRef, {
+          snapshotId,
+          competitionId: arena.id,
+          participantUid,
+          dateKey: ddState.dateKey,
+          timeZone: ddState.timeZone,
+          startingBalance: ddState.todayStartingBalance,
+          startingEquity: ddState.todayStartingEquity,
+          dailyDrawdownEnabled: ddState.dailyDrawdownEnabled,
+          dailyDrawdownLimit: ddState.dailyDrawdownLimit,
+          dailyFloor: ddState.dailyFloor,
+          currentBalance: ddState.currentBalance,
+          currentEquity: ddState.currentEquity,
+          realizedPnlToday: ddState.realizedPnlToday,
+          unrealizedPnlToday: ddState.unrealizedPnlToday,
+          todayNetPnl: ddState.todayNetPnl,
+          dailyDrawdownUsed: ddState.dailyDrawdownUsed,
+          dailyDrawdownRemaining: ddState.dailyDrawdownRemaining,
+          maxIntradayDrawdownToday: ddState.maxIntradayDrawdownToday,
+          breachedToday: ddState.breachedToday,
+          breachedAt: ddState.breachedToday ? Date.now() : null,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      }
+
+      const prev = existing.data() || {};
+      const prevBreached = Boolean(prev.breachedToday);
+      const nextBreached = prevBreached || ddState.breachedToday;
+      const nextMaxIntraday = Math.max(
+        Number(prev.maxIntradayDrawdownToday) || 0,
+        ddState.maxIntradayDrawdownToday
+      );
+
+      // Skip redundant write if values already match
+      if (
+        prev.currentBalance === ddState.currentBalance &&
+        prev.currentEquity === ddState.currentEquity &&
+        prev.realizedPnlToday === ddState.realizedPnlToday &&
+        prev.unrealizedPnlToday === ddState.unrealizedPnlToday &&
+        prev.dailyDrawdownUsed === ddState.dailyDrawdownUsed &&
+        prev.dailyDrawdownRemaining === ddState.dailyDrawdownRemaining &&
+        prevBreached === nextBreached &&
+        Number(prev.maxIntradayDrawdownToday) === nextMaxIntraday
+      ) {
+        return;
+      }
+
+      tx.update(snapRef, {
+        currentBalance: ddState.currentBalance,
+        currentEquity: ddState.currentEquity,
+        realizedPnlToday: ddState.realizedPnlToday,
+        unrealizedPnlToday: ddState.unrealizedPnlToday,
+        todayNetPnl: ddState.todayNetPnl,
+        dailyDrawdownUsed: ddState.dailyDrawdownUsed,
+        dailyDrawdownRemaining: ddState.dailyDrawdownRemaining,
+        maxIntradayDrawdownToday: nextMaxIntraday,
+        breachedToday: nextBreached,
+        breachedAt: prev.breachedAt ?? (nextBreached ? Date.now() : null),
+        updatedAt: serverTimestamp(),
+      });
+    });
+  } catch (err) {
+    // Non-fatal client sync (rules or network failure should not break analytics rendering)
+    console.debug('Daily drawdown snapshot sync skipped:', err);
+  }
+}
+
+/**
+ * Non-destructively reconcile a participant's cached `member.stats` and trading days
+ * from strictly their own eligible closed competition trades without touching any trade docs.
+ */
+export async function reconcileParticipantStatsIfNeeded(
+  arena: Arena,
+  participantUid: string,
+  allCompetitionTrades: CompetitionTrade[]
+): Promise<boolean> {
+  if (!arena?.id || !participantUid) return false;
+  if (!auth.currentUser || (auth.currentUser.uid !== participantUid && arena.ownerId !== auth.currentUser.uid)) {
+    return false;
+  }
+
+  const member = arena.members?.[participantUid];
+  if (!member || member.status !== 'accepted') return false;
+
+  const participantTrades = (allCompetitionTrades || []).filter((t) => {
+    if (!t || t.userId !== participantUid) return false;
+    const tradeCompId = (t as any).competitionId || t.arenaId;
+    return !tradeCompId || tradeCompId === arena.id;
+  });
+
+  const baseCap =
+    arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
+  const freshStats = calculateParticipantStats(participantTrades, baseCap, arena.minTrades ?? 3);
+  const progress = calculateParticipantTradingDays(participantTrades, arena, participantUid);
+  const elig = evaluateParticipantEligibility(arena, { ...member, stats: freshStats }, participantTrades);
+
+  const prevStats = member.stats;
+  const statsDrifted =
+    !prevStats ||
+    Math.abs((prevStats.netPnl ?? 0) - freshStats.netPnl) > 0.01 ||
+    (prevStats.tradeCount ?? 0) !== freshStats.tradeCount ||
+    (prevStats.winCount ?? 0) !== freshStats.winCount ||
+    (prevStats.lossCount ?? 0) !== freshStats.lossCount ||
+    Math.abs((prevStats.maxDrawdown ?? 0) - freshStats.maxDrawdown) > 0.01 ||
+    (member.completedTradingDays ?? -1) !== progress.completedTradingDays ||
+    member.eligibilityStatus !== elig.eligibilityStatus;
+
+  if (!statsDrifted) return false;
+
+  try {
+    const arenaRef = doc(db, 'arenas', arena.id);
+    await updateDoc(arenaRef, {
+      [`members.${participantUid}.stats`]: freshStats,
+      [`members.${participantUid}.completedTradingDays`]: progress.completedTradingDays,
+      [`members.${participantUid}.qualifyingTradingDates`]: progress.qualifyingTradingDates,
+      [`members.${participantUid}.tradingDaysStatus`]: progress.status,
+      [`members.${participantUid}.eligibilityStatus`]: elig.eligibilityStatus,
+      updatedAt: Date.now(),
+    });
+    return true;
+  } catch (err) {
+    console.debug('Participant stats reconciliation skipped:', err);
+    return false;
+  }
+}
+
+/**
+ * Reconciles drifted participant aggregate stats (`members.*.stats`, `completedTradingDays`,
+ * `eligibilityStatus`) across accepted competition members against live eligible `shared_trades`
+ * without modifying or deleting any trade documents.
+ */
+export async function reconcileCompetitionAggregatesIfNeeded(
+  arena: Arena,
+  allCompetitionTrades: CompetitionTrade[],
+  currentUid?: string
+): Promise<boolean> {
+  if (!arena?.id || !currentUid || !auth.currentUser || auth.currentUser.uid !== currentUid) {
+    return false;
+  }
+  const isHost = arena.ownerId === currentUid;
+  const isMember = Boolean(arena.members?.[currentUid]?.status === 'accepted');
+  if (!isHost && !isMember) return false;
+
+  const baseCap =
+    arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
+  const minTrades = arena.minTrades ?? 3;
+  const now = Date.now();
+  const targetMembers = Object.values(arena.members || {}).filter(
+    (m) => m && m.status === 'accepted' && (isHost || m.userId === currentUid)
+  );
+  if (targetMembers.length === 0) return false;
+
+  const updates: Record<string, any> = {};
+  const reconciledNames: string[] = [];
+
+  for (const member of targetMembers) {
+    const participantTrades = (allCompetitionTrades || []).filter((t) => {
+      if (!t || t.userId !== member.userId) return false;
+      const anyT = t as any;
+      if (anyT.isDeleted === true || (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)) {
+        return false;
+      }
+      const tradeCompId = anyT.competitionId || t.arenaId;
+      return !tradeCompId || tradeCompId === arena.id;
+    });
+
+    const freshStats = calculateParticipantStats(participantTrades, baseCap, minTrades);
+    const progress = calculateParticipantTradingDays(participantTrades, arena, member.userId, now);
+    const elig = evaluateParticipantEligibility(arena, { ...member, stats: freshStats }, participantTrades, now);
+    const prevStats = member.stats;
+
+    const drifted =
+      !prevStats ||
+      Math.abs((prevStats.netPnl ?? 0) - freshStats.netPnl) > 0.01 ||
+      (prevStats.tradeCount ?? 0) !== freshStats.tradeCount ||
+      (prevStats.winCount ?? 0) !== freshStats.winCount ||
+      (prevStats.lossCount ?? 0) !== freshStats.lossCount ||
+      Math.abs((prevStats.totalR ?? 0) - freshStats.totalR) > 0.01 ||
+      Math.abs((prevStats.maxDrawdown ?? 0) - freshStats.maxDrawdown) > 0.01 ||
+      (member.completedTradingDays ?? -1) !== progress.completedTradingDays ||
+      member.eligibilityStatus !== elig.eligibilityStatus;
+
+    if (drifted) {
+      updates[`members.${member.userId}.stats`] = freshStats;
+      updates[`members.${member.userId}.completedTradingDays`] = progress.completedTradingDays;
+      updates[`members.${member.userId}.qualifyingTradingDates`] = progress.qualifyingTradingDates;
+      updates[`members.${member.userId}.tradingDaysStatus`] = progress.status;
+      updates[`members.${member.userId}.eligibilityStatus`] = elig.eligibilityStatus;
+      reconciledNames.push(member.displayName || member.userId);
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return false;
+  }
+
+  try {
+    const actorName = arena.members?.[currentUid]?.displayName || auth.currentUser.displayName || 'Participant';
+    const auditEntry: AuditLog = {
+      id: uuidv4(),
+      timestamp: now,
+      userId: currentUid,
+      userName: actorName,
+      action: 'RECONCILED_COMPETITION_STATS',
+      details: `Reconciled live competition aggregates from eligible trades for: ${reconciledNames.join(', ')}.`,
+    };
+    const arenaRef = doc(db, 'arenas', arena.id);
+    await updateDoc(arenaRef, cleanUndefined({
+      ...updates,
+      auditTrail: [auditEntry, ...(arena.auditTrail || [])].slice(0, 100),
+      updatedAt: now,
+    }));
+    return true;
+  } catch (err) {
+    console.debug('Competition aggregates reconciliation skipped:', err);
+    return false;
+  }
+}
+
+
+
 

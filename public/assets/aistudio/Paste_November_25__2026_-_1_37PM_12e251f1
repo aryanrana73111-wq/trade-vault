@@ -1,0 +1,1620 @@
+# TRADEVAULT — COMPETITION ARENA FINAL ANALYTICS & NOTIFICATION CORRECTION
+## Verified Winner Celebration + Competition Email Notifications + Edit Tradebook + Delete Executed Trades + Complete Reference-Matched Trading Overview
+
+Act as a Principal FinTech Engineer, Competition Platform Architect, Quantitative Trading Analytics Engineer, Firebase Backend Developer, and Senior Financial Dashboard UI/UX Designer with 15+ years of experience.
+
+I have uploaded four screenshots showing the exact Account Overview, Trading Overview, Trading History, and performance analytics interface that I want.
+
+Study all four screenshots carefully.
+
+The existing TradeVault Competition Arena has already implemented the four overview tabs, but the result is incomplete and visually poor.
+
+The current problems are:
+
+1. Winning criteria are being achieved, but the winner celebration does not appear.
+2. Competition trade execution does not reliably generate email notifications.
+3. Competition Tradebook has Edit Trade functionality, but its label needs to be changed to Edit Tradebook.
+4. There is no clear Delete Executed Trade option.
+5. Trading Overview is missing many metrics and analytics shown in the reference screenshots.
+6. The current charts are too simple.
+7. The reference uses dark black/charcoal surfaces, premium cards, prominent red P&L lines, teal winning indicators, red losing indicators, gauges, and properly structured analytics.
+8. Some important performance data is missing.
+9. The current design does not match the reference's information hierarchy.
+
+I want to fix these issues without damaging existing TradeVault functionality.
+
+IMPORTANT:
+Do not rebuild the entire application.
+Do not remove existing competition features.
+Do not modify the Investment Center.
+Do not introduce mock data.
+Do not change the competition's scoring logic without inspecting its current implementation.
+Preserve all real trade records and historical competition data.
+
+Implement the following in the specified order.
+
+---
+
+# PRIORITY 1 — FIX VERIFIED WINNER CELEBRATION
+
+The winner celebration was previously requested but is not working.
+
+Find the actual reason.
+
+Inspect:
+
+- Winning criteria calculation.
+- Profit target evaluation.
+- Minimum trading days.
+- Minimum trade requirement.
+- Drawdown eligibility.
+- Participant membership.
+- Competition status.
+- Final winner status.
+- Backend event generation.
+- Frontend event listener.
+- Celebration modal state.
+- Notification/celebration event persistence.
+
+Do not fix this by adding a button that manually opens the celebration.
+
+## A. Determine the correct winner condition
+
+Use the competition's configured winning criteria.
+
+Supported criteria:
+
+1. Profit Target.
+2. Highest Return at Competition End.
+3. Profit Target + Risk Compliance.
+
+Respect the actual configuration.
+
+### Profit Target method
+
+When a participant reaches or exceeds the configured profit target AND completes every mandatory eligibility requirement, validate whether the participant qualifies for a win under the competition rules.
+
+Check:
+
+- Profit target.
+- Minimum trading days.
+- Minimum trade count.
+- Maximum drawdown.
+- Daily drawdown.
+- Any other mandatory configured rule.
+
+If all requirements are satisfied and the rules permit immediate completion:
+
+Declare the winner through the trusted backend.
+
+If the profit target is hit but another requirement remains incomplete, show:
+
+"Profit Target Achieved — Eligibility Pending"
+
+Do not trigger the final winner celebration yet.
+
+### Highest Return at Competition End
+
+When the competition ends:
+
+1. Retrieve eligible participant results.
+2. Recalculate scores.
+3. Apply all eligibility conditions.
+4. Apply configured tiebreak rules.
+5. Identify the final winner.
+6. Persist the final winner event.
+
+Do not declare the current leader the final winner before competition end unless the competition rules explicitly support it.
+
+### Profit Target + Risk Compliance
+
+The participant must satisfy:
+- Required target.
+- Drawdown rules.
+- Minimum trading days.
+- Minimum trade count.
+- Other configured conditions.
+
+Do not allow client-side calculations alone to finalize a winner.
+
+## B. Backend winner event
+
+Generate the winner event after authoritative server-side validation.
+
+Example event structure:
+
+```ts id="r5z0vb"
+export interface CompetitionWinnerEvent {
+  eventId: string;
+  competitionId: string;
+
+  winnerUid: string;
+  winnerName: string;
+
+  winningCriteria: string;
+
+  verifiedResult: number;
+  currency: string;
+
+  prizePoolId?: string | null;
+
+  declaredAt: number;
+
+  status: "final";
+}
+```
+
+Use actual existing user and competition records.
+
+Never trust a frontend-submitted winner name or profit value.
+
+## C. Reliable one-time celebration
+
+Use an idempotent backend event.
+
+When the final winner event is created:
+
+1. Save the event.
+2. Notify authorized competition participants.
+3. Create an in-app celebration record for relevant users.
+4. Make the celebration available to the winner.
+5. Make the celebration available to joined participants according to competition visibility and notification settings.
+
+Do not generate multiple celebrations for duplicate backend events.
+
+Store the event ID as the unique celebration identity.
+
+## D. Winner Celebration UI
+
+Create a premium modal.
+
+Display:
+
+- Trophy animation.
+- Winner's real profile photograph.
+- Winner's actual name.
+- Competition name.
+- Final verified result.
+- Winning criteria satisfied.
+- Prize Pool, if configured.
+
+Suggested presentation:
+
+🏆 COMPETITION WON!
+
+[Winner Profile Picture]
+
+Winner's Name
+
+FINAL WINNER
+
+Verified Result: Actual Competition Result
+
+Prize: Actual Configured Prize
+
+Use the existing premium design:
+- Dark charcoal background.
+- Gold trophy.
+- Subtle glowing border.
+- Flower petals.
+- Confetti.
+- Premium typography.
+
+## E. Flowers and sound
+
+Display a tasteful flower/confetti celebration.
+
+Add a short celebratory sound.
+
+Requirements:
+- Trigger only on a verified final-winner event.
+- Respect browser autoplay restrictions.
+- Respect reduced-motion preferences.
+- Provide a mute preference.
+- Never play the sound repeatedly on every page refresh.
+- Store whether the event has already been celebrated on that device/user.
+- If the app was closed when the winner was declared, retain a pending event and show it once when the user next opens the competition.
+
+A provisional leader or a participant who has only reached the target without completing mandatory rules must not trigger the final winner celebration.
+
+---
+
+# PRIORITY 2 — COMPETITION EMAIL NOTIFICATIONS
+
+I want TradeVault to send actual email notifications when an important competition event occurs.
+
+The most important event:
+
+**When a participant successfully executes/adds a competition trade, other opted-in participants should receive an email from TradeVault.**
+
+Do not stop at an in-app notification.
+
+Implement real email delivery.
+
+## A. Recipient rules
+
+For a competition event:
+
+- Find users who are currently valid joined participants.
+- Check their existing competition activity notification preference.
+- Check their email notification channel preference.
+- Send email only to eligible recipients.
+- Exclude the actor from receiving an email about their own action by default.
+- Notify the affected participant about their own account status where policy permits.
+- Never email all TradeVault users.
+
+Preserve the existing preference:
+
+"Do you want notifications of any activity in this competition?"
+
+Extend its behavior with channel options:
+
+- In-App Notifications.
+- Email Notifications.
+
+A user should be able to enable or disable each channel.
+
+Use an explicit email opt-in.
+
+Preserve existing saved preferences.
+
+Do not overwrite the user's existing competition notification settings.
+
+## B. Email events
+
+Send emails for the following successful events where recipients have opted in:
+
+### Trade events
+- Trade executed/added.
+- Trade ended.
+- Trade edited.
+- Trade deleted.
+- Trade approved or rejected where applicable.
+
+### Competition events
+- New participant joined.
+- Participant removed.
+- Participant status changed.
+- Competition started.
+- Competition paused or resumed.
+- Competition rule changed.
+- Winning criteria updated.
+- Minimum trading days updated.
+- Prize Pool updated.
+- Competition ended.
+
+### Achievement events
+- Profit target achieved.
+- Eligibility completed.
+- Final winner declared.
+- Verified rule breach.
+- Disqualification.
+- Reinstatement.
+
+Use actual event data.
+
+Do not send emails for failed actions.
+
+Do not send duplicate emails for duplicate events.
+
+## C. Trade executed email example
+
+Subject:
+
+New Trade Added — {Competition Name}
+
+Body:
+
+Hello {Recipient Name},
+
+A participant has successfully added a trade to your competition.
+
+Competition: {Competition Name}
+
+Participant: {Actor Name}
+
+Instrument: {Symbol}
+
+Direction: {Buy/Sell}
+
+Trade Time: {Timestamp}
+
+Open Competition: {Secure Competition Link}
+
+You are receiving this email because you enabled competition activity email notifications.
+
+Regards,
+TradeVault Team
+
+Do not expose private trade details if the competition's visibility/privacy policy does not permit them.
+
+## D. Winner email
+
+Subject:
+
+Congratulations! Competition Winner Declared — {Competition Name}
+
+Include:
+- Actual winner.
+- Competition name.
+- Verified result.
+- Configured prize.
+- Secure competition link.
+
+Do not include private financial information in the email unless explicitly permitted.
+
+## E. Backend email service
+
+Use a real backend email provider.
+
+Evaluate:
+- Resend.
+- SendGrid.
+- Firebase Trigger Email Extension.
+- Existing configured email service, if available.
+
+Do not place email API keys in frontend React code.
+
+Use Firebase Cloud Functions or the existing trusted backend architecture.
+
+Create an idempotent email delivery workflow.
+
+Suggested pipeline:
+
+```text id="9utlm0"
+Successful Competition Event
+          ↓
+Trusted Backend Validation
+          ↓
+Unique Event Record
+          ↓
+Recipient Membership Lookup
+          ↓
+Notification Preference Check
+          ↓
+Email Opt-in Check
+          ↓
+Email Outbox Record
+          ↓
+Email Provider Delivery
+          ↓
+Delivery Status + Retry Record
+```
+
+Suggested statuses:
+
+- Pending.
+- Processing.
+- Sent.
+- Failed.
+- Retry Scheduled.
+- Suppressed by Preference.
+
+Keep the notification and email event IDs linked.
+
+## F. Rate limits and delivery safety
+
+- Prevent duplicate email delivery.
+- Retry temporary failures with backoff.
+- Do not retry invalid email addresses indefinitely.
+- Respect unsubscribe and preference settings.
+- Record provider message IDs where available.
+- Do not expose recipient email addresses to other competition participants.
+- Do not mark an email delivered until the provider confirms acceptance.
+
+If the email service is not configured, show an administrative configuration warning.
+
+Do not pretend an email was sent.
+
+---
+
+# PRIORITY 3 — COMPETITION TRADEBOOK: EDIT TRADEBOOK + DELETE EXECUTED TRADE
+
+Update the existing Competition Tradebook.
+
+The current Edit Trade action works, but its label must be changed.
+
+## A. Rename the action
+
+Replace the user-facing action label:
+
+"Edit Trade"
+
+with:
+
+**Edit Tradebook**
+
+Use this label wherever it refers to the Competition Tradebook editing workflow.
+
+Do not unnecessarily rename internal functions or Firestore fields.
+
+## B. Add Delete Executed Trade
+
+Every authorized user's eligible executed competition trade must have a Delete option.
+
+Desktop:
+- Add a three-dot action menu or dedicated compact action icon.
+
+Mobile:
+- Add Delete inside the executed trade card's action menu.
+- Keep the action accessible without horizontal table scrolling.
+
+Required actions:
+
+- View Trade.
+- Edit Tradebook.
+- Delete Executed Trade.
+
+## C. Confirmation dialog
+
+When user selects Delete Executed Trade, show:
+
+Title:
+
+Delete Executed Trade?
+
+Description:
+
+"Are you sure you want to delete this executed trade from the competition? Your competition performance, leaderboard, drawdown, and trading-day statistics will be recalculated."
+
+Buttons:
+- Cancel.
+- Delete Trade.
+
+No typed confirmation.
+
+Prevent duplicate deletion attempts.
+
+Show a loading state.
+
+## D. Authorization
+
+Before deleting, validate:
+
+- Competition ID.
+- Trade ID.
+- Authenticated UID.
+- Original trade ownership.
+- Competition membership.
+- Host/admin permission if applicable.
+- Competition status.
+- Existing edit/delete policy.
+
+A participant must not delete another participant's trade.
+
+A host must not be given unrestricted deletion capability unless the existing authorized host workflow explicitly supports it.
+
+Do not allow unauthorized clients to delete Firestore records by guessing document IDs.
+
+## E. Delete behavior
+
+Inspect the current relationship between:
+
+- Personal Journal trade.
+- Competition trade entry.
+- Executed competition record.
+
+If Competition Tradebook references a personal Journal trade, do not accidentally delete the original personal Journal record unless the existing deletion policy explicitly requires it.
+
+Use a safe competition-specific deletion or detachment workflow.
+
+Preserve unrelated data.
+
+## F. Recalculate everything after successful deletion
+
+Recalculate affected competition data:
+
+- Total Trades.
+- Wins.
+- Losses.
+- Breakeven.
+- Net P&L.
+- Gross Profit.
+- Gross Loss.
+- Win Rate.
+- Profit Factor.
+- Average R.
+- Leaderboard.
+- Profit Target Progress.
+- Daily Drawdown.
+- Maximum Drawdown.
+- Minimum Trading Days.
+- Trading Activity.
+- Session Profit.
+- Pair Performance.
+- Performance Curve.
+- Daily Cumulative P&L.
+- Calendar.
+- Trading History.
+- Win/Loss Streaks.
+- Best/Worst Day, Week and Month.
+
+Do not merely hide the trade in the UI.
+
+Recompute from authoritative remaining eligible records.
+
+Do not leave stale cached aggregate values.
+
+## G. Audit trail
+
+Create a Competition Audit Log event:
+
+- TRADE_DELETED.
+- Competition ID.
+- Trade ID.
+- Actor UID.
+- Timestamp.
+- Relevant status.
+
+Avoid exposing private deleted-trade details to unauthorized participants.
+
+---
+
+# PRIORITY 4 — COMPLETE TRADING OVERVIEW VISUAL REDESIGN
+
+This is the most important visual update.
+
+I uploaded screenshots showing a dark premium professional trading analytics interface.
+
+The current TradeVault charts and metric cards look too simple.
+
+I want the Trading Overview tab inside Competition Overview to visually follow the uploaded references.
+
+The overall appearance must include:
+
+- Almost-black background.
+- Charcoal cards.
+- Subtle diagonal stripes.
+- Low-key grey borders.
+- Strong white headings.
+- Large readable values.
+- Red loss lines.
+- Green/teal winning visuals.
+- Red loss bars.
+- Semicircular performance gauges.
+- Premium chart panels.
+
+Use the existing TradeVault PremiumCard component.
+
+Do not create a completely different theme system.
+
+Do not make cards excessively neon.
+
+## IMPORTANT COLOR SYSTEM
+
+Use these semantic colors:
+
+```css id="s7k3df"
+:root {
+  --analytics-bg: #090A0C;
+  --analytics-card: #17191D;
+  --analytics-card-elevated: #1C1F24;
+  --analytics-border: #262A30;
+
+  --analytics-text: #F5F6F8;
+  --analytics-muted: #9298A3;
+
+  --analytics-loss: #F05252;
+  --analytics-profit: #2FC8AE;
+  --analytics-gold: #F5C451;
+  --analytics-blue: #4596F5;
+  --analytics-violet: #AD8BFA;
+  --analytics-grey: #77818D;
+}
+```
+
+Respect TradeVault's Dark/Light/System theme.
+
+In Dark Theme, use the dark reference visual.
+
+In Light Theme, preserve accessible contrast and use a light equivalent.
+
+Do not change semantic profit/loss colors with the global Accent Color setting.
+
+## A. Top Trading Overview Controls
+
+At the top of Trading Overview show:
+
+- Time-period dropdown.
+- Since last payout, only if actual payout records exist.
+- All Time.
+- 1 Year.
+- 1 Month.
+- 1 Week.
+- Custom range where supported.
+- Customize button.
+
+The selected period must update all relevant period-sensitive metrics.
+
+All-time account P&L should remain clearly labelled and must not be affected by a period filter if its definition is all-time.
+
+Do not display "Since Last Payout" if the system has no actual payout date.
+
+## B. Four Primary Metric Cards
+
+Create these four cards in a balanced grid.
+
+### 1. Net P&L
+
+Display:
+- Net P&L.
+- Comparison with previous period where available.
+- Small sparkline.
+
+Visual:
+- Negative P&L: red line and red area.
+- Positive P&L: teal/green line and area.
+- Neutral: grey.
+
+Use actual cumulative or period P&L, clearly label the metric.
+
+### 2. Average Realized R:R
+
+Display:
+- Average realized risk/reward metric.
+- Reference scale.
+- Current value.
+- Target marker if a target is configured.
+
+Use a clean horizontal or semicircular gauge.
+
+Do not display a meaningless R:R when actual entry/stop/exit and risk data are unavailable.
+
+Do not confuse:
+- Average R multiple.
+- Average winning/losing trade ratio.
+- Planned risk/reward.
+
+Label whichever formula is actually used.
+
+### 3. Win Rate
+
+Display:
+- Win percentage.
+- Winning trades.
+- Losing trades.
+- Breakeven trades.
+
+Use three small bars:
+- Teal for wins.
+- Red for losses.
+- Grey/blue for breakeven.
+
+Win rate denominator must follow a documented definition.
+
+### 4. Profit Factor
+
+Calculate:
+
+Gross Profit / Absolute Gross Loss.
+
+Display a semicircular gauge.
+
+Use:
+- Teal segment for profitable performance.
+- Red segment for losses.
+- Actual numeric profit factor.
+
+When no gross loss exists or sufficient data is missing, show an honest unavailable state.
+
+Do not display Infinity.
+
+## C. Weekly Trade Distribution
+
+Create a full-width chart:
+
+**Weekly Trade Distribution**
+
+Display weekday performance:
+
+- Monday.
+- Tuesday.
+- Wednesday.
+- Thursday.
+- Friday.
+- Saturday.
+- Sunday.
+
+For each day display:
+
+- Winning trades.
+- Losing trades.
+- Breakeven trades.
+- Actual trade counts.
+
+Visual:
+- Winning bars: Teal.
+- Losing bars: Red.
+- Breakeven bars: Grey/blue.
+
+Add summary chips:
+
+- Winning Trades.
+- Losing Trades.
+- Breakeven.
+
+Add a metric dropdown:
+- Trade Count.
+- Net P&L.
+- Win Rate.
+
+Use the reporting timezone.
+
+A day without trades must not be classified as a losing day.
+
+## D. Session Performance Cards
+
+Create four separate session cards:
+
+1. London.
+2. New York.
+3. Asia.
+4. Outside / Unclassified.
+
+Each card must display:
+
+- Session name.
+- Session hours label where valid.
+- Net P&L.
+- Win/Loss/Break-even status.
+- Number of trades.
+- Win rate.
+
+Visual:
+- Red for negative P&L.
+- Teal for positive P&L.
+- Grey for break-even/no data.
+
+Use the saved session labels or correctly configured timezone classification.
+
+Do not guess a trade's session.
+
+Do not confuse current Global Market Session status with historical trade-session performance.
+
+## E. Daily Net Cumulative P&L
+
+Create a large chart matching the reference.
+
+Title:
+
+**Daily Net Cumulative P&L**
+
+Controls:
+
+- All.
+- 1Y.
+- 1M.
+- 1W.
+- 1D, where meaningful.
+- Insights dropdown.
+
+The chart must display:
+- Daily P&L.
+- Cumulative P&L line.
+- Period change.
+- Current cumulative result.
+- Peak.
+- Trough.
+- Best day.
+- Worst day.
+
+### Chart visual requirements
+
+When cumulative net P&L is negative:
+- Use a red line.
+- Use a subtle red area fill.
+- Use red vertical shading/histogram where appropriate.
+
+When cumulative net P&L is positive:
+- Use a teal/green line.
+- Use subtle corresponding fill.
+
+If the series crosses zero, split the visual treatment at the zero line.
+
+The reference uses a prominent red line for negative P&L, not a thin generic blue line.
+
+Use actual time-series observations.
+
+Do not draw smooth-looking curves from fabricated points.
+
+Do not confuse cumulative realized P&L with account equity.
+
+## F. P&L Statistics
+
+Create a complete statistics table/card.
+
+Display:
+
+1. Average Daily P&L.
+2. Average Trade P&L.
+3. Average Winning Trade.
+4. Average Losing Trade.
+5. Average Winning Day.
+6. Average Losing Day.
+
+Use the same semantic colors as the reference:
+- Positive values: teal.
+- Negative values: red.
+- Neutral labels: muted grey.
+
+## G. Trading Activity
+
+Create a separate card:
+
+**Trading Activity**
+
+Fields:
+
+1. Total Trades.
+2. Winning Trades.
+3. Losing Trades.
+4. Open Trades.
+5. Trading Days.
+6. Average Daily Volume, only if volume is available and comparable.
+
+Do not combine incomparable units into one volume figure.
+
+If volume is missing, show "Not Recorded".
+
+## H. Streaks & Patterns
+
+Create a separate card:
+
+**Streaks & Patterns**
+
+Fields:
+
+1. Maximum Win Streak.
+2. Maximum Loss Streak.
+3. Maximum Winning Days.
+4. Maximum Losing Days.
+
+Also show:
+- Current Win Streak.
+- Current Loss Streak.
+- Current Profitable-Day Streak.
+- Current Losing-Day Streak.
+
+Use teal for winning streaks and red for losing streaks.
+
+## I. Costs & Fees
+
+Create a separate card:
+
+**Costs & Fees**
+
+Display actual supported:
+
+- Total Commissions.
+- Total Swap.
+- Brokerage.
+- Funding Fees.
+- Other Fees.
+- Total Trading Costs.
+
+Use red or amber for cost values.
+
+Do not show missing fees as zero.
+
+Do not double-count costs already deducted from stored net P&L.
+
+If currencies differ, display separate currency totals or use a documented exchange-rate conversion.
+
+## J. Net Daily P&L
+
+Create a separate full-width bar chart:
+
+**Net Daily P&L**
+
+Display individual trading-day net P&L.
+
+- Positive bars: teal/green.
+- Negative bars: red.
+- Breakeven: grey.
+
+Include:
+- Best Gross Day.
+- Worst Gross Day.
+- Daily zero line.
+- 7-day moving average where sufficient daily observations exist.
+- 30-day moving average where sufficient observations exist.
+- Overlay dropdown.
+
+If there are insufficient days, explain why an overlay is unavailable.
+
+Do not create missing moving averages artificially.
+
+---
+
+# PRIORITY 5 — ADD ALL REMAINING PERFORMANCE OVERVIEW METRICS FROM THE REFERENCES
+
+Do not stop after the four top metric cards.
+
+Implement all visible analytics shown in the uploaded screenshots.
+
+## A. Performance Overview
+
+Display:
+
+### Average Trade
+- Average winning trade.
+- Average losing trade.
+
+### Weekly Performance
+- Best week.
+- Worst week.
+
+### Monthly Performance
+- Best month.
+- Worst month.
+
+### Best/Worst Trade
+- Best trade.
+- Worst trade.
+
+### Average Streak
+- Average winning streak.
+- Average losing streak.
+
+### Maximum Streak
+- Maximum win streak.
+- Maximum loss streak.
+
+Every field must use actual saved competition trade records.
+
+## B. Long/Short Trades
+
+Create a dedicated panel with three selectable modes:
+
+- All.
+- Long.
+- Short.
+
+Display:
+
+### Overall
+- Total Trades.
+- Winning Trades.
+- Losing Trades.
+- Breakeven Trades.
+
+### Win Statistics
+- Total Winners.
+- Best Win.
+- Average Win.
+- Average Win Duration.
+- Average Win Streak.
+- Maximum Win Streak.
+
+### Loss Statistics
+- Total Losers.
+- Worst Loss.
+- Average Loss.
+- Average Loss Duration.
+- Average Loss Streak.
+- Maximum Loss Streak.
+
+Use actual opened/closed timestamps for trade duration.
+
+Do not calculate trade duration if timestamps are unavailable.
+
+## C. Recent Trades and Open Trades
+
+Create a segmented panel:
+
+- Recent Trades.
+- Open Trades.
+
+Recent Trades table:
+
+- Close Date.
+- Symbol.
+- Direction.
+- Actual P&L.
+- R-multiple where available.
+
+Open Trades table:
+
+- Open Date.
+- Symbol.
+- Direction.
+- Entry.
+- Current status.
+- Unrealized P&L only if a verified supported mark price exists.
+
+Do not mix open unrealized P&L with historical realized P&L.
+
+Respect participant privacy.
+
+---
+
+# PRIORITY 6 — RESTORE THE THREE ANALYTICS SUMMARY VISUALIZATIONS
+
+The screenshots show three special analytics visualizations.
+
+They must be implemented properly.
+
+## A. Weekday Radar / Summary
+
+Display:
+
+- Profitable trading days out of available weekdays.
+- Monday to Sunday performance.
+- Best weekday.
+- Worst weekday.
+- Trade counts.
+- Actual net P&L or selected metric.
+
+Use a teal radar visualization or an accessible alternative.
+
+Add Stats / None or equivalent display controls only if they genuinely show or hide the relevant statistic.
+
+## B. Session Profit Radar
+
+Display:
+- London.
+- New York.
+- Asia.
+- Outside.
+
+Calculate actual session performance.
+
+Use an orange/amber radar visualization.
+
+Display:
+- Best session.
+- Worst session.
+- Number of trades.
+- Net P&L.
+
+Do not show a percentage overlap as profit unless it is actually calculated from a documented session metric.
+
+## C. Pairs Radar
+
+Display:
+- Most traded instrument.
+- Best performing instrument.
+- Worst performing instrument.
+- Actual percentage/net P&L.
+- Trade counts.
+
+Use a violet radar visualization.
+
+The radar axes must be calculated from comparable normalized metrics.
+
+Do not compare raw P&L of instruments with different currencies without conversion.
+
+If insufficient instrument coverage exists, show an empty state.
+
+---
+
+# PRIORITY 7 — CHART LIBRARY AND VISUAL IMPLEMENTATION
+
+Audit the existing chart library first.
+
+Reuse existing chart dependencies if possible.
+
+Do not add multiple overlapping chart libraries.
+
+For all charts:
+
+- Use responsive containers.
+- Maintain consistent visual scale.
+- Use readable axes.
+- Use tooltips.
+- Show units.
+- Show data ranges.
+- Support mobile.
+- Handle empty states.
+- Handle missing records.
+- Avoid extremely small labels.
+
+## Required visual color rules
+
+```css id="zj1q8p"
+:root {
+  --trade-bg: #090A0C;
+  --trade-card: #17191D;
+  --trade-card-secondary: #1D2025;
+  --trade-border: #292D34;
+
+  --trade-white: #F5F6F8;
+  --trade-muted: #9298A3;
+
+  --trade-red: #F05252;
+  --trade-green: #2FC8AE;
+  --trade-gold: #F5C451;
+  --trade-blue: #4596F5;
+  --trade-purple: #AD8BFA;
+}
+```
+
+Use these design tokens consistently.
+
+### Red line styling
+
+```css id="d58t1s"
+.trade-pnl-line-negative {
+  stroke: var(--trade-red);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.trade-pnl-area-negative {
+  fill: url(#tradeRedAreaGradient);
+  opacity: 0.22;
+}
+
+.trade-winning-bar {
+  fill: var(--trade-green);
+}
+
+.trade-losing-bar {
+  fill: var(--trade-red);
+}
+
+.trade-breakeven-bar {
+  fill: #64748B;
+}
+```
+
+Add an appropriate chart gradient:
+
+```svg id="0nl3rq"
+<linearGradient
+  id="tradeRedAreaGradient"
+  x1="0"
+  y1="0"
+  x2="0"
+  y2="1"
+>
+  <stop offset="0%" stopColor="#F05252" stopOpacity="0.32" />
+  <stop offset="100%" stopColor="#F05252" stopOpacity="0.01" />
+</linearGradient>
+```
+
+Adapt this to the selected chart library.
+
+Do not apply a red line to every unrelated chart.
+
+Use red for negative P&L, teal for positive results, gold for highlights, and grey for neutral values.
+
+## Premium striped cards
+
+Use the existing PremiumCard component.
+
+Use:
+- Subtle diagonal stripe texture.
+- Charcoal surfaces.
+- Thin grey border.
+- Small semantic glow.
+- Readable white text.
+
+Keep dense charts free from distracting stripes.
+
+Place stripes on outer panels and card surroundings rather than obscuring plotted data.
+
+---
+
+# PRIORITY 8 — SHARED COMPETITION ANALYTICS ENGINE
+
+Do not calculate the same metrics differently on different cards.
+
+Create one shared competition analytics calculation module.
+
+Suggested location:
+
+`src/modules/competition/analytics/`
+
+Normalize existing competition trade records without replacing the original Firestore schema.
+
+Reference model:
+
+```ts id="b7p2qv"
+export interface CompetitionAnalyticsTrade {
+  id: string;
+
+  competitionId: string;
+  participantUid: string;
+
+  symbol: string;
+  direction: "buy" | "sell";
+
+  status:
+    | "open"
+    | "closed"
+    | "cancelled"
+    | "rejected"
+    | "draft";
+
+  executedAt: number | null;
+  closedAt: number | null;
+
+  realizedNetPnl: number | null;
+  realizedR: number | null;
+
+  commission: number | null;
+  swap: number | null;
+  fees: number | null;
+
+  session?: string | null;
+
+  initialRisk?: number | null;
+  entryPrice?: number | null;
+  exitPrice?: number | null;
+}
+```
+
+Do not replace the existing trade schema blindly.
+
+Build a normalization adapter.
+
+## A. Only valid records
+
+Realized statistics must use eligible closed trades.
+
+Exclude:
+- Drafts.
+- Rejected trades.
+- Cancelled trades.
+- Deleted trades.
+- Duplicates.
+- Invalid financial records.
+
+Open trades must be calculated separately.
+
+## B. Trade summary calculation
+
+```ts id="d6f4qz"
+export function calculateCompetitionSummary(
+  trades: CompetitionAnalyticsTrade[]
+) {
+  const closed = trades.filter(
+    t =>
+      t.status === "closed" &&
+      t.realizedNetPnl !== null &&
+      Number.isFinite(t.realizedNetPnl)
+  );
+
+  const wins = closed.filter(t => t.realizedNetPnl! > 0);
+  const losses = closed.filter(t => t.realizedNetPnl! < 0);
+  const breakeven = closed.filter(t => t.realizedNetPnl === 0);
+
+  const grossProfit = wins.reduce(
+    (sum, t) => sum + t.realizedNetPnl!,
+    0
+  );
+
+  const grossLoss = Math.abs(
+    losses.reduce(
+      (sum, t) => sum + t.realizedNetPnl!,
+      0
+    )
+  );
+
+  const netPnl = closed.reduce(
+    (sum, t) => sum + t.realizedNetPnl!,
+    0
+  );
+
+  return {
+    totalTrades: closed.length,
+    wins: wins.length,
+    losses: losses.length,
+    breakeven: breakeven.length,
+
+    netPnl,
+    grossProfit,
+    grossLoss,
+
+    winRate:
+      closed.length > 0
+        ? (wins.length / closed.length) * 100
+        : null,
+
+    profitFactor:
+      grossLoss > 0
+        ? grossProfit / grossLoss
+        : null,
+
+    averageWin:
+      wins.length > 0
+        ? grossProfit / wins.length
+        : null,
+
+    averageLoss:
+      losses.length > 0
+        ? losses.reduce(
+            (sum, t) => sum + t.realizedNetPnl!,
+            0
+          ) / losses.length
+        : null,
+
+    averageTradePnl:
+      closed.length > 0
+        ? netPnl / closed.length
+        : null,
+  };
+}
+```
+
+Extend this module with:
+- Weekday aggregation.
+- Session aggregation.
+- Instrument aggregation.
+- Daily P&L.
+- Cumulative P&L.
+- Best/worst periods.
+- Trade streaks.
+- Profitable-day streaks.
+- Trade duration.
+- Long/short statistics.
+- Costs and fees.
+- Drawdown calculations.
+- Calendar data.
+
+Use the competition's timezone.
+
+Do not mix personal trades from other accounts into competition results.
+
+Do not sum different currencies without a valid conversion strategy.
+
+---
+
+# PRIORITY 9 — DATA ACCURACY AND EMPTY STATES
+
+Never copy the sample numbers from my reference screenshots.
+
+Those numbers are visual examples only.
+
+All cards must use actual competition records.
+
+Do not show:
+
+- Fake profit split.
+- Fake daily drawdown.
+- Fake maximum drawdown.
+- Fake account balance.
+- Fake average R.
+- Fake profit factor.
+- Fake trading days.
+- Fake session percentages.
+- Fake streaks.
+
+If a provider-like feature such as payout, profit split, or account credentials does not exist in the current TradeVault competition model:
+
+- Do not fabricate it.
+- Show "Not configured" or hide it where appropriate.
+- Never reveal private account credentials to competition participants.
+- Do not invent a payout date or profit split percentage.
+
+Use "Not enough data" instead of false zero values.
+
+Distinguish:
+- True zero.
+- Unavailable.
+- Not recorded.
+- Insufficient observations.
+
+---
+
+# PRIORITY 10 — TIME PERIOD FILTER AND CUSTOMIZE
+
+The Trading Overview must have a consistent period filter.
+
+Support:
+
+- All Time.
+- Since Competition Start.
+- Last 30 Days.
+- Last 7 Days.
+- Custom Date Range.
+
+"Since Last Payout" should only be available if real payout records and dates exist.
+
+When a period filter changes:
+
+- Update relevant P&L summaries.
+- Update weekly distribution.
+- Update session performance.
+- Update pair performance.
+- Update trading activity.
+- Update statistics and charts.
+
+Do not change original starting capital or all-time competition eligibility calculations because of a chart filter.
+
+The Customize option may allow users to show/hide supported analytics panels.
+
+Persist preferences per user where appropriate.
+
+Do not delete analytics data when a panel is hidden.
+
+---
+
+# PRIORITY 11 — EMAIL AND CELEBRATION REGRESSION TESTS
+
+## Winner tests
+
+1. Target reached, rules incomplete.
+2. Target reached, all rules complete.
+3. Highest-return competition not yet ended.
+4. Highest-return competition ended.
+5. Profit target with risk compliance.
+6. Minimum trading days incomplete.
+7. Duplicate winner event.
+8. Winner page opened later.
+9. Winner celebration already displayed.
+10. Browser audio blocked.
+
+## Email tests
+
+1. Trade successfully executed.
+2. Trade execution failed.
+3. Recipient email notifications ON.
+4. Recipient email notifications OFF.
+5. Competition activity notifications OFF.
+6. Actor exclusion.
+7. Multiple opted-in participants.
+8. Duplicate event delivery.
+9. Invalid email.
+10. Email provider temporarily unavailable.
+11. Retry.
+12. Email delivery status recorded.
+
+## Tradebook tests
+
+1. Edit Tradebook opens.
+2. Delete Executed Trade appears.
+3. Cancel deletion.
+4. Confirm deletion.
+5. Delete winning trade.
+6. Delete losing trade.
+7. Delete only competition trade.
+8. Recalculate leaderboard.
+9. Recalculate drawdown.
+10. Recalculate minimum trading days.
+11. Personal Journal record remains intact.
+12. Other participant's trade cannot be deleted.
+
+## Analytics tests
+
+Verify every required metric against deterministic known test trades.
+
+Test:
+- Negative P&L.
+- Positive P&L.
+- Breakeven.
+- Zero gross loss.
+- Missing risk.
+- Missing costs.
+- Different currencies.
+- Open trades.
+- Empty data.
+- Duplicate trades.
+- Different reporting timezones.
+
+---
+
+# PRIORITY 12 — RESPONSIVE DESIGN
+
+Test:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1366px.
+- 1920px.
+
+Mobile:
+- Four Competition Overview tabs remain usable.
+- Metric cards stack correctly.
+- Weekly chart remains readable.
+- Session cards use two columns when appropriate.
+- P&L chart fits available width.
+- Tables become responsive trade cards when needed.
+- No horizontal page overflow.
+
+Desktop:
+- Four top metric cards in a balanced grid.
+- Wide Weekly Distribution chart.
+- Two-column session cards.
+- Full-width cumulative P&L chart.
+- Statistics panels aligned in a balanced grid.
+- Long/Short and trade history panels use available width efficiently.
+
+Use a compact but readable layout.
+
+Do not make fonts excessively small to fit more data.
+
+---
+
+# PRIORITY 13 — FINAL IMPLEMENTATION REPORT
+
+After implementation, provide an honest report.
+
+### Winner Celebration
+1. Original failure cause identified.
+2. Backend winning criteria check.
+3. Minimum trading days integrated.
+4. Final winner event persisted.
+5. Celebration modal works.
+6. Flower animation works.
+7. Sound permission handled.
+8. Duplicate celebrations prevented.
+9. Pending celebration works after reload.
+
+### Email Notifications
+10. Email provider integrated.
+11. Competition participant preferences checked.
+12. Email opt-in checked.
+13. Trade-executed email works.
+14. Rule-change email works.
+15. Winner email works.
+16. Delivery status recorded.
+17. Duplicate emails prevented.
+18. Retry handling tested.
+
+### Tradebook
+19. Edit Tradebook label changed.
+20. Delete Executed Trade added.
+21. Ownership validation.
+22. Confirmation popup.
+23. Correct Firestore deletion.
+24. Leaderboard recalculation.
+25. P&L recalculation.
+26. Trading days recalculation.
+27. Journal preservation.
+
+### Trading Overview
+28. All four primary metrics.
+29. Weekly Trade Distribution.
+30. Four session performance cards.
+31. Daily Net Cumulative P&L.
+32. P&L Statistics.
+33. Trading Activity.
+34. Streaks & Patterns.
+35. Costs & Fees.
+36. Net Daily P&L.
+37. Performance Overview.
+38. Long/Short Trades.
+39. Recent/Open Trades.
+40. Weekday visualization.
+41. Session Profit visualization.
+42. Pairs visualization.
+
+### Quality
+43. Shared calculations.
+44. Data isolation.
+45. Empty states.
+46. Dark/light themes.
+47. Mobile testing.
+48. Desktop testing.
+49. Build result.
+50. Remaining limitations.
+
+Use honest statuses:
+- Fully Implemented.
+- Partially Implemented.
+- Requires Email Configuration.
+- Insufficient Data.
+- Not Implemented.
+
+Do not mark a feature complete merely because its UI renders.
+
+FINAL NON-NEGOTIABLE REQUIREMENTS:
+
+1. Verified winners must receive their celebration.
+2. Winner celebrations must not trigger prematurely.
+3. Competition trade execution must generate real emails for opted-in eligible recipients.
+4. Edit Trade must be renamed Edit Tradebook.
+5. Every authorized executed trade must have a Delete Executed Trade option.
+6. Deletion must recalculate all affected competition statistics.
+7. Trading Overview must contain every metric listed in the reference screenshots.
+8. Charts must use proper dark charcoal styling, prominent red negative P&L lines, teal winning indicators, and clear semantic colors.
+9. The complete data hierarchy must be preserved.
+10. No fake financial values or sample analytics.
+11. Existing Competition Arena features and user data must remain intact.
+
+Make this update incremental, testable, secure, and visually faithful to the uploaded reference screenshots.

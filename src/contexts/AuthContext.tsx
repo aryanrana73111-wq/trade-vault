@@ -20,6 +20,7 @@ import {
 import { UserProfile, Dashboard } from '@/types';
 import { uploadAvatarFile } from '@/lib/avatarStorage';
 import { logSecurityEvent } from '@/lib/securityService';
+import { createAppNotification } from '@/lib/appNotificationService';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -27,10 +28,19 @@ interface AuthContextType {
   isAdmin: boolean;
   profile: UserProfile | null;
   loadingProfile: boolean;
+  accountsLoaded: boolean;
+  accountsLoadError: string | null;
+  retryLoadAccounts: () => Promise<void>;
   activeDashboard: Dashboard | null;
   dashboards: Dashboard[];
+  archivedDashboards: Dashboard[];
   setActiveDashboard: (d: Dashboard | null) => void;
-  createDashboard: (name: string, currency: string, balance: number) => Promise<Dashboard>;
+  createDashboard: (
+    name: string,
+    currency: string,
+    balance: number,
+    meta?: { accountType?: string; broker?: string; description?: string }
+  ) => Promise<Dashboard>;
   deleteDashboard: (id: string) => Promise<void>;
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
   uploadAvatar: (file: File) => Promise<string>;
@@ -66,8 +76,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
-  
+
+  const [accountsLoaded, setAccountsLoaded] = useState(false);
+  const [accountsLoadError, setAccountsLoadError] = useState<string | null>(null);
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
+  const [archivedDashboards, setArchivedDashboards] = useState<Dashboard[]>([]);
   const [activeDashboard, setActiveDashboard] = useState<Dashboard | null>(null);
 
   // Helper with safe timeout for background network operations
@@ -76,6 +89,65 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       promise,
       new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))
     ]);
+  };
+
+  // Strict timeout helper that rejects on timeout so network errors are never mistaken for 0 accounts
+  const withStrictTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> => {
+    return Promise.race([
+      promise,
+      new Promise<T>((_, reject) =>
+        setTimeout(() => reject(new Error('Request timed out while loading your trading accounts.')), ms)
+      )
+    ]);
+  };
+
+  const loadUserDashboards = async (uid: string) => {
+    setAccountsLoadError(null);
+    try {
+      const dashRef = collection(db, 'users', uid, 'dashboards');
+      const q = query(dashRef, orderBy('createdAt', 'asc'));
+      const snap = await withStrictTimeout(getDocs(q), 8000);
+
+      const seen = new Set<string>();
+      const allLoaded = snap.docs
+        .map(d => ({ id: d.id, ...d.data() } as Dashboard))
+        .filter(d => {
+          if (!d?.id || seen.has(d.id)) return false;
+          seen.add(d.id);
+          return true;
+        });
+
+      const active = allLoaded.filter(d => d.archived !== true);
+      const archived = allLoaded.filter(d => d.archived === true);
+
+      setDashboards(active);
+      setArchivedDashboards(archived);
+
+      if (active.length > 0) {
+        const lastActiveId = localStorage.getItem('tradevault_last_dashboard');
+        const lastActive = active.find(d => d.id === lastActiveId);
+        const chosen = lastActive || active[0];
+        setActiveDashboard(chosen);
+        localStorage.setItem('tradevault_last_dashboard', chosen.id);
+      } else {
+        setActiveDashboard(null);
+        localStorage.removeItem('tradevault_last_dashboard');
+      }
+      setAccountsLoadError(null);
+    } catch (error: any) {
+      console.error('Failed to load trading accounts:', error);
+      setAccountsLoadError(
+        error?.message || 'Unable to load your trading accounts. Please check your connection and try again.'
+      );
+    } finally {
+      setAccountsLoaded(true);
+    }
+  };
+
+  const retryLoadAccounts = async () => {
+    if (!user) return;
+    setAccountsLoaded(false);
+    await loadUserDashboards(user.uid);
   };
 
   useEffect(() => {
@@ -92,10 +164,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setIsAdmin(false);
         setProfile(null);
         setDashboards([]);
+        setArchivedDashboards([]);
         setActiveDashboard(null);
+        setAccountsLoaded(false);
+        setAccountsLoadError(null);
         setLoading(false);
         return;
       }
+
+      setAccountsLoaded(false);
+      setAccountsLoadError(null);
 
       // Check admin status immediately for bootstrap super admin
       const isBootstrapEmail = firebaseUser.email?.toLowerCase() === 'aryanrana73111@gmail.com';
@@ -103,7 +181,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setIsAdmin(true);
       }
 
-      // 1. Instantly provide fallback profile & dashboard so UI renders with zero blank delay
+      // 1. Instantly provide initial profile object so UI renders smoothly
       const initialProfile: UserProfile = {
         uid: firebaseUser.uid,
         fullName: firebaseUser.displayName || 'Trader',
@@ -121,25 +199,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       };
       setProfile((prev) => prev || initialProfile);
 
-      const savedDashId = localStorage.getItem('tradevault_last_dashboard');
-      const fallbackDash: Dashboard = {
-        id: savedDashId || 'default-dash',
-        name: 'My Trading Journal',
-        currency: 'USD',
-        startingBalance: 10000,
-        createdAt: Date.now(),
-        updatedAt: Date.now()
-      };
-      setActiveDashboard((prev) => prev || fallbackDash);
-      setDashboards((prev) => (prev.length > 0 ? prev : [fallbackDash]));
-
-      // 2. Immediately unblock the UI gate!
+      // 2. Unblock initial auth gate (accountsLoaded controls route-level account verification)
       setLoading(false);
 
-      // 3. Asynchronously synchronize user metadata, profile, and dashboards in the background
+      // 3. Synchronize user metadata, profile, and trading accounts from Firestore
       (async () => {
         setLoadingProfile(true);
         try {
+          // Load trading accounts first so onboarding / dashboard gate resolves rapidly and accurately
+          const dashPromise = loadUserDashboards(firebaseUser.uid);
+
           // Token claims check
           const tokenResult = await firebaseUser.getIdTokenResult().catch(() => null);
           const hasAdminClaim = tokenResult?.claims?.admin === true;
@@ -196,7 +265,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             setIsAdmin(false);
             setProfile(null);
             setDashboards([]);
+            setArchivedDashboards([]);
             setActiveDashboard(null);
+            setAccountsLoaded(false);
             return;
           }
 
@@ -221,7 +292,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const profileSnap = await withTimeout(getDoc(profileRef), 2500, null);
 
           if (profileSnap && profileSnap.exists()) {
-            setProfile(profileSnap.data() as UserProfile);
+            const loadedProfile = profileSnap.data() as UserProfile;
+            setProfile(loadedProfile);
+            setDoc(
+              doc(db, 'users', firebaseUser.uid, 'public_profile', 'info'),
+              {
+                uid: firebaseUser.uid,
+                fullName: loadedProfile.fullName || firebaseUser.displayName || 'Trader',
+                avatarUrl: loadedProfile.avatarUrl || firebaseUser.photoURL || '',
+                updatedAt: Date.now(),
+              },
+              { merge: true }
+            ).catch(() => {});
           } else {
             const hasExistingInfo = Boolean(userData?.name && userData.name !== 'Trader');
             const newProfile: UserProfile = {
@@ -240,45 +322,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               updatedAt: Date.now()
             };
             setDoc(profileRef, cleanUndefined(newProfile), { merge: true }).catch(() => {});
+            setDoc(
+              doc(db, 'users', firebaseUser.uid, 'public_profile', 'info'),
+              {
+                uid: firebaseUser.uid,
+                fullName: newProfile.fullName || 'Trader',
+                avatarUrl: newProfile.avatarUrl || '',
+                updatedAt: Date.now(),
+              },
+              { merge: true }
+            ).catch(() => {});
             setProfile(newProfile);
           }
 
-          // Dashboards sync
-          const dashRef = collection(db, 'users', firebaseUser.uid, 'dashboards');
-          const q = query(dashRef, orderBy('createdAt', 'asc'));
-          const snap = await withTimeout(getDocs(q), 3000, null);
-
-          if (snap && !snap.empty) {
-            const seen = new Set<string>();
-            const loadedDashboards = snap.docs
-              .map(d => ({ id: d.id, ...d.data() } as Dashboard))
-              .filter(d => {
-                if (!d?.id || seen.has(d.id)) return false;
-                seen.add(d.id);
-                return true;
-              });
-
-            if (loadedDashboards.length > 0) {
-              setDashboards(loadedDashboards);
-              const lastActiveId = localStorage.getItem('tradevault_last_dashboard');
-              const lastActive = loadedDashboards.find(d => d.id === lastActiveId);
-              setActiveDashboard(lastActive || loadedDashboards[0]);
-            }
-          } else {
-            const newDashRef = doc(collection(db, 'users', firebaseUser.uid, 'dashboards'));
-            const freshDash: Dashboard = {
-              id: newDashRef.id,
-              name: 'My Trading Journal',
-              currency: 'USD',
-              startingBalance: 10000,
-              createdAt: Date.now(),
-              updatedAt: Date.now()
-            };
-            setDoc(newDashRef, freshDash).catch(() => {});
-            setDashboards([freshDash]);
-            setActiveDashboard(freshDash);
-            localStorage.setItem('tradevault_last_dashboard', freshDash.id);
-          }
+          await dashPromise;
         } catch (error) {
           console.warn('Background profile sync notice:', error);
         } finally {
@@ -309,13 +366,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     await setDoc(profileRef, cleanUndefined(updatedData), { merge: true });
 
-    // Sync display name and avatarUrl to user doc
+    // Sync display name and avatarUrl to user doc + non-PII public_profile doc
     const userSyncData: Record<string, any> = { updatedAt: Date.now() };
     if (updates.fullName !== undefined) userSyncData.name = updates.fullName;
     if (updates.avatarUrl !== undefined) userSyncData.avatarUrl = updates.avatarUrl;
 
     if (Object.keys(userSyncData).length > 1) {
       await setDoc(userRef, cleanUndefined(userSyncData), { merge: true });
+      const nextPublicProfile = {
+        uid: user.uid,
+        fullName: updates.fullName ?? profile?.fullName ?? user.displayName ?? 'Trader',
+        avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : (profile?.avatarUrl ?? user.photoURL ?? ''),
+        updatedAt: Date.now(),
+      };
+      setDoc(doc(db, 'users', user.uid, 'public_profile', 'info'), nextPublicProfile, { merge: true }).catch(() => {});
     }
 
     setProfile(prev => prev ? { ...prev, ...updatedData } : null);
@@ -333,81 +397,91 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     await updateProfile({ avatarUrl: '' });
   };
 
-  const createDashboard = async (name: string, currency: string, balance: number) => {
+  const createDashboard = async (
+    name: string,
+    currency: string,
+    balance: number,
+    meta?: { accountType?: string; broker?: string; description?: string }
+  ) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new Error('You are currently offline. Please reconnect before creating a dashboard.');
+      throw new Error('You are currently offline. Please reconnect before creating an account.');
     }
     if (!user) throw new Error('Not authenticated');
     const newDashRef = doc(collection(db, 'users', user.uid, 'dashboards'));
-    const dash: Dashboard = {
+    const now = Date.now();
+    const dash: Dashboard = cleanUndefined({
       id: newDashRef.id,
-      name,
+      name: name.trim(),
       currency,
       startingBalance: balance,
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    };
+      accountType: meta?.accountType,
+      broker: meta?.broker,
+      description: meta?.description,
+      archived: false,
+      createdAt: now,
+      updatedAt: now
+    });
     await setDoc(newDashRef, dash);
     setDashboards(prev => [...prev.filter(d => d.id !== dash.id), dash]);
+    setActiveDashboard(prev => {
+      if (!prev) {
+        localStorage.setItem('tradevault_last_dashboard', dash.id);
+        return dash;
+      }
+      return prev;
+    });
+    setAccountsLoaded(true);
+    setAccountsLoadError(null);
+    createAppNotification({
+      id: `account_dash_${dash.id}`,
+      userId: user.uid,
+      category: 'account_security',
+      type: 'TRADING_ACCOUNT_CREATED',
+      title: 'Trading Account Created',
+      message: `Trading account "${dash.name}" (${dash.currency}) is ready in your workspace.`,
+      link: '/settings?tab=accounts',
+    }).catch(() => {});
     return dash;
   };
 
+  // Safe soft-delete / archive: removes account from active list while preserving all historical journal trades, screenshots, and strategies
   const deleteDashboard = async (id: string) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      throw new Error('You are currently offline. Please reconnect before deleting dashboard.');
+      throw new Error('You are currently offline. Please reconnect before removing an account.');
     }
     if (!user) throw new Error('Not authenticated');
 
+    const now = Date.now();
     const dashRef = doc(db, 'users', user.uid, 'dashboards', id);
 
-    // 1. Delete all trades belonging to this dashboard in batches
-    const tradesRef = collection(db, 'users', user.uid, 'dashboards', id, 'trades');
-    const tradesSnap = await getDocs(tradesRef);
-    const BATCH_SIZE = 400;
-    
-    for (let i = 0; i < tradesSnap.docs.length; i += BATCH_SIZE) {
-      const batch = writeBatch(db);
-      const chunk = tradesSnap.docs.slice(i, i + BATCH_SIZE);
-      chunk.forEach(d => batch.delete(d.ref));
-      await batch.commit();
-    }
+    // Soft-delete / archive the account document; NEVER delete historical trade or strategy subcollections
+    await setDoc(
+      dashRef,
+      {
+        archived: true,
+        archivedAt: now,
+        updatedAt: now
+      },
+      { merge: true }
+    );
 
-    // 2. Delete all strategies belonging to this dashboard in batches
-    const stratsRef = collection(db, 'users', user.uid, 'dashboards', id, 'strategies');
-    const stratsSnap = await getDocs(stratsRef);
-    for (let i = 0; i < stratsSnap.docs.length; i += BATCH_SIZE) {
-      const batch = writeBatch(db);
-      const chunk = stratsSnap.docs.slice(i, i + BATCH_SIZE);
-      chunk.forEach(d => batch.delete(d.ref));
-      await batch.commit();
-    }
-
-    // 3. Delete the dashboard document itself in Firestore
-    await deleteDoc(dashRef);
-
-    // 4. Update state and handle active dashboard switch
+    const removedTarget = dashboards.find(d => d.id === id);
     const remaining = dashboards.filter(d => d.id !== id);
     setDashboards(remaining);
+    if (removedTarget) {
+      setArchivedDashboards(prev => [
+        ...prev.filter(d => d.id !== id),
+        { ...removedTarget, archived: true, archivedAt: now, updatedAt: now }
+      ]);
+    }
 
     if (activeDashboard?.id === id) {
       if (remaining.length > 0) {
         setActiveDashboard(remaining[0]);
         localStorage.setItem('tradevault_last_dashboard', remaining[0].id);
       } else {
-        // Create a new default dashboard if none remain
-        const newDashRef = doc(collection(db, 'users', user.uid, 'dashboards'));
-        const defaultDash: Dashboard = {
-          id: newDashRef.id,
-          name: 'My Trading Journal',
-          currency: 'USD',
-          startingBalance: 10000,
-          createdAt: Date.now(),
-          updatedAt: Date.now()
-        };
-        await setDoc(newDashRef, defaultDash);
-        setDashboards([defaultDash]);
-        setActiveDashboard(defaultDash);
-        localStorage.setItem('tradevault_last_dashboard', defaultDash.id);
+        setActiveDashboard(null);
+        localStorage.removeItem('tradevault_last_dashboard');
       }
     }
   };
@@ -449,8 +523,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       });
     } catch {}
 
-    // 1. Delete each dashboard and all subcollections
-    for (const d of dashboards) {
+    // 1. Delete each active and archived dashboard and all subcollections
+    const allUserDashboards = [...dashboards, ...archivedDashboards];
+    for (const d of allUserDashboards) {
       const subcollections = ['trades', 'strategies', 'learnings', 'rules', 'calculatorHistory'];
       for (const sub of subcollections) {
         try {
@@ -522,8 +597,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       isAdmin,
       profile,
       loadingProfile,
+      accountsLoaded,
+      accountsLoadError,
+      retryLoadAccounts,
       activeDashboard, 
       dashboards, 
+      archivedDashboards,
       setActiveDashboard: handleSetActive, 
       createDashboard,
       deleteDashboard,

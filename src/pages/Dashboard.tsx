@@ -23,6 +23,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { TradingCalendarWidget } from '@/components/dashboard/TradingCalendarWidget';
 import { HighImpactNewsWidget } from '@/components/dashboard/HighImpactNewsWidget';
 import { AdvancedAnalyticsProgressSection } from '@/components/dashboard/milestones/AdvancedAnalyticsProgressSection';
+import { AdvancedDashboardAnalytics } from '@/components/dashboard/AdvancedDashboardAnalytics';
 import { MilestoneUnlockCelebrationModal } from '@/components/dashboard/milestones/MilestoneUnlockCelebrationModal';
 import { PremiumCard } from '@/components/ui/PremiumCard';
 import { MobileDashboardAccountSwitcher } from '@/components/dashboard/MobileDashboardAccountSwitcher';
@@ -546,6 +547,7 @@ export default function Dashboard() {
       </div>
 
       {/* Global Trading Sessions & Market Hours Radar Banner (DST-aware) */}
+      {settings?.dashboard?.showGlobalSessions !== false && (
       <PremiumCard
         tone="accent"
         striped={true}
@@ -672,6 +674,7 @@ export default function Dashboard() {
           </div>
         </div>
       </PremiumCard>
+      )}
 
 
       {/* First-Time Welcome / Empty State Banner */}
@@ -687,7 +690,7 @@ export default function Dashboard() {
                 Start tracking and elevating your statistical edge today
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                Log your real or paper trades to automatically generate your Equity Curves, Monte Carlo projections, R-Multiple distributions, and session heatmaps. Or load sample trades to explore all features immediately.
+                Add your real or paper trades to automatically generate your Equity Curves, Monte Carlo projections, R-Multiple distributions, and session heatmaps. Or load sample trades to explore all features immediately.
               </p>
             </div>
 
@@ -697,7 +700,7 @@ export default function Dashboard() {
                 className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold shadow-sm transition-all"
               >
                 <Plus className="w-4 h-4" />
-                <span>Log First Trade</span>
+                <span>Add First Trade</span>
               </button>
               <button
                 onClick={handleLoadSampleTrades}
@@ -979,32 +982,32 @@ export default function Dashboard() {
                       if (!active || !payload || !payload.length) return null;
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-slate-900/95 text-white backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl p-3 text-xs space-y-1.5 min-w-[150px] pointer-events-none">
-                          <div className="flex items-center justify-between text-slate-400 font-mono text-[10px] pb-1 border-b border-slate-800">
+                        <div className="bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white backdrop-blur-md border border-slate-200 dark:border-slate-700/80 rounded-xl shadow-xl p-3 text-xs space-y-1.5 min-w-[150px] pointer-events-none">
+                          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 font-mono text-[10px] pb-1 border-b border-slate-200 dark:border-slate-800">
                             <span>{data.name}</span>
                             <span>Trade #{data.tradeIndex}</span>
                           </div>
                           <div className="flex items-center justify-between font-bold">
-                            <span className="text-slate-300">Equity:</span>
-                            <span className={data.equity >= 0 ? 'text-emerald-400 font-mono' : 'text-rose-400 font-mono'}>
+                            <span className="text-slate-600 dark:text-slate-300">Equity:</span>
+                            <span className={data.equity >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-mono' : 'text-rose-600 dark:text-rose-400 font-mono'}>
                               {formatCurrency(data.equity)}
                             </span>
                           </div>
                           {data.drawdown < 0 && (
                             <div className="flex items-center justify-between font-medium text-[11px]">
-                              <span className="text-rose-400">Drawdown:</span>
-                              <span className="text-rose-400 font-mono">{formatCurrency(data.drawdown)}</span>
+                              <span className="text-rose-600 dark:text-rose-400">Drawdown:</span>
+                              <span className="text-rose-600 dark:text-rose-400 font-mono">{formatCurrency(data.drawdown)}</span>
                             </div>
                           )}
-                          <div className="flex items-center justify-between text-slate-300 font-medium text-[11px]">
+                          <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 font-medium text-[11px]">
                             <span>Return %:</span>
-                            <span className="font-mono text-blue-400">
+                            <span className="font-mono text-blue-600 dark:text-blue-400">
                               {data.returnPercent >= 0 ? '+' : ''}{data.returnPercent.toFixed(1)}%
                             </span>
                           </div>
-                          <div className="flex items-center justify-between text-slate-300 font-medium text-[11px]">
+                          <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 font-medium text-[11px]">
                             <span>Cumulative R:</span>
-                            <span className="font-mono text-emerald-400">
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400">
                               {data.rMultiple >= 0 ? '+' : ''}{data.rMultiple.toFixed(2)}R
                             </span>
                           </div>
@@ -1031,7 +1034,7 @@ export default function Dashboard() {
               <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
                 <TrendingUp className="w-10 h-10 mb-2 text-slate-300 dark:text-slate-600" />
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No closed trades recorded yet</p>
-                <p className="text-xs text-slate-400 mt-1">Log a trade or import sample data to visualize your equity trajectory.</p>
+                <p className="text-xs text-slate-400 mt-1">Add a trade or import sample data to visualize your equity trajectory.</p>
               </div>
             )}
           </div>
@@ -1543,6 +1546,9 @@ export default function Dashboard() {
       </PremiumCard>
       )}
 
+
+      {/* Comprehensive Advanced Dashboard Analytics */}
+      <AdvancedDashboardAnalytics trades={filteredTrades} currency="USD" />
 
       {/* Row 11: Advanced Trade Milestone Progression & Unlocked Analytics System */}
       <AdvancedAnalyticsProgressSection

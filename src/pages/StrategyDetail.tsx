@@ -104,7 +104,9 @@ export default function StrategyDetail() {
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{strategy.name}</h1>
             <span className={cn(
               "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider",
-              strategy.status === 'Active' ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-slate-800/60 text-slate-400 border border-white/[0.08]'
+              strategy.status === 'Active'
+                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                : 'bg-slate-200/80 dark:bg-slate-800/60 text-slate-700 dark:text-slate-400 border border-slate-300 dark:border-white/[0.08]'
             )}>
               {strategy.status}
             </span>
@@ -167,13 +169,13 @@ export default function StrategyDetail() {
             <>
               {/* Sample Size Warning */}
               {kpis.closedTradesCount < 20 && (
-                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 flex items-start gap-3 backdrop-blur-xs">
-                  <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="bg-amber-500/10 border border-amber-500/25 dark:border-amber-500/20 rounded-xl p-4 flex items-start gap-3 backdrop-blur-xs">
+                  <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <h4 className="text-sm font-semibold text-amber-200">
+                    <h4 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                       {kpis.closedTradesCount === 0 ? 'No closed trades' : (kpis.closedTradesCount < 5 ? 'Very limited data' : 'Early data — interpret cautiously')}
                     </h4>
-                    <p className="text-xs sm:text-sm text-amber-300/80 mt-1">
+                    <p className="text-xs sm:text-sm text-amber-800/90 dark:text-amber-300/80 mt-1">
                       This strategy has only {kpis.closedTradesCount} closed {kpis.closedTradesCount === 1 ? 'trade' : 'trades'}. 
                       More observations are needed before meaningful performance conclusions can be drawn.
                     </p>
@@ -200,15 +202,15 @@ export default function StrategyDetail() {
                   {equityData.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={equityData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.06)" />
-                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} dy={10} />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 12 }} tickFormatter={(val) => `$${val}`} dx={-10} />
-                        <Tooltip contentStyle={{ borderRadius: '12px', background: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.37)' }} formatter={(value: number) => [formatCurrency(value), 'Equity']} />
-                        <Line type="monotone" dataKey="equity" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6, strokeWidth: 0 }} />
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
+                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} dy={10} />
+                        <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--chart-axis)', fontSize: 12 }} tickFormatter={(val) => `$${val}`} dx={-10} />
+                        <Tooltip contentStyle={{ borderRadius: '12px', background: 'var(--chart-tooltip-bg)', color: 'var(--chart-tooltip-text)', border: '1px solid var(--chart-tooltip-border)', boxShadow: '0 8px 24px -4px rgba(15, 23, 42, 0.16)' }} formatter={(value: number) => [formatCurrency(value), 'Equity']} />
+                        <Line type="monotone" dataKey="equity" stroke="var(--accent)" strokeWidth={3} dot={{ r: 4, strokeWidth: 2 }} activeDot={{ r: 6, strokeWidth: 0 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="h-full flex items-center justify-center text-slate-400">
+                    <div className="h-full flex items-center justify-center text-slate-500 dark:text-slate-400">
                       Not enough closed trades to generate an equity curve.
                     </div>
                   )}
@@ -229,44 +231,44 @@ export default function StrategyDetail() {
                       </p>
                     </div>
                   </div>
-                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800/60 text-slate-400 border border-white/[0.08] font-medium self-start sm:self-auto">
+                  <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-white/[0.08] font-medium self-start sm:self-auto">
                     Empirical Observational • Non-Causal
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* News Trades */}
-                  <div className="p-4 rounded-xl border border-purple-500/20 bg-purple-500/10 backdrop-blur-xs space-y-3">
+                  <div className="p-4 rounded-xl border border-purple-500/25 bg-purple-500/10 backdrop-blur-xs space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Flame className="w-4 h-4 text-purple-400" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-purple-300">
+                        <Flame className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                           News Catalyst Trades
                         </span>
                       </div>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30">
                         {strategyMacroStats.news.count} trades
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="glass-panel p-2.5 rounded-lg border border-purple-500/20">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Win Rate</div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Win Rate</div>
                         <div className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                           {strategyMacroStats.news.closedCount > 0 ? `${formatNumber(strategyMacroStats.news.winRate, 1)}%` : '--'}
                         </div>
                       </div>
                       <div className="glass-panel p-2.5 rounded-lg border border-purple-500/20">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Net P&L</div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Net P&L</div>
                         <div className={cn(
                           "text-base font-bold mt-0.5",
-                          strategyMacroStats.news.netPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                          strategyMacroStats.news.netPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                         )}>
                           {strategyMacroStats.news.closedCount > 0 ? formatCurrency(strategyMacroStats.news.netPnl) : '--'}
                         </div>
                       </div>
                       <div className="glass-panel p-2.5 rounded-lg border border-purple-500/20">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Profit Factor</div>
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Profit Factor</div>
                         <div className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                           {strategyMacroStats.news.closedCount > 0 ? formatNumber(strategyMacroStats.news.profitFactor, 2) : '--'}
                         </div>
@@ -275,37 +277,37 @@ export default function StrategyDetail() {
                   </div>
 
                   {/* Standard Non-News Trades */}
-                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-100/50 dark:bg-slate-900/40 backdrop-blur-xs space-y-3">
+                  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-100/60 dark:bg-slate-900/40 backdrop-blur-xs space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Activity className="w-4 h-4 text-slate-400" />
+                        <Activity className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                           Standard Market Sessions
                         </span>
                       </div>
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-800/60 text-slate-300 border border-white/[0.08]">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/[0.08]">
                         {strategyMacroStats.nonNews.count} trades
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="glass-panel p-2.5 rounded-lg border border-white/[0.08]">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Win Rate</div>
+                      <div className="glass-panel p-2.5 rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Win Rate</div>
                         <div className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                           {strategyMacroStats.nonNews.closedCount > 0 ? `${formatNumber(strategyMacroStats.nonNews.winRate, 1)}%` : '--'}
                         </div>
                       </div>
-                      <div className="glass-panel p-2.5 rounded-lg border border-white/[0.08]">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Net P&L</div>
+                      <div className="glass-panel p-2.5 rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Net P&L</div>
                         <div className={cn(
                           "text-base font-bold mt-0.5",
-                          strategyMacroStats.nonNews.netPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                          strategyMacroStats.nonNews.netPnl >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                         )}>
                           {strategyMacroStats.nonNews.closedCount > 0 ? formatCurrency(strategyMacroStats.nonNews.netPnl) : '--'}
                         </div>
                       </div>
-                      <div className="glass-panel p-2.5 rounded-lg border border-white/[0.08]">
-                        <div className="text-[10px] uppercase font-bold text-slate-400">Profit Factor</div>
+                      <div className="glass-panel p-2.5 rounded-lg border border-slate-200 dark:border-white/[0.08]">
+                        <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Profit Factor</div>
                         <div className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                           {strategyMacroStats.nonNews.closedCount > 0 ? formatNumber(strategyMacroStats.nonNews.profitFactor, 2) : '--'}
                         </div>
@@ -339,7 +341,7 @@ export default function StrategyDetail() {
                             <div className="text-right shrink-0">
                               <span className={cn(
                                 "font-bold text-xs",
-                                (t.pnl || 0) >= 0 ? "text-emerald-400" : "text-rose-400"
+                                (t.pnl || 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                               )}>
                                 {(t.pnl || 0) >= 0 ? '+' : ''}{formatCurrency(t.pnl || 0)}
                               </span>
@@ -381,7 +383,7 @@ export default function StrategyDetail() {
                 <ul className="space-y-3">
                   {strategy.invalidationRules.map(rule => (
                     <li key={rule.id} className="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-                      <X className="w-4 h-4 text-rose-400 mt-0.5 shrink-0" />
+                      <X className="w-4 h-4 text-rose-500 dark:text-rose-400 mt-0.5 shrink-0" />
                       <span>{rule.text}</span>
                     </li>
                   ))}
@@ -421,7 +423,7 @@ export default function StrategyDetail() {
                 <div className="space-y-3">
                   {strategy.checklist.map(item => (
                     <div key={item.id} className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
-                      <div className="w-4 h-4 border-2 border-slate-300 dark:border-slate-600 rounded shrink-0 mt-0.5 bg-slate-800/40"></div>
+                      <div className="w-4 h-4 border-2 border-slate-300 dark:border-slate-600 rounded shrink-0 mt-0.5 bg-slate-100 dark:bg-slate-800/40"></div>
                       <span>{item.text}</span>
                     </div>
                   ))}
@@ -459,21 +461,21 @@ export default function StrategyDetail() {
                 <div>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">Markets</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {strategy.markets.map((m, idx) => <span key={`strat-det-mkt-${m}-${idx}`} className="px-2 py-0.5 bg-slate-800/60 border border-white/[0.08] text-slate-300 text-xs rounded-md">{m}</span>)}
+                    {strategy.markets.map((m, idx) => <span key={`strat-det-mkt-${m}-${idx}`} className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 text-xs rounded-md">{m}</span>)}
                     {strategy.markets.length === 0 && <span className="text-sm text-slate-400 italic">Any</span>}
                   </div>
                 </div>
                 <div>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">Sessions</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {strategy.sessions.map(s => <span key={s} className="px-2 py-0.5 bg-slate-800/60 border border-white/[0.08] text-slate-300 text-xs rounded-md">{s}</span>)}
+                    {strategy.sessions.map(s => <span key={s} className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 text-xs rounded-md">{s}</span>)}
                     {strategy.sessions.length === 0 && <span className="text-sm text-slate-400 italic">Any</span>}
                   </div>
                 </div>
                 <div>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">Timeframes</span>
                   <div className="flex flex-wrap gap-1.5">
-                    {strategy.timeframes.map(t => <span key={t} className="px-2 py-0.5 bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs rounded-md">{t}</span>)}
+                    {strategy.timeframes.map(t => <span key={t} className="px-2 py-0.5 bg-blue-500/15 dark:bg-blue-500/20 border border-blue-500/30 text-blue-700 dark:text-blue-300 text-xs rounded-md">{t}</span>)}
                     {strategy.timeframes.length === 0 && <span className="text-sm text-slate-400 italic">Any</span>}
                   </div>
                 </div>

@@ -132,25 +132,25 @@ export const AppearanceSettings: React.FC = () => {
               </span>
             )}
 
-            {/* Miniature ChatGPT Light UI Mockup */}
-            <div className="h-28 rounded-xl border border-slate-200 bg-[#ffffff] p-2 flex gap-2 overflow-hidden shadow-xs">
+            {/* Miniature Light UI Mockup (#F5F7FA canvas + #FFFFFF cards) */}
+            <div className="h-28 rounded-xl border border-[#D8DEE8] bg-[#F5F7FA] p-2 flex gap-2 overflow-hidden shadow-xs">
               {/* Mini sidebar */}
-              <div className="w-12 bg-[#f7f7f8] rounded-lg border border-[#e5e7eb] p-1.5 flex flex-col gap-1 shrink-0">
+              <div className="w-12 bg-[#FFFFFF] rounded-lg border border-[#D8DEE8] p-1.5 flex flex-col gap-1 shrink-0">
                 <div className="w-4 h-4 rounded-md bg-[var(--accent)]" />
-                <div className="w-full h-1.5 rounded-full bg-[#e5e7eb] mt-1" />
-                <div className="w-full h-1.5 rounded-full bg-[#e5e7eb]" />
-                <div className="w-3/4 h-1.5 rounded-full bg-[#e5e7eb]" />
+                <div className="w-full h-1.5 rounded-full bg-[#E2E8F0] mt-1" />
+                <div className="w-full h-1.5 rounded-full bg-[#E2E8F0]" />
+                <div className="w-3/4 h-1.5 rounded-full bg-[#E2E8F0]" />
               </div>
 
               {/* Mini content */}
               <div className="flex-1 flex flex-col gap-1.5">
-                <div className="h-4 bg-[#f7f7f8] rounded-md border border-[#e5e7eb] flex items-center px-1.5 justify-between">
-                  <div className="w-10 h-1.5 rounded bg-[#d1d5db]" />
+                <div className="h-4 bg-[#FFFFFF] rounded-md border border-[#D8DEE8] flex items-center px-1.5 justify-between">
+                  <div className="w-10 h-1.5 rounded bg-[#CBD5E1]" />
                   <div className="w-3 h-3 rounded-full bg-emerald-500" />
                 </div>
-                <div className="flex-1 bg-[#ffffff] rounded-md border border-[#e5e7eb] p-1.5 flex flex-col justify-between">
+                <div className="flex-1 bg-[#FFFFFF] rounded-md border border-[#D8DEE8] p-1.5 flex flex-col justify-between">
                   <div className="flex items-center justify-between">
-                    <span className="text-[8px] font-bold text-[#171717]">$48,250</span>
+                    <span className="text-[8px] font-bold text-[#172033]">$48,250</span>
                     <span className="text-[7px] text-emerald-600 font-semibold">+14.2%</span>
                   </div>
                   <div className="w-full h-1.5 rounded bg-[var(--accent)]" />
@@ -437,7 +437,7 @@ export const AppearanceSettings: React.FC = () => {
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs cursor-pointer transition-all bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Log Trade</span>
+                <span>Add Trade</span>
               </button>
               <button
                 type="button"

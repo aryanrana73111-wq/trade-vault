@@ -83,7 +83,7 @@ export function MT5AccountCard({
   };
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 hover:border-slate-700/80 transition-all shadow-sm">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 hover:border-slate-300 dark:hover:border-slate-700/80 transition-all shadow-sm">
       {/* Top Details & Status */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -92,17 +92,17 @@ export function MT5AccountCard({
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="font-bold text-sm text-slate-100">{account.accountName || account.broker}</h4>
+              <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">{account.accountName || account.broker}</h4>
               <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                 account.status === 'connected'
-                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
                   : account.status === 'syncing'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] animate-pulse'
-                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
               }`}>
                 {account.status}
               </span>
-              <span className="text-[10px] font-mono uppercase bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded">
+              <span className="text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-1.5 py-0.5 rounded">
                 {account.connectionType}
               </span>
               {(account.challengeStartingBalance || account.startingBalance) && (
@@ -111,16 +111,16 @@ export function MT5AccountCard({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 font-mono mt-0.5 flex items-center gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-2">
               <span>{account.broker}</span>
               <span>•</span>
-              <span className="text-slate-300">{account.server}</span>
+              <span className="text-slate-700 dark:text-slate-300">{account.server}</span>
               <span>•</span>
               <span className="text-[var(--accent)]">Acc: {account.accountNumber}</span>
               {account.currency && (
                 <>
                   <span>•</span>
-                  <span className="text-slate-400 font-semibold">{account.currency}</span>
+                  <span className="text-slate-600 dark:text-slate-400 font-semibold">{account.currency}</span>
                 </>
               )}
             </p>
@@ -134,7 +134,7 @@ export function MT5AccountCard({
             variant="outline"
             onClick={handleManualSync}
             disabled={isSyncing || account.status === 'disconnected'}
-            className="h-8 px-3 text-xs font-semibold gap-1.5 bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+            className="h-8 px-3 text-xs font-semibold gap-1.5 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
             title="Synchronize trades now"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-[var(--accent)]' : ''}`} />
@@ -146,7 +146,7 @@ export function MT5AccountCard({
               size="sm"
               variant="ghost"
               onClick={() => onViewPositions(account)}
-              className="h-8 px-2.5 text-xs text-slate-300 hover:text-white hover:bg-slate-800"
+              className="h-8 px-2.5 text-xs text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               title="View live open positions"
             >
               <Layers className="w-3.5 h-3.5 mr-1" />
@@ -158,17 +158,17 @@ export function MT5AccountCard({
             size="sm"
             variant="ghost"
             onClick={() => setShowDiagnostics(true)}
-            className="h-8 px-2 text-xs text-slate-400 hover:text-purple-300 hover:bg-purple-950/20"
+            className="h-8 px-2 text-xs text-slate-500 dark:text-slate-400 hover:text-purple-700 dark:hover:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/20"
             title="Open Data Integrity Diagnostics"
           >
-            <Terminal className="w-3.5 h-3.5 mr-1 text-purple-400" />
+            <Terminal className="w-3.5 h-3.5 mr-1 text-purple-600 dark:text-purple-400" />
             <span className="hidden sm:inline">Diagnostics</span>
           </Button>
 
           <button
             type="button"
             onClick={() => setShowDisconnectConfirm(true)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 border border-transparent hover:border-rose-900/40 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 border border-transparent hover:border-rose-200 dark:hover:border-rose-900/40 transition-colors"
             title="Disconnect MT5 account"
           >
             <PowerOff className="w-4 h-4" />
@@ -178,38 +178,38 @@ export function MT5AccountCard({
 
       {/* Sync Feedback Alert */}
       {syncFeedback && (
-        <div className="p-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl text-xs text-slate-100 flex items-center gap-2 animate-in fade-in">
+        <div className="p-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-xl text-xs text-slate-900 dark:text-slate-100 flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
           <span>{syncFeedback}</span>
         </div>
       )}
 
       {/* Key Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
-        <div className="bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">MT5 Balance</span>
-          <p className="text-sm font-bold text-slate-100 font-mono mt-0.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800/80">
+        <div className="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/60">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MT5 Balance</span>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-mono mt-0.5">
             {formatCurrency(account.liveMt5Balance ?? account.balance ?? 0)}
           </p>
         </div>
 
-        <div className="bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">MT5 Equity</span>
-          <p className="text-sm font-bold text-slate-100 font-mono mt-0.5">
+        <div className="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/60">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">MT5 Equity</span>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-mono mt-0.5">
             {formatCurrency(account.liveMt5Equity ?? account.equity ?? 0)}
           </p>
         </div>
 
-        <div className="bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Completed Trades</span>
-          <p className="text-sm font-bold text-slate-200 mt-0.5">
+        <div className="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/60">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Completed Trades</span>
+          <p className="text-sm font-bold text-slate-900 dark:text-slate-200 mt-0.5">
             {account.completedTradesCount || 0}
           </p>
         </div>
 
-        <div className="bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
-          <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Last Sync</span>
-          <p className="text-xs font-semibold text-slate-300 mt-1 flex items-center gap-1">
+        <div className="bg-slate-50 dark:bg-slate-950/40 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/60">
+          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Last Sync</span>
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-1 flex items-center gap-1">
             <Clock className="w-3 h-3 text-slate-400" />
             <span>{formatLastSync(account.lastSyncAt)}</span>
           </p>
@@ -228,27 +228,27 @@ export function MT5AccountCard({
       {/* Confirmation Modal: Disconnect */}
       {showDisconnectConfirm && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-sm animate-in fade-in"
           onClick={() => setShowDisconnectConfirm(false)}
         >
           <div 
-            className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-4 shadow-2xl text-slate-900 dark:text-slate-100"
             onClick={e => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center">
               <PowerOff className="w-6 h-6" />
             </div>
 
             <div className="space-y-1">
-              <h3 className="text-base font-bold text-slate-100">Disconnect MT5 Account?</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Disconnecting MT5 will stop future background trade synchronization. <strong className="text-slate-200 font-semibold">Existing imported trades will remain preserved in your TradeVault journal.</strong>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Disconnect MT5 Account?</h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Disconnecting MT5 will stop future background trade synchronization. <strong className="text-slate-900 dark:text-slate-200 font-semibold">Existing imported trades will remain preserved in your TradeVault journal.</strong>
               </p>
             </div>
 
-            <div className="p-3 bg-slate-950/60 border border-slate-800 rounded-xl text-xs space-y-1 font-mono text-slate-400">
-              <div>Account: <span className="text-slate-200">{account.accountNumber}</span></div>
-              <div>Server: <span className="text-slate-200">{account.server}</span></div>
+            <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl text-xs space-y-1 font-mono text-slate-500 dark:text-slate-400">
+              <div>Account: <span className="text-slate-900 dark:text-slate-200">{account.accountNumber}</span></div>
+              <div>Server: <span className="text-slate-900 dark:text-slate-200">{account.server}</span></div>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">

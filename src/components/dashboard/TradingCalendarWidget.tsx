@@ -992,7 +992,7 @@ export const TradingCalendarWidget: React.FC<TradingCalendarWidgetProps> = ({ tr
                 className="flex items-center gap-1.5 px-3 py-1.5 hover:opacity-90 rounded-lg text-xs font-semibold shadow-xs transition-all cursor-pointer flex-shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Log Trade for this Date</span>
+                <span>Add Trade for this Date</span>
               </button>
             </div>
           )}

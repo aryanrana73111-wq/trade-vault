@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { CompetitionTrade, Arena } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
-import { disputeCompetitionTrade } from '@/lib/arenaService';
+import {
+  disputeCompetitionTrade,
+  deleteExecutedCompetitionTrade,
+  endCompetitionTrade
+} from '@/lib/arenaService';
 import {
   X,
   ShieldCheck,
@@ -14,9 +18,13 @@ import {
   ExternalLink,
   Pencil,
   Camera,
-  Eye
+  Eye,
+  Trash2,
+  StopCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Input, Label } from '@/components/ui/Input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { format } from 'date-fns';
 
 interface TradeDetailModalProps {
@@ -26,6 +34,7 @@ interface TradeDetailModalProps {
   onClose: () => void;
   onDisputeRaised?: () => void;
   onEditTrade?: (trade: CompetitionTrade) => void;
+  onTradeChanged?: () => void;
 }
 
 export function TradeDetailModal({
@@ -34,7 +43,8 @@ export function TradeDetailModal({
   isOpen,
   onClose,
   onDisputeRaised,
-  onEditTrade
+  onEditTrade,
+  onTradeChanged
 }: TradeDetailModalProps) {
   const { user } = useAuth();
   const [showDisputeForm, setShowDisputeForm] = useState(false);
@@ -44,7 +54,86 @@ export function TradeDetailModal({
   const [disputeError, setDisputeError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
 
+  // End trade & delete trade states
+  const [showEndTradePanel, setShowEndTradePanel] = useState(false);
+  const [endResult, setEndResult] = useState<'WIN' | 'LOSS' | 'BREAK EVEN'>('WIN');
+  const [endPnl, setEndPnl] = useState('');
+  const [showConfirmEnd, setShowConfirmEnd] = useState(false);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const [isMutating, setIsMutating] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   if (!isOpen || !trade) return null;
+
+  const currentMember = user ? arena.members?.[user.uid] : null;
+  const isUserDisqualified = Boolean(
+    currentMember?.isDisqualified || currentMember?.complianceStatus === 'DISQUALIFIED'
+  );
+  const isCompetitionLocked = Boolean(
+    arena.state === 'ENDED' ||
+    arena.state === 'ARCHIVED' ||
+    arena.status === 'completed' ||
+    arena.status === 'closed'
+  );
+  const canManageTrade = Boolean(user && user.uid === trade.userId && !isCompetitionLocked && !isUserDisqualified);
+  const canDeleteTrade = Boolean(
+    user &&
+    user.uid === trade.userId &&
+    !isCompetitionLocked &&
+    !isUserDisqualified
+  );
+  const isMT5Trade = Boolean(
+    trade.tradeSource === 'competition_mt5' ||
+    trade.tradeSource === 'mt5' ||
+    trade.tradingAccountId ||
+    trade.mt5AccountId
+  );
+  const isOpenTrade = trade.result === 'PENDING' || !trade.result;
+
+  const executeEndTrade = async () => {
+    if (!user) return;
+    setIsMutating(true);
+    setActionError(null);
+    try {
+      const parsedPnl = endPnl.trim() !== '' ? parseFloat(endPnl) : 0;
+      await endCompetitionTrade({
+        competitionId: arena.id,
+        tradeId: trade.id,
+        userId: trade.userId,
+        result: endResult,
+        pnl: Number.isFinite(parsedPnl) ? parsedPnl : 0,
+        userDisplayName: user.displayName || trade.userDisplayName || 'Trader'
+      });
+      setShowConfirmEnd(false);
+      setShowEndTradePanel(false);
+      onTradeChanged?.();
+      onClose();
+    } catch (err: any) {
+      const msg = err.message || 'Failed to end trade.';
+      setActionError(msg);
+      throw new Error(msg);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const executeDeleteTrade = async () => {
+    if (!user || isMutating) return;
+    setIsMutating(true);
+    setActionError(null);
+    try {
+      await deleteExecutedCompetitionTrade(arena.id, trade.id);
+      setShowConfirmDelete(false);
+      onTradeChanged?.();
+      onClose();
+    } catch (err: any) {
+      const msg = err.message || 'Failed to delete trade.';
+      setActionError(msg);
+      throw new Error(msg);
+    } finally {
+      setIsMutating(false);
+    }
+  };
 
   const handleDispute = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,7 +219,7 @@ export function TradeDetailModal({
                 )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                Logged by <span className="font-semibold text-slate-700 dark:text-slate-200">{trade.userDisplayName || 'Trader'}</span> • {tradeDateStr} {trade.time || ''}
+                Added by <span className="font-semibold text-slate-700 dark:text-slate-200">{trade.userDisplayName || 'Trader'}</span> • {tradeDateStr} {trade.time || ''}
               </p>
             </div>
           </div>
@@ -433,13 +522,74 @@ export function TradeDetailModal({
             </div>
           )}
 
+          {actionError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{actionError}</span>
+            </div>
+          )}
+
+          {showEndTradePanel && canManageTrade && !isMT5Trade && isOpenTrade && (
+            <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                  Close Open Trade
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowEndTradePanel(false)}
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['WIN', 'LOSS', 'BREAK EVEN'] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setEndResult(r)}
+                    className={`py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                      endResult === r
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Realized P&L ($)</Label>
+                <Input
+                  type="number"
+                  step="any"
+                  value={endPnl}
+                  onChange={(e) => setEndPnl(e.target.value)}
+                  placeholder={endResult === 'WIN' ? 'e.g. 150' : endResult === 'LOSS' ? 'e.g. -50' : '0'}
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setShowConfirmEnd(true)}
+                  className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold"
+                >
+                  Continue to End Trade
+                </Button>
+              </div>
+            </div>
+          )}
+
         </div>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex items-center justify-between">
-          <div>
-            {user && (user.uid === trade.userId || arena.ownerId === user.uid) && onEditTrade && (
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canManageTrade && onEditTrade && (
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   onClose();
                   onEditTrade(trade);
@@ -447,15 +597,72 @@ export function TradeDetailModal({
                 className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-semibold gap-1.5"
               >
                 <Pencil className="w-3.5 h-3.5" />
-                <span>Edit Trade</span>
+                <span>Edit Tradebook</span>
+              </Button>
+            )}
+            {canManageTrade && !isMT5Trade && isOpenTrade && !showEndTradePanel && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowEndTradePanel(true)}
+                className="border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 gap-1.5 text-xs"
+              >
+                <StopCircle className="w-3.5 h-3.5" />
+                <span>End Trade</span>
+              </Button>
+            )}
+            {canDeleteTrade && !isMT5Trade && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowConfirmDelete(true)}
+                className="border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5 text-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Executed Trade</span>
               </Button>
             )}
           </div>
-          <Button onClick={onClose} variant="outline">
+          <Button onClick={onClose} variant="outline" size="sm">
             Close
           </Button>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={showConfirmEnd}
+        onClose={() => setShowConfirmEnd(false)}
+        onConfirm={executeEndTrade}
+        title="End this trade?"
+        description="Closing this trade will finalize its realized outcome and recalculate competition standings and trading days."
+        confirmLabel="End Trade"
+        variant="warning"
+        isLoading={isMutating}
+        details={[
+          { label: 'Market', value: `${trade.market} (${trade.direction})` },
+          { label: 'Outcome', value: endResult },
+          { label: 'Realized P&L', value: `$${Number(endPnl || 0).toFixed(2)}` }
+        ]}
+      />
+
+      <ConfirmDialog
+        isOpen={showConfirmDelete}
+        onClose={() => {
+          if (!isMutating) setShowConfirmDelete(false);
+        }}
+        onConfirm={executeDeleteTrade}
+        title="Delete Executed Trade?"
+        description="Are you sure you want to delete this executed trade from the competition? Your competition performance, leaderboard, drawdown, and trading-day statistics will be recalculated."
+        confirmLabel="Delete Trade"
+        variant="danger"
+        isLoading={isMutating}
+        details={[
+          { label: 'Market', value: `${trade.market} (${trade.direction})` },
+          { label: 'Result', value: trade.result || 'OPEN' }
+        ]}
+      />
 
       {/* Full-size Image Lightbox */}
       {previewImage && (
@@ -464,23 +671,23 @@ export function TradeDetailModal({
           onClick={() => setPreviewImage(null)}
         >
           <div 
-            className="max-w-4xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
+            className="max-w-4xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-white flex items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Camera className="w-4 h-4 text-[var(--accent)]" />
                 {previewImage.title}
               </span>
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-[75vh]">
+            <div className="rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center max-h-[75vh]">
               <img
                 src={previewImage.url}
                 alt={previewImage.title}

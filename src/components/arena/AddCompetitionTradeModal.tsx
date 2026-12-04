@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { compressImageToDataUrl } from '@/lib/avatarStorage';
 import { cn } from '@/lib/utils';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TradeSaveCelebrationModal, TradeCelebrationData } from '@/components/trades/TradeSaveCelebrationModal';
 
 interface AddCompetitionTradeModalProps {
@@ -49,6 +50,7 @@ export function AddCompetitionTradeModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReinstating, setIsReinstating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showConfirmAdd, setShowConfirmAdd] = useState(false);
 
   // Trade Save Celebration state
   const [celebrationData, setCelebrationData] = useState<TradeCelebrationData | null>(null);
@@ -167,7 +169,7 @@ export function AddCompetitionTradeModal({
       defaultPnl = (riskAmt * rr).toFixed(2);
     } else if (newResult === 'LOSS') {
       defaultPnl = (-riskAmt).toFixed(2);
-    } else if (newResult === 'BREAK EVEN') {
+    } else if (newResult === 'BREAK EVEN' || newResult === 'PENDING') {
       defaultPnl = '0';
     }
 
@@ -194,17 +196,7 @@ export function AddCompetitionTradeModal({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-
-    if (isDisqualified) {
-      setErrorMessage('Your account is currently disqualified from logging trades in this competition due to a rule breach.');
-      return;
-    }
-
-    setErrorMessage(null);
-
+  const computeValidatedTrade = () => {
     const entry = parseFloat(formData.entry);
     const stopLoss = parseFloat(formData.stopLoss);
     const takeProfit = parseFloat(formData.takeProfit);
@@ -212,20 +204,18 @@ export function AddCompetitionTradeModal({
     let pnl = parseFloat(formData.pnl);
 
     if (isNaN(entry) || entry <= 0) {
-      setErrorMessage('Please enter a valid positive Entry price.');
-      return;
+      return { error: 'Please enter a valid positive Entry price.' };
     }
     if (isNaN(stopLoss) || stopLoss <= 0) {
-      setErrorMessage('Please enter a valid positive Stop Loss price.');
-      return;
+      return { error: 'Please enter a valid positive Stop Loss price.' };
     }
     if (isNaN(riskAmt) || riskAmt <= 0) {
-      setErrorMessage('Please enter a valid positive Risk Amount.');
-      return;
+      return { error: 'Please enter a valid positive Risk Amount.' };
     }
 
-    // Default P&L if empty
-    if (isNaN(pnl)) {
+    if (formData.result === 'PENDING') {
+      pnl = 0;
+    } else if (isNaN(pnl)) {
       if (formData.result === 'WIN') {
         const rr = calculatedMetrics.rrRatio > 0 ? calculatedMetrics.rrRatio : 2;
         pnl = riskAmt * rr;
@@ -236,28 +226,64 @@ export function AddCompetitionTradeModal({
       }
     }
 
-    // Client-side rule check: Maximum Risk Per Trade
     if (maxRiskAllowedDollars !== null && maxRiskAllowedDollars > 0 && riskAmt > maxRiskAllowedDollars) {
-      setErrorMessage(`Trade risk ($${riskAmt}) exceeds competition limit of $${maxRiskAllowedDollars}.00. Please reduce your risk to submit.`);
-      return;
+      return {
+        error: `Trade risk ($${riskAmt}) exceeds competition limit of $${maxRiskAllowedDollars}.00. Please reduce your risk to submit.`
+      };
     }
 
-    // Risk violation check against competition percentage limits
     const startingBalance = arena.startingBalance || 10000;
     const tradeRiskPct = (riskAmt / startingBalance) * 100;
     const maxRiskAllowed = arena.riskLimits?.maxRiskPercentPerTrade || 2.0;
 
     if (arena.fairPlayMode === 'Locked' && tradeRiskPct > maxRiskAllowed * 1.5) {
-      setErrorMessage(`Trade risk (${tradeRiskPct.toFixed(1)}%) exceeds arena risk limit of ${maxRiskAllowed}%.`);
+      return {
+        error: `Trade risk (${tradeRiskPct.toFixed(1)}%) exceeds arena risk limit of ${maxRiskAllowed}%.`
+      };
+    }
+
+    return { entry, stopLoss, takeProfit, riskAmt, pnl, tradeRiskPct };
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+
+    if (isDisqualified) {
+      setErrorMessage('Your account is currently disqualified from adding trades in this competition due to a rule breach.');
       return;
     }
 
+    setErrorMessage(null);
+    const validated = computeValidatedTrade();
+    if ('error' in validated && validated.error) {
+      setErrorMessage(validated.error);
+      return;
+    }
+    setShowConfirmAdd(true);
+  };
+
+  const executeAddTrade = async () => {
+    if (!user) return;
+    const validated = computeValidatedTrade();
+    if ('error' in validated && validated.error) {
+      setErrorMessage(validated.error);
+      throw new Error(validated.error);
+    }
+
+    const { entry, stopLoss, takeProfit, riskAmt, pnl, tradeRiskPct } = validated as {
+      entry: number;
+      stopLoss: number;
+      takeProfit: number;
+      riskAmt: number;
+      pnl: number;
+      tradeRiskPct: number;
+    };
+
     setIsSubmitting(true);
     try {
-      // Calculate R multiple
       const rMultiple = riskAmt > 0 ? Number((pnl / riskAmt).toFixed(2)) : 0;
 
-      // Construct verified competition trade
       await addCompetitionTrade({
         competitionId: arena.id,
         userId: user.uid,
@@ -289,10 +315,9 @@ export function AddCompetitionTradeModal({
         addToPersonalJournal
       });
 
-      // Save user sync preference
       localStorage.setItem('tv_comp_sync_personal_pref', String(addToPersonalJournal));
+      setShowConfirmAdd(false);
 
-      // Trigger Trade Save Celebration (Sequence: only after persistence confirmed!)
       const celebrationItem: TradeCelebrationData = {
         market: formData.market,
         direction: formData.direction as 'BUY' | 'SELL',
@@ -305,15 +330,15 @@ export function AddCompetitionTradeModal({
       setCelebrationData(celebrationItem);
       setShowCelebration(true);
     } catch (err: any) {
-      console.error('Failed to log competition trade:', err);
+      console.error('Failed to add competition trade:', err);
       const raw = err.message || '';
-      if (raw.includes('TRADE_REJECTED')) {
-        setErrorMessage(raw.replace('TRADE_REJECTED: ', ''));
-      } else if (raw.includes('COMPETITION_PARTICIPANT_DISQUALIFIED')) {
-        setErrorMessage(raw.replace('COMPETITION_PARTICIPANT_DISQUALIFIED: ', ''));
-      } else {
-        setErrorMessage(raw || 'Failed to submit trade.');
-      }
+      const friendly = raw.includes('TRADE_REJECTED')
+        ? raw.replace('TRADE_REJECTED: ', '')
+        : raw.includes('COMPETITION_PARTICIPANT_DISQUALIFIED')
+        ? raw.replace('COMPETITION_PARTICIPANT_DISQUALIFIED: ', '')
+        : raw || 'Failed to submit trade.';
+      setErrorMessage(friendly);
+      throw new Error(friendly);
     } finally {
       setIsSubmitting(false);
     }
@@ -340,7 +365,7 @@ export function AddCompetitionTradeModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-                Log Competition Trade
+                Add Competition Trade
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 Compete in <span className="font-semibold text-slate-700 dark:text-slate-300">{arena.name}</span>
@@ -397,6 +422,19 @@ export function AddCompetitionTradeModal({
           </div>
         )}
 
+        {isDisqualified ? (
+          <div className="p-6 space-y-4 text-xs text-slate-600 dark:text-slate-300">
+            <p className="leading-relaxed">
+              Trading submissions are permanently disabled for your account inside <strong>{arena.name}</strong>.
+              Your historical competition trades, Leaderboard rankings, Rules &amp; Fair Play, and Personal Trading History remain readable.
+            </p>
+            <div className="flex justify-end">
+              <Button type="button" variant="outline" size="sm" onClick={onClose}>
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           
           {/* 1. Date & Time */}
@@ -582,7 +620,7 @@ export function AddCompetitionTradeModal({
           {/* 4. Result & Total Profit/Loss */}
           <div className="space-y-2">
             <Label className="text-xs">Outcome / Result *</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => handleResultChange('WIN')}
@@ -615,6 +653,17 @@ export function AddCompetitionTradeModal({
                 }`}
               >
                 BREAK EVEN
+              </button>
+              <button
+                type="button"
+                onClick={() => handleResultChange('PENDING')}
+                className={`py-2 px-3 rounded-xl text-xs font-bold transition-all border-2 ${
+                  formData.result === 'PENDING'
+                    ? 'border-amber-600 bg-amber-600 text-white shadow-sm'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-400'
+                }`}
+              >
+                OPEN / PENDING
               </button>
             </div>
 
@@ -834,10 +883,11 @@ export function AddCompetitionTradeModal({
                   : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]'
               } min-w-[140px] font-bold`}
             >
-              {isSubmitting ? 'Logging Trade...' : isDisqualified ? 'Locked (Disqualified)' : 'Submit to Arena ⚔️'}
+              {isSubmitting ? 'Adding Trade...' : isDisqualified ? 'Locked (Disqualified)' : 'Add Trade to Arena'}
             </Button>
           </div>
         </form>
+        )}
       </div>
 
       {/* Image Lightbox */}
@@ -847,23 +897,23 @@ export function AddCompetitionTradeModal({
           onClick={() => setPreviewImage(null)}
         >
           <div
-            className="max-w-4xl w-full bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
+            className="max-w-4xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xl space-y-3 p-4"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-white flex items-center gap-2">
+              <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Camera className="w-4 h-4 text-[var(--accent)]" />
                 {previewImage.title}
               </span>
               <button
                 type="button"
                 onClick={() => setPreviewImage(null)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-[75vh]">
+            <div className="rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center max-h-[75vh]">
               <img
                 src={previewImage.url}
                 alt={previewImage.title}
@@ -880,6 +930,30 @@ export function AddCompetitionTradeModal({
         trade={celebrationData}
         onClose={handleCelebrationDismiss}
         onViewTrade={handleCelebrationDismiss}
+      />
+
+      {/* Confirm Add Trade to Competition Dialog */}
+      <ConfirmDialog
+        isOpen={showConfirmAdd}
+        onClose={() => setShowConfirmAdd(false)}
+        onConfirm={executeAddTrade}
+        title="Add Trade to Competition?"
+        description={`Confirm adding this trade to ${arena.name}. Leaderboard metrics, drawdown rules, and trading days will update immediately.`}
+        confirmLabel="Add Trade"
+        isLoading={isSubmitting}
+        details={[
+          { label: 'Competition', value: arena.name },
+          { label: 'Market', value: `${formData.market} (${formData.direction})` },
+          { label: 'Entry / SL / TP', value: `${formData.entry || '-'} / ${formData.stopLoss || '-'} / ${formData.takeProfit || '-'}` },
+          { label: 'Risk Amount', value: `$${formData.riskAmount || '0'}` },
+          {
+            label: 'Outcome / P&L',
+            value:
+              formData.result === 'PENDING'
+                ? 'OPEN / PENDING'
+                : `${formData.result} (${Number(formData.pnl || 0) >= 0 ? '+' : ''}$${Number(formData.pnl || 0).toFixed(2)})`
+          }
+        ]}
       />
     </div>
   );

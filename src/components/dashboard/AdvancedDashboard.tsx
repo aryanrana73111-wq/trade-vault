@@ -14,10 +14,10 @@ import {
 // Reusable Components
 const PanelHeader: React.FC<{ title: string; tooltip?: string }> = ({ title, tooltip }) => (
   <div className="flex items-center justify-between mb-2">
-    <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">{title}</h3>
+    <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">{title}</h3>
     {tooltip && (
       <Tooltip content={tooltip}>
-        <HelpCircle className="w-3.5 h-3.5 text-[#1E2A45] hover:text-[#00D4FF] cursor-help transition-colors" />
+        <HelpCircle className="w-3.5 h-3.5 text-slate-400 dark:text-[#4F618A] hover:text-[var(--accent)] cursor-help transition-colors" />
       </Tooltip>
     )}
   </div>
@@ -29,7 +29,7 @@ const Tooltip = ({ content, children }: { content: React.ReactNode, children: Re
     <div className="relative flex items-center" onMouseEnter={() => setIsVisible(true)} onMouseLeave={() => setIsVisible(false)}>
       {children}
       {isVisible && (
-        <div className="absolute z-50 bottom-full mb-2 w-64 p-3 text-xs bg-slate-900 border border-slate-700 rounded-lg shadow-xl text-slate-300">
+        <div className="absolute z-50 bottom-full mb-2 w-64 p-3 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl text-slate-700 dark:text-slate-300">
           {content}
         </div>
       )}
@@ -39,35 +39,35 @@ const Tooltip = ({ content, children }: { content: React.ReactNode, children: Re
 
 const KpiCard = ({ title, value, icon: Icon, delta, deltaType, warning, tooltip, isGauge }: any) => {
   return (
-    <div className={`p-4 rounded-xl bg-[#0F1422] border border-[#1E2A45] hover:border-[#00D4FF]/30 transition-colors min-w-[200px] shrink-0 flex flex-col justify-between ${warning ? 'ring-1 ring-[#FF4560]/50' : ''}`}>
+    <div className={`p-4 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] hover:border-[var(--accent-border)] transition-colors min-w-[200px] shrink-0 flex flex-col justify-between shadow-xs dark:shadow-none ${warning ? 'ring-1 ring-[#FF4560]/50' : ''}`}>
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
           {title} 
           {tooltip && (
             <Tooltip content={tooltip}>
-              <HelpCircle className="w-3 h-3 text-[#1E2A45] hover:text-[#00D4FF] cursor-help" />
+              <HelpCircle className="w-3 h-3 text-slate-400 dark:text-[#4F618A] hover:text-[var(--accent)] cursor-help" />
             </Tooltip>
           )}
         </span>
-        <Icon className={`w-4 h-4 ${warning ? 'text-[#FF4560]' : 'text-[#1E2A45]'}`} />
+        <Icon className={`w-4 h-4 ${warning ? 'text-[#FF4560]' : 'text-slate-400 dark:text-[#4F618A]'}`} />
       </div>
       
       <div className="flex items-end justify-between mt-1">
-        <div className="font-mono text-xl font-black text-white">{value}</div>
+        <div className="font-mono text-xl font-black text-slate-900 dark:text-white">{value}</div>
       </div>
       
       <div className="mt-2 text-[10px] font-bold flex items-center gap-1">
         {!isGauge && (
           <span className={`px-1.5 py-0.5 rounded ${
-            deltaType === 'positive' ? 'bg-[#00FF88]/10 text-[#00FF88]' : 
-            deltaType === 'negative' ? 'bg-[#FF4560]/10 text-[#FF4560]' : 
-            'bg-[#FFB700]/10 text-[#FFB700]'
+            deltaType === 'positive' ? 'bg-emerald-500/10 text-emerald-600 dark:text-[#00FF88]' : 
+            deltaType === 'negative' ? 'bg-rose-500/10 text-rose-600 dark:text-[#FF4560]' : 
+            'bg-amber-500/10 text-amber-600 dark:text-[#FFB700]'
           }`}>
             {delta}
           </span>
         )}
         {isGauge && (
-           <span className="px-1.5 py-0.5 rounded bg-[#00FF88]/10 text-[#00FF88]">
+           <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-[#00FF88]">
              {delta}
            </span>
         )}
@@ -218,18 +218,18 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
   }, [filteredTrades]);
   
   return (
-    <div className="space-y-4 font-sans text-slate-300 bg-[#0A0E1A] min-h-screen p-4 -m-4 sm:-m-6 lg:-m-8">
+    <div className="space-y-4 font-sans text-slate-700 dark:text-slate-300 bg-[#F5F7FA] dark:bg-[#0A0E1A] min-h-screen p-4 -m-4 sm:-m-6 lg:-m-8">
       {/* HEADER BAR */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl bg-[#0F1422] border border-[#1E2A45] shadow-lg relative z-10">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] shadow-sm dark:shadow-lg relative z-10">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#00D4FF]/10 border border-[#00D4FF]/30">
-            <span className="text-[#00D4FF]">⚡</span>
-            <span className="text-xs font-black text-[#00D4FF] tracking-wider uppercase">Advanced Mode</span>
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)]">
+            <span className="text-[var(--accent)]">⚡</span>
+            <span className="text-xs font-black text-[var(--accent)] tracking-wider uppercase">Advanced Mode</span>
           </div>
           
-          <div className="hidden md:flex items-center bg-[#0A0E1A] rounded-lg p-1 border border-[#1E2A45]">
+          <div className="hidden md:flex items-center bg-slate-100 dark:bg-[#0A0E1A] rounded-lg p-1 border border-slate-200 dark:border-[#1E2A45]">
             {['1D', '1W', '1M', '3M', '6M', 'YTD', 'ALL'].map((range) => (
-              <button key={range} type="button" onClick={() => setTimeRange(range)} className={`px-3 py-1 text-xs font-bold rounded-md transition-colors ${timeRange === range ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>
+              <button key={range} type="button" onClick={() => setTimeRange(range)} className={`px-3 py-1 text-xs font-bold rounded-md transition-colors ${timeRange === range ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-xs dark:shadow-none' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>
                 {range}
               </button>
             ))}
@@ -238,33 +238,33 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
 
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           {crossFilterMarket && (
-             <button type="button" onClick={() => setCrossFilterMarket(null)} className="px-3 py-1.5 rounded-lg bg-[#00D4FF]/10 border border-[#00D4FF]/30 text-[#00D4FF] text-xs font-bold flex items-center gap-2 whitespace-nowrap hover:bg-[#00D4FF]/20 transition-colors">
+             <button type="button" onClick={() => setCrossFilterMarket(null)} className="px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] text-xs font-bold flex items-center gap-2 whitespace-nowrap hover:opacity-90 transition-colors">
                {crossFilterMarket} <X className="w-3 h-3" />
              </button>
           )}
           
-          <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-[#0A0E1A] border border-[#1E2A45] hover:border-[#00D4FF]/50 text-xs font-bold text-slate-300 pr-8 outline-none cursor-pointer">
+          <select value={selectedAccount} onChange={e => setSelectedAccount(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0A0E1A] border border-slate-200 dark:border-[#1E2A45] hover:border-[var(--accent-border)] text-xs font-bold text-slate-700 dark:text-slate-300 pr-8 outline-none cursor-pointer">
             <option value="ALL">Account: All</option>
             {accounts.map((acc, idx) => <option key={`adv-acc-${acc}-${idx}`} value={acc}>{acc}</option>)}
           </select>
-          <select value={selectedMarket} onChange={e => setSelectedMarket(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-[#0A0E1A] border border-[#1E2A45] hover:border-[#00D4FF]/50 text-xs font-bold text-slate-300 pr-8 outline-none cursor-pointer">
+          <select value={selectedMarket} onChange={e => setSelectedMarket(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0A0E1A] border border-slate-200 dark:border-[#1E2A45] hover:border-[var(--accent-border)] text-xs font-bold text-slate-700 dark:text-slate-300 pr-8 outline-none cursor-pointer">
             <option value="ALL">Market: All</option>
             {markets.map((m, idx) => <option key={`adv-mkt-${m}-${idx}`} value={m}>{m}</option>)}
           </select>
-          <select value={selectedStrategy} onChange={e => setSelectedStrategy(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-[#0A0E1A] border border-[#1E2A45] hover:border-[#00D4FF]/50 text-xs font-bold text-slate-300 pr-8 outline-none cursor-pointer">
+          <select value={selectedStrategy} onChange={e => setSelectedStrategy(e.target.value)} className="appearance-none px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0A0E1A] border border-slate-200 dark:border-[#1E2A45] hover:border-[var(--accent-border)] text-xs font-bold text-slate-700 dark:text-slate-300 pr-8 outline-none cursor-pointer">
             <option value="ALL">Strategy: All</option>
             {strategies.map((s, idx) => <option key={`adv-strat-${s}-${idx}`} value={s}>{s}</option>)}
           </select>
           
-          <button type="button" onClick={() => { setTimeRange('ALL'); setSelectedAccount('ALL'); setSelectedMarket('ALL'); setSelectedStrategy('ALL'); setCrossFilterMarket(null); }} className="px-3 py-1.5 rounded-lg bg-[#0A0E1A] border border-[#1E2A45] hover:border-[#FF4560]/50 hover:text-[#FF4560] text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-colors">
+          <button type="button" onClick={() => { setTimeRange('ALL'); setSelectedAccount('ALL'); setSelectedMarket('ALL'); setSelectedStrategy('ALL'); setCrossFilterMarket(null); }} className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0A0E1A] border border-slate-200 dark:border-[#1E2A45] hover:border-[#FF4560]/50 hover:text-[#FF4560] text-xs font-bold flex items-center gap-2 whitespace-nowrap transition-colors">
             Reset <X className="w-3 h-3" />
           </button>
 
-          <div className="w-px h-6 bg-[#1E2A45] mx-1"></div>
+          <div className="w-px h-6 bg-slate-200 dark:bg-[#1E2A45] mx-1"></div>
           
-          <div className="flex items-center bg-[#0A0E1A] p-1 rounded-lg border border-[#1E2A45]">
-            <button type="button" onClick={onToggleMode} className="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-slate-300 rounded-md transition-colors">Normal</button>
-            <button type="button" className="px-3 py-1.5 text-xs font-bold text-[#00D4FF] bg-[#1E2A45] rounded-md shadow-sm border border-[#00D4FF]/20 flex items-center gap-1 cursor-default">Advanced ▶</button>
+          <div className="flex items-center bg-slate-100 dark:bg-[#0A0E1A] p-1 rounded-lg border border-slate-200 dark:border-[#1E2A45]">
+            <button type="button" onClick={onToggleMode} className="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-300 rounded-md transition-colors">Normal</button>
+            <button type="button" className="px-3 py-1.5 text-xs font-bold text-[var(--accent)] bg-white dark:bg-[#1E2A45] rounded-md shadow-xs border border-[var(--accent-border)] flex items-center gap-1 cursor-default">Advanced ▶</button>
           </div>
         </div>
       </div>
@@ -283,14 +283,14 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
         
         {/* ROW 2: EQUITY CURVE + ROLLING PERF */}
-        <div className="lg:col-span-4 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative group">
+        <div className="lg:col-span-4 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative group shadow-xs dark:shadow-none">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Advanced Equity Curve</h3>
+            <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Advanced Equity Curve</h3>
             <div className="flex items-center gap-2">
-              <div className="flex items-center bg-[#0A0E1A] rounded-lg p-0.5 border border-[#1E2A45] text-[10px] font-bold">
-                <button type="button" onClick={() => setChartMode('Equity')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'Equity' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Equity</button>
-                <button type="button" onClick={() => setChartMode('Return')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'Return' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>% Return</button>
-                <button type="button" onClick={() => setChartMode('R-Multiple')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'R-Multiple' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>R-Multiple</button>
+              <div className="flex items-center bg-slate-100 dark:bg-[#0A0E1A] rounded-lg p-0.5 border border-slate-200 dark:border-[#1E2A45] text-[10px] font-bold">
+                <button type="button" onClick={() => setChartMode('Equity')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'Equity' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>Equity</button>
+                <button type="button" onClick={() => setChartMode('Return')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'Return' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>% Return</button>
+                <button type="button" onClick={() => setChartMode('R-Multiple')} className={`px-2 py-1 rounded-md transition-colors ${chartMode === 'R-Multiple' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>R-Multiple</button>
               </div>
             </div>
           </div>
@@ -308,11 +308,11 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
                       <stop offset="95%" stopColor="#FF4560" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E2A45" vertical={false} />
-                  <XAxis dataKey="tradeIndex" stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
-                  <YAxis stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => chartMode === 'Equity' ? `$${val}` : chartMode === 'R-Multiple' ? `${val}R` : `${val}%`} />
-                  <RechartsTooltip contentStyle={{ backgroundColor: '#0A0E1A', borderColor: '#1E2A45', borderRadius: '8px' }} itemStyle={{ color: '#fff' }} />
-                  <ReferenceLine y={0} stroke="#1E2A45" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #1E2A45)" vertical={false} />
+                  <XAxis dataKey="tradeIndex" stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} minTickGap={30} />
+                  <YAxis stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => chartMode === 'Equity' ? `$${val}` : chartMode === 'R-Multiple' ? `${val}R` : `${val}%`} />
+                  <RechartsTooltip contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg, #0A0E1A)', borderColor: 'var(--chart-tooltip-border, #1E2A45)', borderRadius: '8px', color: 'var(--chart-tooltip-text, #fff)' }} />
+                  <ReferenceLine y={0} stroke="var(--chart-grid, #1E2A45)" />
                   {chartMode === 'Equity' && <Area type="monotone" dataKey="drawdown" stroke="#FF4560" strokeWidth={1} fillOpacity={1} fill="url(#colorDrawdown)" />}
                   {chartMode === 'Equity' && <Area type="monotone" dataKey="equity" stroke="#00D4FF" strokeWidth={2} fillOpacity={1} fill="url(#colorEquity)" />}
                   {chartMode === 'Return' && <Area type="monotone" dataKey="returnPercent" stroke="#00D4FF" strokeWidth={2} fillOpacity={1} fill="url(#colorEquity)" />}
@@ -323,7 +323,7 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
           </div>
         </div>
 
-        <div className="lg:col-span-2 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-2 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
           <PanelHeader title="Rolling Performance Windows" />
           <div className="flex-1 mt-4 space-y-4">
             {[7, 14, 30, 90].map(days => {
@@ -331,11 +331,11 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
               const period = filteredTrades.filter(t => t.date >= cutoff);
               const p = period.reduce((s, t) => s + (t.pnl || 0), 0);
               const wr = period.length ? (period.filter(t => (t.pnl || 0) > 0).length / period.length) * 100 : 0;
-              const color = p >= 0 ? '#00FF88' : '#FF4560';
+              const color = p >= 0 ? '#10B981' : '#EF4444';
               return (
                 <div key={days} className="flex flex-col gap-1">
-                  <div className="flex justify-between text-xs font-bold"><span className="text-slate-400">{days} Days</span><span style={{ color }}>{p>=0?'+':'-'}${Math.abs(p).toFixed(2)}</span></div>
-                  <div className="h-1.5 w-full bg-[#1E2A45] rounded-full overflow-hidden">
+                  <div className="flex justify-between text-xs font-bold"><span className="text-slate-500 dark:text-slate-400">{days} Days</span><span style={{ color }}>{p>=0?'+':'-'}${Math.abs(p).toFixed(2)}</span></div>
+                  <div className="h-1.5 w-full bg-slate-200 dark:bg-[#1E2A45] rounded-full overflow-hidden">
                     <div className="h-full rounded-full transition-all" style={{ width: `${wr}%`, backgroundColor: color }} />
                   </div>
                   <div className="text-[10px] text-right text-slate-500">{wr.toFixed(0)}% WR ({period.length} trades)</div>
@@ -346,18 +346,18 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
         </div>
 
         {/* ROW 3: R-MULT, HEATMAP, PNL DIST */}
-        <div className="lg:col-span-2 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-2 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
           <PanelHeader title="R-Multiple Distribution" />
           <div className="flex-1 min-h-[240px] mt-2 flex flex-col">
             {rDistribution.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={rDistribution} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E2A45" vertical={false} />
-                  <XAxis dataKey="range" stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                  <RechartsTooltip cursor={{ fill: '#1E2A45' }} contentStyle={{ backgroundColor: '#0A0E1A', borderColor: '#1E2A45', borderRadius: '8px' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #1E2A45)" vertical={false} />
+                  <XAxis dataKey="range" stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                  <RechartsTooltip cursor={{ fill: 'var(--chart-grid, #1E2A45)', opacity: 0.25 }} contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg, #0A0E1A)', borderColor: 'var(--chart-tooltip-border, #1E2A45)', borderRadius: '8px', color: 'var(--chart-tooltip-text, #fff)' }} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {rDistribution.map((entry, index) => <Cell key={index} fill={entry.range.includes('-') ? '#FF4560' : entry.range.includes('0') ? '#8899BB' : '#00FF88'} />)}
+                    {rDistribution.map((entry, index) => <Cell key={index} fill={entry.range.includes('-') ? '#EF4444' : entry.range.includes('0') ? '#8899BB' : '#10B981'} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -365,7 +365,7 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
           </div>
         </div>
 
-        <div className="lg:col-span-2 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-2 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
            <PanelHeader title="Session Performance Heatmap" />
            <div className="flex-1 mt-2">
              <div className="grid grid-cols-6 gap-1 text-[10px] font-bold text-center mb-1 text-slate-500">
@@ -373,14 +373,13 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
              </div>
              {['Asian', 'London', 'New York', 'Overlap'].map((session) => (
                <div key={session} className="grid grid-cols-6 gap-1 mb-1">
-                 <div className="text-[10px] font-bold text-slate-400 flex items-center">{session}</div>
+                 <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 flex items-center">{session}</div>
                  {[1, 2, 3, 4, 5].map(day => {
                     const tradesInSessionDay = filteredTrades.filter(t => t.session === session && new Date(t.date).getDay() === day);
                     const pnl = tradesInSessionDay.reduce((a,b)=>a+(b.pnl||0),0);
-                    const color = pnl > 0 ? '#00FF88' : pnl < 0 ? '#FF4560' : '#1E2A45';
-                    const bg = pnl > 0 ? 'bg-[#00FF88]/20' : pnl < 0 ? 'bg-[#FF4560]/20' : 'bg-[#1E2A45]/30';
+                    const colorClass = pnl > 0 ? 'text-emerald-700 dark:text-[#00FF88] bg-emerald-500/15' : pnl < 0 ? 'text-rose-700 dark:text-[#FF4560] bg-rose-500/15' : 'text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-[#1E2A45]/30';
                     return (
-                      <div key={day} className={`h-8 rounded ${bg} hover:ring-1 ring-white cursor-pointer transition-all flex items-center justify-center text-[10px]`} style={{ color }}>
+                      <div key={day} className={`h-8 rounded ${colorClass} hover:ring-1 ring-[var(--accent)] cursor-pointer transition-all flex items-center justify-center text-[10px]`}>
                         {pnl !== 0 ? `${pnl>0?'+':''}$${Math.abs(Math.round(pnl))}` : '-'}
                       </div>
                     )
@@ -390,18 +389,18 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
            </div>
         </div>
 
-        <div className="lg:col-span-2 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-2 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
           <PanelHeader title="P&L Distribution Histogram" />
           <div className="flex-1 min-h-[240px] mt-2 flex flex-col">
             {pnlDistData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={pnlDistData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E2A45" vertical={false} />
-                  <XAxis dataKey="range" stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                  <RechartsTooltip cursor={{ fill: '#1E2A45' }} contentStyle={{ backgroundColor: '#0A0E1A', borderColor: '#1E2A45', borderRadius: '8px' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #1E2A45)" vertical={false} />
+                  <XAxis dataKey="range" stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                  <RechartsTooltip cursor={{ fill: 'var(--chart-grid, #1E2A45)', opacity: 0.25 }} contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg, #0A0E1A)', borderColor: 'var(--chart-tooltip-border, #1E2A45)', borderRadius: '8px', color: 'var(--chart-tooltip-text, #fff)' }} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
-                    {pnlDistData.map((entry, index) => <Cell key={index} fill={entry.val < 0 ? '#FF4560' : entry.val === 0 ? '#8899BB' : '#00FF88'} />)}
+                    {pnlDistData.map((entry, index) => <Cell key={index} fill={entry.val < 0 ? '#EF4444' : entry.val === 0 ? '#8899BB' : '#10B981'} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -410,18 +409,18 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
         </div>
 
         {/* ROW 4: TIME-OF-DAY */}
-        <div className="lg:col-span-6 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-6 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
            <PanelHeader title="Time-of-Day Performance" />
            <div className="flex-1 mt-2 flex flex-col h-[200px]">
              <div className="flex items-center justify-between mb-2">
-               <div className="flex items-center gap-1 text-[10px] font-bold">
-                 <div className="w-2 h-2 bg-[#FF4560] rounded-sm"></div> <span className="mr-2">Loss</span>
-                 <div className="w-2 h-2 bg-[#00FF88] rounded-sm"></div> <span>Profit</span>
+               <div className="flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                 <div className="w-2 h-2 bg-[#EF4444] rounded-sm"></div> <span className="mr-2">Loss</span>
+                 <div className="w-2 h-2 bg-[#10B981] rounded-sm"></div> <span>Profit</span>
                </div>
-               <div className="flex items-center bg-[#0A0E1A] rounded-lg p-0.5 border border-[#1E2A45] text-[10px] font-bold">
-                 <button type="button" onClick={()=>setTodMode('Win Rate')} className={`px-2 py-1 rounded-md ${todMode === 'Win Rate' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Win Rate</button>
-                 <button type="button" onClick={()=>setTodMode('P&L')} className={`px-2 py-1 rounded-md ${todMode === 'P&L' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>P&L</button>
-                 <button type="button" onClick={()=>setTodMode('Count')} className={`px-2 py-1 rounded-md ${todMode === 'Count' ? 'bg-[#1E2A45] text-white' : 'text-slate-500 hover:text-slate-300'}`}>Count</button>
+               <div className="flex items-center bg-slate-100 dark:bg-[#0A0E1A] rounded-lg p-0.5 border border-slate-200 dark:border-[#1E2A45] text-[10px] font-bold">
+                 <button type="button" onClick={()=>setTodMode('Win Rate')} className={`px-2 py-1 rounded-md ${todMode === 'Win Rate' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>Win Rate</button>
+                 <button type="button" onClick={()=>setTodMode('P&L')} className={`px-2 py-1 rounded-md ${todMode === 'P&L' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>P&L</button>
+                 <button type="button" onClick={()=>setTodMode('Count')} className={`px-2 py-1 rounded-md ${todMode === 'Count' ? 'bg-white dark:bg-[#1E2A45] text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'}`}>Count</button>
                </div>
              </div>
              
@@ -431,10 +430,10 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
                     const hourTrades = filteredTrades.filter(t => new Date(t.date).getHours() === i);
                     const pnl = hourTrades.reduce((a,b)=>a+(b.pnl||0),0);
                     const isWin = pnl >= 0;
-                    const h = hourTrades.length > 0 ? 20 + Math.random() * 80 : 5; // Simplified visualization height based on existence
+                    const h = hourTrades.length > 0 ? 20 + Math.random() * 80 : 5;
                     return (
                         <div key={i} className="flex-1 h-full flex flex-col justify-end mx-0.5 group">
-                           <div className={`w-full rounded-t-sm ${hourTrades.length === 0 ? 'bg-slate-800' : isWin ? 'bg-[#00FF88]' : 'bg-[#FF4560]'} transition-all opacity-80 group-hover:opacity-100`} style={{ height: `${h}%` }} title={`${i}:00 - ${hourTrades.length} trades, P&L $${pnl.toFixed(2)}`} />
+                           <div className={`w-full rounded-t-sm ${hourTrades.length === 0 ? 'bg-slate-200 dark:bg-slate-800' : isWin ? 'bg-[#10B981]' : 'bg-[#EF4444]'} transition-all opacity-80 group-hover:opacity-100`} style={{ height: `${h}%` }} title={`${i}:00 - ${hourTrades.length} trades, P&L $${pnl.toFixed(2)}`} />
                         </div>
                     );
                  })}
@@ -447,14 +446,14 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
         </div>
 
         {/* ROW 5: MAE/MFE & STRATEGY */}
-        <div className="lg:col-span-3 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-3 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
            <PanelHeader title="MAE / MFE Scatter Plot" tooltip="Maximum Adverse Excursion / Maximum Favorable Excursion data points are required." />
            <div className="flex-1 min-h-[260px] mt-2 flex flex-col items-center justify-center">
              <InsufficientData message="No MAE/MFE data available in current trades." />
            </div>
         </div>
 
-        <div className="lg:col-span-3 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-3 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
            <PanelHeader title="Strategy Attribution Chart" />
            <div className="flex-1 min-h-[260px] mt-2 flex flex-col justify-center">
              {strategyData.length > 0 ? (
@@ -462,11 +461,11 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
                  {strategyData.map(s => (
                    <div key={s.name} className="flex flex-col gap-1">
                      <div className="flex justify-between items-center text-xs font-bold">
-                       <span className="text-slate-300">{s.name} ({s.count})</span>
-                       <span className={s.pnl >= 0 ? 'text-[#00FF88]' : 'text-[#FF4560]'}>{s.pnl > 0 ? '+' : ''}${s.pnl.toFixed(2)}</span>
+                       <span className="text-slate-700 dark:text-slate-300">{s.name} ({s.count})</span>
+                       <span className={s.pnl >= 0 ? 'text-emerald-600 dark:text-[#00FF88]' : 'text-rose-600 dark:text-[#FF4560]'}>{s.pnl > 0 ? '+' : ''}${s.pnl.toFixed(2)}</span>
                      </div>
-                     <div className="h-2 w-full bg-[#1E2A45] rounded-full overflow-hidden flex items-center">
-                       <div className="h-full rounded-full" style={{ width: '100%', backgroundColor: s.pnl >= 0 ? '#00FF88' : '#FF4560' }} />
+                     <div className="h-2 w-full bg-slate-200 dark:bg-[#1E2A45] rounded-full overflow-hidden flex items-center">
+                       <div className="h-full rounded-full" style={{ width: '100%', backgroundColor: s.pnl >= 0 ? '#10B981' : '#EF4444' }} />
                      </div>
                    </div>
                  ))}
@@ -476,20 +475,20 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
         </div>
 
         {/* ROW 6: MONTE CARLO & INSTRUMENT PERFORMANCE */}
-        <div className="lg:col-span-4 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative">
+        <div className="lg:col-span-4 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative shadow-xs dark:shadow-none">
            <PanelHeader title="Monte Carlo Simulation (1000 runs)" />
            <div className="flex-1 min-h-[260px] mt-2 flex flex-col">
              {monteCarloData.length > 0 ? (
                <ResponsiveContainer width="100%" height="100%">
                  <AreaChart data={monteCarloData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                   <CartesianGrid strokeDasharray="3 3" stroke="#1E2A45" vertical={false} />
-                   <XAxis dataKey="t" stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                   <YAxis stroke="#8899BB" fontSize={10} tickLine={false} axisLine={false} />
-                   <RechartsTooltip contentStyle={{ backgroundColor: '#0A0E1A', borderColor: '#1E2A45', borderRadius: '8px' }} />
-                   <Area type="monotone" dataKey="p95" stroke="none" fill="#00FF88" fillOpacity={0.1} />
-                   <Area type="monotone" dataKey="p75" stroke="none" fill="#00FF88" fillOpacity={0.2} />
+                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid, #1E2A45)" vertical={false} />
+                   <XAxis dataKey="t" stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                   <YAxis stroke="var(--chart-axis, #8899BB)" fontSize={10} tickLine={false} axisLine={false} />
+                   <RechartsTooltip contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg, #0A0E1A)', borderColor: 'var(--chart-tooltip-border, #1E2A45)', borderRadius: '8px', color: 'var(--chart-tooltip-text, #fff)' }} />
+                   <Area type="monotone" dataKey="p95" stroke="none" fill="#10B981" fillOpacity={0.1} />
+                   <Area type="monotone" dataKey="p75" stroke="none" fill="#10B981" fillOpacity={0.2} />
                    <Area type="monotone" dataKey="p25" stroke="none" fill="#FFB700" fillOpacity={0.2} />
-                   <Area type="monotone" dataKey="p5" stroke="none" fill="#FF4560" fillOpacity={0.2} />
+                   <Area type="monotone" dataKey="p5" stroke="none" fill="#EF4444" fillOpacity={0.2} />
                    <Line type="monotone" dataKey="p50" stroke="#00D4FF" strokeWidth={2} dot={false} />
                  </AreaChart>
                </ResponsiveContainer>
@@ -497,12 +496,12 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
            </div>
         </div>
         
-        <div className="lg:col-span-2 rounded-xl bg-[#0F1422] border border-[#1E2A45] p-4 flex flex-col relative overflow-auto">
+        <div className="lg:col-span-2 rounded-xl bg-white dark:bg-[#0F1422] border border-slate-200 dark:border-[#1E2A45] p-4 flex flex-col relative overflow-auto shadow-xs dark:shadow-none">
            <PanelHeader title="Instrument Performance" tooltip="Click a row to cross-filter the dashboard by this instrument." />
            <div className="flex-1 mt-2 text-xs">
              <table className="w-full text-left border-collapse">
                <thead>
-                 <tr className="text-[10px] text-slate-500 uppercase tracking-wider border-b border-[#1E2A45]">
+                 <tr className="text-[10px] text-slate-500 uppercase tracking-wider border-b border-slate-200 dark:border-[#1E2A45]">
                    <th className="py-2">Market</th>
                    <th className="py-2">Trades</th>
                    <th className="py-2">Win %</th>
@@ -514,19 +513,19 @@ export const AdvancedDashboard: React.FC<{ trades: Trade[]; kpis: any; onToggleM
                    <tr 
                      key={`adv-inst-${d.pair}-${idx}`} 
                      onClick={() => setCrossFilterMarket(d.pair)}
-                     className="border-b border-[#1E2A45]/50 hover:bg-[#1E2A45]/30 cursor-pointer group transition-colors"
+                     className="border-b border-slate-100 dark:border-[#1E2A45]/50 hover:bg-slate-50 dark:hover:bg-[#1E2A45]/30 cursor-pointer group transition-colors"
                      role="button"
                      tabIndex={0}
                      onKeyDown={(e) => { if(e.key === 'Enter') setCrossFilterMarket(d.pair); }}
                      aria-label={`Filter dashboard by ${d.pair}`}
                    >
-                     <td className="py-2 font-bold text-white flex items-center gap-1 group-hover:text-[#00D4FF] transition-colors">
+                     <td className="py-2 font-bold text-slate-900 dark:text-white flex items-center gap-1 group-hover:text-[var(--accent)] transition-colors">
                         <Filter className="w-3 h-3 opacity-0 group-hover:opacity-100" />
                         {d.pair}
                      </td>
-                     <td className="py-2 text-slate-400">{d.count}</td>
-                     <td className="py-2 text-slate-400">{d.wr.toFixed(0)}%</td>
-                     <td className={`py-2 text-right font-bold ${d.pnl >= 0 ? 'text-[#00FF88]' : 'text-[#FF4560]'}`}>
+                     <td className="py-2 text-slate-500 dark:text-slate-400">{d.count}</td>
+                     <td className="py-2 text-slate-500 dark:text-slate-400">{d.wr.toFixed(0)}%</td>
+                     <td className={`py-2 text-right font-bold ${d.pnl >= 0 ? 'text-emerald-600 dark:text-[#00FF88]' : 'text-rose-600 dark:text-[#FF4560]'}`}>
                        ${d.pnl.toFixed(2)}
                      </td>
                    </tr>

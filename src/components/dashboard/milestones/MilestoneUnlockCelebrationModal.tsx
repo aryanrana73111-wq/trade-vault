@@ -173,7 +173,7 @@ export function MilestoneUnlockCelebrationModal({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="New Analytics Unlocked"
@@ -186,11 +186,11 @@ export function MilestoneUnlockCelebrationModal({
 
       {/* Main Modal Card Container (div:nth-of-type(1)) */}
       <div 
-        className="relative z-20 w-full max-w-md max-h-[calc(100dvh-2rem)] sm:max-h-[88vh] bg-slate-900 border border-amber-500/40 rounded-2xl sm:rounded-3xl shadow-2xl shadow-amber-950/60 p-4 sm:p-6 text-center flex flex-col justify-between overflow-hidden my-auto animate-in zoom-in-95 duration-200 box-border"
+        className="relative z-20 w-full max-w-md max-h-[calc(100dvh-2rem)] sm:max-h-[88vh] bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/40 rounded-2xl sm:rounded-3xl shadow-2xl shadow-slate-900/20 dark:shadow-amber-950/60 p-4 sm:p-6 text-center flex flex-col justify-between overflow-hidden my-auto animate-in zoom-in-95 duration-200 box-border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Child 1: Top Sound Toggle & Close Header */}
-        <div className="flex items-center justify-between text-xs text-slate-400 shrink-0 pb-1">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 shrink-0 pb-1">
           <button
             type="button"
             onClick={() => {
@@ -199,17 +199,17 @@ export function MilestoneUnlockCelebrationModal({
               setCelebrationSoundEnabled(next);
               if (next) playTradeSaveChime();
             }}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800/80 hover:bg-slate-800 text-[11px] border border-slate-700/60 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-800 text-[11px] border border-slate-200 dark:border-slate-700/60 transition-colors cursor-pointer"
           >
             {soundEnabled ? (
               <>
-                <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-slate-300">Sound: <strong className="text-amber-400 font-semibold">ON</strong></span>
+                <Volume2 className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                <span className="text-slate-700 dark:text-slate-300">Sound: <strong className="text-amber-600 dark:text-amber-400 font-semibold">ON</strong></span>
               </>
             ) : (
               <>
                 <VolumeX className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-slate-400">Sound: <strong className="text-slate-500 font-semibold">OFF</strong></span>
+                <span className="text-slate-500 dark:text-slate-400">Sound: <strong className="text-slate-600 dark:text-slate-500 font-semibold">OFF</strong></span>
               </>
             )}
           </button>
@@ -218,7 +218,7 @@ export function MilestoneUnlockCelebrationModal({
             type="button"
             onClick={handleDismiss}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -236,34 +236,34 @@ export function MilestoneUnlockCelebrationModal({
 
           {/* Child 3: Milestone Title & Copy */}
           <div className="space-y-1">
-            <span className="text-[10px] sm:text-xs uppercase tracking-widest font-extrabold text-amber-400 block">
+            <span className="text-[10px] sm:text-xs uppercase tracking-widest font-extrabold text-amber-600 dark:text-amber-400 block">
               Milestone #{feature.index} Reached
             </span>
-            <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-snug">
-              🎉 NEW ANALYTICS UNLOCKED
+            <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight leading-snug">
+              NEW ANALYTICS UNLOCKED
             </h3>
-            <p className="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5">
+            <p className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
               &ldquo;{feature.name}&rdquo;
             </p>
-            <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed px-2">
-              You&apos;ve completed <strong className="text-amber-400">{tradeCount} qualifying trades</strong>. Your new analytics tool is now available.
+            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 leading-relaxed px-2">
+              You&apos;ve completed <strong className="text-amber-600 dark:text-amber-400">{tradeCount} qualifying trades</strong>. Your new analytics tool is now available.
             </p>
           </div>
 
           {/* Child 4: Feature Preview Card */}
-          <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-800/80 border border-slate-700/80 text-left space-y-1 shadow-inner">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+          <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-left space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
               <Unlock className="w-3.5 h-3.5 shrink-0" />
               <span>Unlocked Feature #{feature.index}</span>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
               {feature.description}
             </p>
           </div>
         </div>
 
         {/* Child 5: Buttons Container (Fixed inside card, 100% contained, no laptop overflow) */}
-        <div className="shrink-0 pt-3 border-t border-slate-800/80 mt-2 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="shrink-0 pt-3 border-t border-slate-200 dark:border-slate-800/80 mt-2 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {/* Button 1: Explore Now */}
           <Button
             type="button"
@@ -278,7 +278,7 @@ export function MilestoneUnlockCelebrationModal({
           <button
             type="button"
             onClick={handleDismiss}
-            className="w-full border border-slate-700/90 hover:border-slate-600 bg-slate-800/70 hover:bg-slate-800 text-slate-200 font-semibold py-2.5 px-4 rounded-xl min-h-[40px] sm:min-h-[42px] flex items-center justify-center cursor-pointer text-xs sm:text-sm transition-colors shadow-2xs active:scale-[0.98]"
+            className="w-full border border-slate-200 dark:border-slate-700/90 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-100 dark:bg-slate-800/70 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold py-2.5 px-4 rounded-xl min-h-[40px] sm:min-h-[42px] flex items-center justify-center cursor-pointer text-xs sm:text-sm transition-colors shadow-2xs active:scale-[0.98]"
           >
             Continue
           </button>

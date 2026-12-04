@@ -171,13 +171,48 @@ export function CompetitionResponsiveCharts({
   const startingCapital = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
   const memberColors = ['#3b82f6', '#22c55e', '#f59e0b', '#ec4899', '#a855f7', '#14b8a6', '#f97316', '#6366f1'];
 
-  // Apply Time Range filter safely without synthesizing data
+  // Apply Time Range & Closed-Eligibility filter safely without synthesizing data
   const filteredTrades = useMemo(() => {
-    if (timeRangeFilter === 'ALL') return trades;
+    const eligibleClosed = (trades || []).filter((t) => {
+      if (!t) return false;
+      const anyT = t as any;
+      if (
+        anyT.isDeleted === true ||
+        (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)
+      ) {
+        return false;
+      }
+      const tCompId = anyT.competitionId || t.arenaId;
+      if (tCompId && arena.id && tCompId !== arena.id) return false;
+      const statusStr = String(t.status || 'Normal').toLowerCase();
+      const resultStr = String(t.result || '').toUpperCase();
+      if (
+        statusStr === 'deleted' ||
+        statusStr === 'invalidated' ||
+        statusStr === 'disputed' ||
+        statusStr === 'needs review' ||
+        statusStr === 'rejected' ||
+        statusStr === 'cancelled' ||
+        statusStr === 'canceled' ||
+        statusStr === 'draft' ||
+        statusStr === 'open' ||
+        resultStr === 'DELETED' ||
+        resultStr === 'PENDING'
+      ) {
+        return false;
+      }
+      const rawPnl =
+        anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+          ? anyT.realizedNetPnl
+          : t.pnl;
+      return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
+    });
+
+    if (timeRangeFilter === 'ALL') return eligibleClosed;
     const now = Date.now();
     const cutoff = timeRangeFilter === '7D' ? now - 7 * 86400000 : now - 30 * 86400000;
-    return trades.filter((t) => (t.date || t.createdAt || 0) >= cutoff);
-  }, [trades, timeRangeFilter]);
+    return eligibleClosed.filter((t) => (t.date || t.createdAt || 0) >= cutoff);
+  }, [trades, arena.id, timeRangeFilter]);
 
   // Equity Curve data (Starting Capital + cumulative P&L)
   const equityCurveData = useMemo(() => {
@@ -258,11 +293,24 @@ export function CompetitionResponsiveCharts({
     return points;
   }, [filteredTrades, members]);
 
-  // Drawdown data (% of Starting Capital accurately computed)
+  // Drawdown data (% of Starting Capital accurately computed directly from filteredTrades)
   const drawdownData = useMemo(() => {
     if (filteredTrades.length === 0) return [];
     return members.map((m) => {
-      const ddAmt = Math.abs(m.stats?.maxDrawdown || 0);
+      const mTrades = filteredTrades
+        .filter((t) => t.userId === m.userId)
+        .sort((a, b) => (a.date || a.createdAt || 0) - (b.date || b.createdAt || 0));
+      let running = 0;
+      let peak = 0;
+      let maxDd = 0;
+      for (const t of mTrades) {
+        const pnl = Number((t as any).realizedNetPnl ?? t.pnl ?? 0);
+        running += pnl;
+        if (running > peak) peak = running;
+        const dd = peak - running;
+        if (dd > maxDd) maxDd = dd;
+      }
+      const ddAmt = Number(maxDd.toFixed(2));
       const ddPct = startingCapital > 0 ? Number(((ddAmt / startingCapital) * 100).toFixed(2)) : 0;
       return {
         name: m.displayName || m.userId.slice(0, 6),
@@ -270,7 +318,7 @@ export function CompetitionResponsiveCharts({
         drawdownAmount: ddAmt
       };
     });
-  }, [filteredTrades.length, members, startingCapital]);
+  }, [filteredTrades, members, startingCapital]);
 
   // Daily Performance
   const dailyData = useMemo(() => {
@@ -317,16 +365,21 @@ export function CompetitionResponsiveCharts({
     }));
   }, [filteredTrades]);
 
-  // Trade Distribution (Wins vs Losses per member)
+  // Trade Distribution (Wins vs Losses per member computed directly from filteredTrades)
   const tradeDistData = useMemo(() => {
     if (filteredTrades.length === 0) return [];
-    return members.map((m) => ({
-      name: m.displayName || m.userId.slice(0, 6),
-      wins: m.stats?.winCount || 0,
-      losses: m.stats?.lossCount || 0,
-      total: m.stats?.tradeCount || 0
-    }));
-  }, [filteredTrades.length, members]);
+    return members.map((m) => {
+      const mTrades = filteredTrades.filter((t) => t.userId === m.userId);
+      const wins = mTrades.filter((t) => Number((t as any).realizedNetPnl ?? t.pnl ?? 0) > 0).length;
+      const losses = mTrades.filter((t) => Number((t as any).realizedNetPnl ?? t.pnl ?? 0) < 0).length;
+      return {
+        name: m.displayName || m.userId.slice(0, 6),
+        wins,
+        losses,
+        total: mTrades.length
+      };
+    });
+  }, [filteredTrades, members]);
 
   const currentView = PERFORMANCE_SUB_VIEWS.find((v) => v.slug === selectedSlug) || PERFORMANCE_SUB_VIEWS[0];
 

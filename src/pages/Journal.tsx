@@ -316,7 +316,7 @@ export default function Journal() {
                 onClick={() => navigate('/add')}
                 className="h-9 px-3 gap-1.5 text-xs whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> <span>Log Trade</span>
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> <span>Add Trade</span>
               </Button>
 
               {trades.length > 0 && (
@@ -631,10 +631,10 @@ export default function Journal() {
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">Your Trade Journal is Empty</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-5">
-                No trades have been recorded yet in this dashboard. Log your trades to track performance, win rate, and execution habits.
+                No trades have been recorded yet in this dashboard. Add your trades to track performance, win rate, and execution habits.
               </p>
               <Button onClick={() => navigate('/add')} className="gap-2">
-                <Plus className="w-4 h-4" /> Log Your First Trade
+                <Plus className="w-4 h-4" /> Add Your First Trade
               </Button>
             </PremiumCard>
           </motion.div>

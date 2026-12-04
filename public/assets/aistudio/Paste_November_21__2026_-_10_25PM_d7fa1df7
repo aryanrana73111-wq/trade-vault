@@ -1,0 +1,1260 @@
+# TRADEVAULT — INVESTMENT CENTER COMPLETE REBUILD
+## REAL-TIME WEBSOCKET MARKET DATA + REAL COMPANY LOGOS + PREMIUM UI/UX REDESIGN + LIVE PRICE MOVEMENTS
+
+Act as a Principal FinTech Software Architect, Senior Market Data Engineer, React Performance Engineer, and Award-Winning Investment Platform UI/UX Designer with 15+ years of experience.
+
+You are working on my existing TradeVault application.
+
+The current Investment Center has serious problems:
+
+1. Market data is not reliably real.
+2. Bitcoin and Ethereum prices do not update continuously.
+3. The application displays static prices instead of actual market ticks.
+4. Company logos are missing for many stocks.
+5. Some assets do not have verified company metadata.
+6. The current Investment Center interface is not professionally organized.
+7. Market information is not visually easy to understand.
+8. Live, delayed, and unavailable data are not clearly differentiated.
+
+I want you to completely audit and rebuild the Investment Center.
+
+**Do not create another demo dashboard. I want actual connected market data, reliable price updates, genuine asset logos, and a premium responsive interface.**
+
+This update covers only the existing Investment Center and its required data services.
+
+Do not unnecessarily redesign other TradeVault sections.
+
+Do not invent market prices, company logos, market movements, or provider connection statuses.
+
+---
+
+# PART 1 — FIRST AUDIT THE EXISTING INVESTMENT CENTER
+
+Before changing the code, inspect:
+
+1. Current Investment Center route.
+2. Existing component architecture.
+3. Existing market API integrations.
+4. Existing stock symbol lists.
+5. Existing crypto data integration.
+6. Current BTC and ETH quote logic.
+7. Existing WebSocket connections.
+8. Current REST polling.
+9. API response caching.
+10. React state update mechanism.
+11. Price formatting logic.
+12. Percentage change calculation.
+13. Historical chart data.
+14. Company logo mapping.
+15. Logo image loading errors.
+16. Asset metadata.
+17. Search functionality.
+18. Top Movers calculations.
+19. Recently Viewed.
+20. Trending.
+21. Provider error handling.
+22. API authentication and keys.
+
+Find the actual reason live prices are not changing.
+
+Do not assume that adding a setInterval will fix it.
+
+Do not generate random price updates.
+
+Do not animate numbers artificially.
+
+Do not replace static prices with other static prices.
+
+First identify the real data source and its update mechanism.
+
+Produce an internal implementation plan before modifying the project.
+
+---
+
+# PART 2 — REAL MARKET DATA REQUIREMENT
+
+My primary requirement is real market data.
+
+The application must use an authenticated, authorized, supported provider for actual prices.
+
+Support these asset categories according to provider coverage:
+
+1. Indian Stocks.
+2. US Stocks.
+3. Global Stocks.
+4. Forex Pairs.
+5. Gold.
+6. Silver.
+7. Platinum.
+8. Palladium.
+9. Bitcoin.
+10. Ethereum.
+11. Dogecoin.
+12. Litecoin.
+13. Other supported Cryptocurrencies.
+14. ETFs.
+15. Supported Mutual Funds and NAV data.
+
+Do not assume one provider covers every instrument with real-time permissions.
+
+## Data source architecture
+
+Build a provider-independent market data service.
+
+Suggested architecture:
+
+```text
+src/
+  investment/
+    api/
+    components/
+    hooks/
+    pages/
+    services/
+    stores/
+    types/
+    utils/
+
+backend/
+  market-data/
+    providers/
+    websocket/
+    subscriptions/
+    normalization/
+    caching/
+    validation/
+```
+
+Adapt this architecture to the current project.
+
+## Providers to evaluate
+
+### A. Cryptocurrency
+
+Evaluate:
+- Twelve Data WebSocket.
+- CoinGecko WebSocket.
+- Authorized exchange market-data WebSocket feeds.
+
+Requirements:
+- Actual trade or quote events.
+- Continuous price updates.
+- BTC/USD.
+- ETH/USD.
+- DOGE/USD where supported.
+- LTC/USD where supported.
+- Additional supported trading pairs.
+
+Use aggregated global prices when the user wants one representative asset price.
+
+Use exchange-specific feeds when the user selects a specific exchange.
+
+Clearly identify the pricing source.
+
+### B. Indian Stocks
+
+Evaluate:
+- Upstox Market Data Feed V3.
+- Other appropriately licensed Indian market data providers.
+
+Requirements:
+- NSE symbols.
+- BSE symbols.
+- Actual instrument identifiers.
+- Live quote feed where entitled.
+- Historical candles.
+- Price timestamps.
+- Exchange market status.
+
+Use the correct instrument key and authenticated access mechanism.
+
+Decode the provider's actual message format, including Protobuf when required.
+
+Do not use guessed stock symbols or exchange identifiers.
+
+### C. US and Global Stocks
+
+Evaluate:
+- Twelve Data.
+- Other licensed real-time market-data providers.
+
+Validate:
+- Exchange coverage.
+- Real-time or delayed status.
+- Subscription plan.
+- Market data redistribution permissions.
+- Historical coverage.
+- Company metadata.
+
+### D. Forex and Metals
+
+Use supported quote streams or actual market-data APIs.
+
+Show:
+- Currency pair or instrument.
+- Bid and ask if available.
+- Last price.
+- Change.
+- Timestamp.
+- Provider.
+
+Do not treat indicative exchange rates as executable quotes.
+
+### E. Mutual Funds
+
+Use verified mutual fund NAV data.
+
+Display:
+- Fund name.
+- Latest NAV.
+- NAV date.
+- Provider/source.
+- Historical performance.
+
+Never make mutual fund NAV artificially fluctuate every second.
+
+It is daily-published information, not a 24/7 ticker.
+
+---
+
+# PART 3 — BTC AND ETH MUST UPDATE CONTINUOUSLY
+
+This is a top priority.
+
+Bitcoin and Ethereum trade continuously throughout the week.
+
+Their prices must update using real market events, including weekends.
+
+## Required behavior
+
+When a BTC or ETH price update is received:
+
+1. Validate the market-data message.
+2. Identify the instrument.
+3. Validate the provider timestamp.
+4. Reject duplicate or out-of-order ticks.
+5. Update the stored latest quote.
+6. Recalculate displayed price change where necessary.
+7. Update the UI immediately.
+8. Record the time of the latest valid tick.
+9. Flash the price card subtly based on the actual price movement.
+
+For an upward tick:
+- Use a subtle green highlight.
+
+For a downward tick:
+- Use a subtle red highlight.
+
+For an unchanged or invalid tick:
+- Do not produce a fake movement animation.
+
+## Important
+
+Do not update the BTC and ETH values through randomly generated increments.
+
+Do not use:
+
+```ts
+price = price + Math.random() * 10;
+```
+
+Never do this.
+
+The displayed price must only change after receiving a genuine validated provider update.
+
+## WebSocket connection management
+
+Implement:
+
+- Initial connection.
+- Authentication.
+- Subscription acknowledgment.
+- Instrument subscription.
+- Heartbeat handling.
+- Connection monitoring.
+- Automatic reconnection.
+- Exponential backoff.
+- Subscription restoration.
+- Duplicate message detection.
+- Stale data detection.
+- Disconnect status.
+- Provider error handling.
+
+Do not open a new WebSocket connection for every individual price card.
+
+Use a shared connection manager.
+
+Subscribe only to the instruments required by the current page and active watchlists.
+
+Unsubscribe from instruments that are no longer needed, respecting provider limits.
+
+---
+
+# PART 4 — MARKET DATA STATUS SYSTEM
+
+Every price must have a trustworthy status.
+
+Use these statuses:
+
+- LIVE.
+- DELAYED.
+- END OF DAY.
+- STALE.
+- UNAVAILABLE.
+
+Suggested structure:
+
+```ts
+export type MarketDataStatus =
+  | "live"
+  | "delayed"
+  | "eod"
+  | "stale"
+  | "unavailable";
+
+export interface LiveMarketQuote {
+  instrumentId: string;
+  symbol: string;
+  name: string;
+
+  price: number | null;
+  currency: string;
+
+  change: number | null;
+  changePercent: number | null;
+
+  previousClose: number | null;
+
+  provider: string;
+  exchange?: string | null;
+
+  status: MarketDataStatus;
+
+  providerTimestamp: number | null;
+  receivedAt: number | null;
+}
+```
+
+## Status logic
+
+LIVE:
+A valid real-time feed is connected and the latest tick is within the instrument-specific freshness threshold.
+
+DELAYED:
+The provider explicitly supplies delayed data or the subscription does not include real-time entitlement.
+
+END OF DAY:
+Use for daily NAV and other published daily data.
+
+STALE:
+The previously valid quote is older than its configured freshness threshold.
+
+UNAVAILABLE:
+No valid current data can be retrieved.
+
+Do not infer that data is LIVE simply because the WebSocket is connected.
+
+A connected WebSocket without current instrument updates must not automatically be considered a fresh market quote.
+
+Display:
+- Provider.
+- Last update time.
+- Delay information where applicable.
+- Feed status.
+
+---
+
+# PART 5 — BACKEND WEBSOCKET SERVICE
+
+Keep provider credentials on the backend.
+
+Do not place secret API keys in:
+- React components.
+- Vite environment variables exposed to the browser.
+- Public Firestore documents.
+- Frontend WebSocket URLs.
+- Browser logs.
+
+Use the existing backend if it can support the required functionality.
+
+If it cannot support persistent WebSocket connections, implement a dedicated service using suitable infrastructure, such as a WebSocket-capable Node.js service on Cloud Run or another compatible host.
+
+Do not pretend a Firebase callable function is automatically a persistent streaming server.
+
+## Provider interface
+
+Create a common provider interface:
+
+```ts
+export interface MarketDataProvider {
+  connect(): Promise<void>;
+
+  subscribe(
+    symbols: string[]
+  ): Promise<void>;
+
+  unsubscribe(
+    symbols: string[]
+  ): Promise<void>;
+
+  disconnect(): Promise<void>;
+
+  onQuote(
+    callback: (quote: LiveMarketQuote) => void
+  ): void;
+
+  onStatus(
+    callback: (status: string) => void
+  ): void;
+}
+```
+
+Implement different adapters:
+
+```text
+providers/
+  crypto-provider.ts
+  upstox-provider.ts
+  twelve-data-provider.ts
+  fallback-provider.ts
+```
+
+Use only adapters that have valid credentials and permission.
+
+The fallback adapter must never manufacture data.
+
+## Server-side price broadcast
+
+The backend should normalize provider messages and broadcast a common quote format to authenticated TradeVault clients.
+
+Example:
+
+```ts
+const normalizedQuote: LiveMarketQuote = {
+  instrumentId: instrument.id,
+  symbol: providerMessage.symbol,
+  name: instrument.name,
+
+  price: providerMessage.price,
+  currency: instrument.currency,
+
+  change: calculatedChange,
+  changePercent: calculatedChangePercent,
+
+  previousClose: providerMessage.previousClose,
+
+  provider: provider.name,
+  exchange: instrument.exchange,
+
+  status: "live",
+
+  providerTimestamp: providerMessage.timestamp,
+  receivedAt: Date.now(),
+};
+```
+
+Only set status to live after validating the provider's actual real-time entitlement and timestamp.
+
+Do not hardcode `status: "live"` for every provider response.
+
+---
+
+# PART 6 — FRONTEND REAL-TIME QUOTE HOOK
+
+Create a reusable frontend hook.
+
+It must connect to the authenticated TradeVault backend stream, not directly expose third-party API credentials.
+
+Example:
+
+```tsx
+import { useEffect, useState } from "react";
+
+export function useLiveQuoteStream(
+  streamUrl: string,
+  symbols: string[]
+) {
+  const [quotes, setQuotes] = useState<
+    Record<string, LiveMarketQuote>
+  >({});
+
+  const [status, setStatus] = useState<
+    "connecting" | "connected" | "reconnecting" | "disconnected"
+  >("connecting");
+
+  useEffect(() => {
+    if (!symbols.length) return;
+
+    const ws = new WebSocket(streamUrl);
+
+    ws.onopen = () => {
+      setStatus("connected");
+
+      ws.send(JSON.stringify({
+        type: "subscribe",
+        symbols,
+      }));
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+
+        if (message.type !== "quote") return;
+
+        const quote = message.data as LiveMarketQuote;
+
+        if (
+          !quote ||
+          !quote.symbol ||
+          !Number.isFinite(quote.price) ||
+          quote.price === null ||
+          quote.price <= 0
+        ) {
+          return;
+        }
+
+        setQuotes(previous => {
+          const oldQuote = previous[quote.symbol];
+
+          if (
+            oldQuote?.providerTimestamp !== null &&
+            oldQuote?.providerTimestamp !== undefined &&
+            quote.providerTimestamp !== null &&
+            quote.providerTimestamp < oldQuote.providerTimestamp
+          ) {
+            return previous;
+          }
+
+          return {
+            ...previous,
+            [quote.symbol]: quote,
+          };
+        });
+      } catch (error) {
+        console.error("Invalid quote message", error);
+      }
+    };
+
+    ws.onerror = () => {
+      setStatus("reconnecting");
+    };
+
+    ws.onclose = () => {
+      setStatus("disconnected");
+    };
+
+    return () => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "unsubscribe",
+          symbols,
+        }));
+      }
+
+      ws.close();
+    };
+  }, [streamUrl, symbols.join("|")]);
+
+  return {
+    quotes,
+    connectionStatus: status,
+  };
+}
+```
+
+This is a client-side integration reference.
+
+Complete the production implementation with:
+- Exponential retry.
+- Reconnection.
+- Subscription restoration.
+- Authentication.
+- Cleanup.
+- Provider status propagation.
+- Stale quote detection.
+- Multiple component subscription management.
+
+Do not open duplicate connections unnecessarily.
+
+---
+
+# PART 7 — LIVE PRICE CARD DESIGN
+
+Create a premium live price card component.
+
+It should show:
+
+- Company or asset logo.
+- Asset name.
+- Ticker.
+- Latest price.
+- Daily change.
+- Percentage change.
+- LIVE/DELAYED/EOD status.
+- Last update indicator.
+
+When a new valid tick arrives:
+
+- Compare old price and new price.
+- Apply temporary green flash for an increase.
+- Apply temporary red flash for a decrease.
+- Update the numerical value.
+- Remove the flash after a short period.
+- Do not change card size.
+- Do not animate the number independently of the data.
+
+Example CSS:
+
+```css
+.market-price {
+  font-variant-numeric: tabular-nums;
+  transition: color 160ms ease;
+}
+
+.market-price.tick-up {
+  color: #22c55e;
+}
+
+.market-price.tick-down {
+  color: #ef4444;
+}
+
+.price-flash-up {
+  animation: priceUp 650ms ease;
+}
+
+.price-flash-down {
+  animation: priceDown 650ms ease;
+}
+
+@keyframes priceUp {
+  0% { background: rgba(34, 197, 94, 0.22); }
+  100% { background: transparent; }
+}
+
+@keyframes priceDown {
+  0% { background: rgba(239, 68, 68, 0.22); }
+  100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .price-flash-up,
+  .price-flash-down {
+    animation: none;
+  }
+}
+```
+
+The temporary color/flash must reflect actual provider tick direction only.
+
+---
+
+# PART 8 — REAL COMPANY LOGOS FOR STOCKS
+
+This is another top priority.
+
+Currently many stock cards do not show company logos.
+
+Fix the asset identity and logo mapping.
+
+## A. Logo coverage
+
+Support logos for all stock symbols actually supported and displayed by the connected providers.
+
+At minimum cover:
+
+- Supported NSE stocks.
+- Supported BSE stocks.
+- Supported NASDAQ stocks.
+- Supported NYSE stocks.
+- Other connected exchanges.
+
+Also support available logos for:
+
+- ETFs.
+- Mutual fund AMCs and schemes.
+- Cryptocurrencies.
+- Forex instruments where useful.
+
+## B. Correct company mapping
+
+Do not match logos using company-name substring matching alone.
+
+Use a stable asset identity.
+
+Recommended fields:
+
+```ts
+export interface AssetIdentity {
+  assetId: string;
+  symbol: string;
+  companyName: string;
+
+  assetClass: string;
+  exchange?: string | null;
+  micCode?: string | null;
+  isin?: string | null;
+
+  currency: string;
+
+  logoUrl?: string | null;
+  logoSource?: string | null;
+  logoVerified: boolean;
+}
+```
+
+Match the correct asset using supported identifiers such as:
+- Exchange.
+- Ticker.
+- Provider symbol.
+- ISIN where available.
+- Provider instrument ID.
+
+This prevents the wrong company's logo appearing beside a stock.
+
+## C. Logo providers to evaluate
+
+Evaluate:
+- Twelve Data company logo endpoint.
+- Financial Modeling Prep stock logo metadata.
+- Other verified commercial logo metadata providers.
+
+Check the user's plan and image licensing rights.
+
+Do not scrape random logos from search results.
+
+## D. Logo caching
+
+Implement a shared asset-logo service.
+
+Requirements:
+1. Retrieve logo metadata.
+2. Validate company-to-symbol mapping.
+3. Cache valid mappings.
+4. Avoid fetching the same logo repeatedly.
+5. Handle broken images.
+6. Use a fallback icon.
+7. Show company initials when a valid logo is unavailable.
+
+Do not show:
+- Wrong logo.
+- Random icon pretending to be a real logo.
+- Generic generated logo with a company name.
+
+## E. All stock cards
+
+Ensure logos are used consistently in:
+- Top Movers.
+- Recently Viewed.
+- Trending.
+- Most Active.
+- Indian Stocks.
+- US Stocks.
+- Stock Screener.
+- Search Results.
+- Watchlists.
+- Asset Details.
+- Stock Comparison.
+
+The logo should remain consistent across all screens for the same verified asset.
+
+---
+
+# PART 9 — COMPLETE INVESTMENT CENTER UI REDESIGN
+
+Redesign the existing Investment Center from scratch at the presentation/component level while preserving working functionality and data services.
+
+Do not create a confusing institutional terminal.
+
+I want a beautiful, premium, modern, beginner-friendly investment interface.
+
+Use:
+- Clean typography.
+- Deep navy and charcoal dark surfaces.
+- Minimal light surfaces.
+- Subtle coloured borders.
+- Premium striped card design used by TradeVault.
+- Restrained glow.
+- Clear visual hierarchy.
+- Responsive cards.
+- High-quality logos.
+
+Respect:
+- Light theme.
+- Dark theme.
+- System theme.
+- Global Accent Color.
+
+## A. Investment Center Overview
+
+At the top show:
+
+Investment Center
+
+Subtitle:
+"Discover markets, track assets, compare performance, and research opportunities."
+
+Add:
+
+1. Universal Search.
+2. Asset class selector.
+3. Market status.
+4. Data connection status.
+5. Watchlist shortcut.
+
+Below these, display:
+
+### Top Movers Today
+
+Include filters:
+- Gainers.
+- Losers.
+- Most Active.
+- Large Cap.
+- Mid Cap.
+- Small Cap.
+
+Use two-column cards on mobile when readable.
+
+Desktop should use a balanced three- or four-column grid.
+
+Each asset card:
+- Real logo.
+- Name.
+- Symbol.
+- Current price.
+- Absolute change.
+- Percentage change.
+- Data status.
+
+### Recently Viewed
+
+Show compact logo-based cards.
+
+### Trending Assets
+
+Display genuine trending assets using documented criteria.
+
+For example:
+- Actual trading volume.
+- Percentage movement.
+- Market activity.
+
+Do not invent trending rankings.
+
+### Main Asset Categories
+
+Create clear category cards:
+
+- Indian Stocks.
+- US Stocks.
+- Forex.
+- Gold & Metals.
+- Cryptocurrency.
+- Mutual Funds & SIP.
+
+---
+
+# PART 10 — ASSET DETAIL WORKSPACE
+
+When a user clicks any asset, open its own detail page.
+
+Suggested route:
+
+`/investment/asset/:assetId`
+
+Display:
+
+## Header
+- Verified asset logo.
+- Company/asset name.
+- Ticker.
+- Exchange or market.
+- Currency.
+- Data freshness.
+
+## Price section
+- Latest price.
+- Absolute daily change.
+- Daily percentage change.
+- Last tick time.
+- Live/delayed/EOD status.
+
+## Price chart
+- 1D.
+- 1W.
+- 1M.
+- 3M.
+- 6M.
+- 1Y.
+- 5Y where available.
+
+For 1D:
+- Use intraday chart data supported by the provider.
+
+For longer periods:
+- Use valid historical candles.
+
+Do not draw a fake chart from only the current price.
+
+## Other available information
+- Company overview.
+- Market capitalization.
+- Volume.
+- 52-week high/low.
+- Historical returns.
+- Relevant fundamentals.
+- News or events where available.
+
+Do not show unsupported fields as zero.
+
+Use "Unavailable" when data is missing.
+
+---
+
+# PART 11 — REAL-TIME MARKET HOURS AND DATA BEHAVIOR
+
+## Crypto
+
+BTC, ETH, DOGE, LTC, and other supported crypto assets:
+
+- Use 24/7 market streaming.
+- Continue updating on weekends.
+- Do not show stock-market-closed status.
+- Display the selected exchange or aggregation provider.
+- Show a disconnected or stale status if updates stop.
+
+## Indian stocks
+
+- Follow actual NSE/BSE market status.
+- Show the last valid traded price when market is closed.
+- Do not artificially change price after market close.
+- Resume live updates when the feed resumes.
+
+## US stocks
+
+- Follow the exchange's local trading hours.
+- Use correct US holidays.
+- Distinguish regular session, extended session, and closed state only where provider data supports it.
+
+## Forex and Metals
+
+- Follow the provider's trading calendar.
+- Show actual feed status.
+- Do not assume all products have identical hours.
+
+## Mutual Funds
+
+- Show NAV date and EOD status.
+- Never animate daily NAV as live intraday movement.
+
+---
+
+# PART 12 — MARKET MOVEMENT AND PRICE CHANGE CALCULATIONS
+
+Calculate price change using the provider's correct reference.
+
+For stock market daily change:
+
+```ts
+const change = currentPrice - previousClose;
+
+const changePercent =
+  previousClose > 0
+    ? (change / previousClose) * 100
+    : null;
+```
+
+For 24/7 cryptocurrencies:
+- Use the provider's documented 24-hour reference or rolling 24-hour change.
+- Do not mix UTC-day and rolling-24-hour calculations without labeling the method.
+
+For Forex:
+- Use the provider's relevant reference price and market convention.
+
+For mutual funds:
+- Compare latest NAV to the appropriate previous published NAV.
+
+Do not use one universal change calculation for all asset classes.
+
+Use decimal-safe arithmetic where appropriate.
+
+---
+
+# PART 13 — CONNECTION AND ERROR STATES
+
+The interface must clearly display:
+
+- Connecting.
+- Connected.
+- Live.
+- Delayed.
+- Stale.
+- Reconnecting.
+- Disconnected.
+- Authentication required.
+- Subscription limit reached.
+- Provider error.
+- Unavailable.
+
+When a WebSocket connection is lost:
+1. Show reconnecting status.
+2. Keep the last valid quote.
+3. Mark it stale after the configured threshold.
+4. Attempt reconnection.
+5. Restore subscriptions.
+6. Replace the value only when a valid new update arrives.
+
+Do not continue showing the last quote as live after the feed has stopped.
+
+Do not make fake increments to hide connection problems.
+
+---
+
+# PART 14 — LIVE DATA PROVIDER SETTINGS
+
+Create or extend the Investment Data Providers settings area.
+
+Allow authorized configuration of:
+- Crypto provider.
+- Indian stock provider.
+- US stock provider.
+- Global equities provider.
+- Forex provider.
+- Metals provider.
+- Logo metadata provider.
+- Mutual fund NAV source.
+
+For each provider display:
+
+- Provider name.
+- Supported instruments.
+- Authentication state.
+- Data plan.
+- Live/delayed capability.
+- Last successful request.
+- Connection health.
+- API usage where available.
+
+Do not show a provider as connected before a real authentication test.
+
+Keep API secrets in secure backend storage.
+
+If an API key or subscription is missing, show exactly what is required.
+
+Do not silently use mock data.
+
+---
+
+# PART 15 — PERFORMANCE AND DATA USAGE OPTIMIZATION
+
+Real-time data can generate many updates.
+
+Avoid excessive browser rendering and API usage.
+
+Implement:
+
+1. Shared provider connections.
+2. Batch subscriptions.
+3. Subscription reference counting.
+4. Efficient state updates.
+5. Data normalization.
+6. Appropriate quote caching.
+7. Historical data caching.
+8. Request deduplication.
+9. Stale quote detection.
+10. Automatic cleanup.
+11. Rate-limit controls.
+12. Reconnection handling.
+
+Only update components that depend on the changed instrument.
+
+Do not rerender the entire Investment Center on every single tick.
+
+Do not subscribe to thousands of symbols unnecessarily.
+
+Subscribe only to:
+- Visible assets.
+- Active asset details.
+- Current watchlist items.
+- Other specifically requested instruments.
+
+Respect provider subscription limits.
+
+---
+
+# PART 16 — SECURITY AND LICENSING
+
+- Keep API credentials server-side.
+- Use authenticated user subscriptions.
+- Validate symbol subscriptions.
+- Apply user-level request limits.
+- Prevent unauthorized provider access.
+- Prevent clients from selecting arbitrary expensive subscriptions.
+- Respect provider and exchange licensing.
+- Verify commercial display and redistribution permissions.
+
+Important:
+A developer API subscription does not automatically grant unlimited commercial redistribution rights.
+
+Verify data rights before showing market prices to all TradeVault users.
+
+Do not expose provider credentials through browser network requests.
+
+---
+
+# PART 17 — REQUIRED TESTING
+
+## Crypto real-time testing
+
+Test:
+- BTC updates.
+- ETH updates.
+- DOGE updates.
+- LTC updates.
+- Weekend updates.
+- Disconnection.
+- Reconnection.
+- Out-of-order tick rejection.
+- Duplicate tick rejection.
+- Stale status.
+- Subscription restoration.
+
+Verify that a new valid price changes the displayed value without page refresh.
+
+Do not test this using fake random price events.
+
+Use an authorized provider feed or an explicitly marked local test fixture that cannot be confused with production data.
+
+## Stock market testing
+
+Test:
+- NSE symbol quote.
+- BSE symbol quote where supported.
+- US symbol quote.
+- Closed market behavior.
+- Market holiday behavior.
+- Delayed feed status.
+- Missing stock metadata.
+
+## Logo testing
+
+Test:
+- Known Indian stock logo.
+- Known US stock logo.
+- Missing logo.
+- Invalid logo URL.
+- Same company listed on multiple exchanges.
+- Similar ticker symbols.
+- Correct fallback initials.
+
+The correct asset must always retain the correct logo.
+
+## UI testing
+
+Test:
+- Desktop.
+- Tablet.
+- Mobile.
+- Light theme.
+- Dark theme.
+- System theme.
+- Watchlist.
+- Search.
+- Asset details.
+- Top Movers.
+- Recently Viewed.
+- Trending.
+- Connection status.
+
+Viewport sizes:
+360px, 390px, 430px, 768px, 1024px, 1366px, and 1920px.
+
+---
+
+# PART 18 — FINAL ACCEPTANCE CRITERIA
+
+The update is complete only when:
+
+1. Static hardcoded market prices have been removed from production views.
+2. BTC has a genuine live data stream.
+3. ETH has a genuine live data stream.
+4. DOGE and LTC are connected where supported.
+5. New valid ticks update the screen without refresh.
+6. Weekend crypto updates work.
+7. Disconnected streams show a stale/disconnected status.
+8. Indian stock feeds use correct provider identifiers and entitlements.
+9. US stock feeds use valid provider coverage.
+10. Forex and metal quotes have correct source and timestamps.
+11. Mutual Fund NAV is correctly treated as daily data.
+12. Stock logos are mapped through verified asset identities.
+13. Missing logos use safe fallbacks.
+14. No mismatched logos appear.
+15. Asset search works.
+16. Recently Viewed works.
+17. Watchlists work.
+18. Top Movers use real provider data.
+19. Asset detail pages use actual historical data.
+20. Charts do not manufacture price movement.
+21. Provider failures are visible.
+22. Desktop and mobile interfaces are professional and responsive.
+23. Existing TradeVault features remain untouched.
+
+---
+
+# PART 19 — FINAL IMPLEMENTATION REPORT
+
+After completing the rebuild, produce a factual report.
+
+Include:
+
+1. Previous data problem identified.
+2. Hardcoded price sources removed.
+3. Real market providers configured.
+4. Provider authentication status.
+5. Live data status for BTC.
+6. Live data status for ETH.
+7. DOGE and LTC status.
+8. Indian stock coverage.
+9. US stock coverage.
+10. Forex coverage.
+11. Metals coverage.
+12. Logo coverage.
+13. Number of assets with verified logos.
+14. Number of assets with fallback logos.
+15. WebSocket connection status.
+16. Reconnection testing.
+17. Historical data coverage.
+18. Data licensing limitations.
+19. Mobile UI test results.
+20. Desktop UI test results.
+21. API keys or subscriptions still required.
+22. Remaining incomplete features.
+
+Use only these statuses:
+
+- Verified Live.
+- Verified Delayed.
+- End of Day.
+- Connected but not verified.
+- Authentication Required.
+- Subscription Required.
+- Unavailable.
+- Not Implemented.
+
+Never mark a market feed as live merely because the page displays a changing number.
+
+FINAL GOAL:
+
+Completely rebuild the TradeVault Investment Center into a premium, reliable financial-market interface.
+
+I want actual live BTC and ETH price fluctuations, genuine stock prices, verified company logos for all supported stocks, correct market timestamps, and a beautiful responsive interface.
+
+Every visible price must be traceable to a real provider.
+
+Every visible company logo must match the correct asset.
+
+When real data is not available, show the limitation honestly instead of displaying fake information.
+
+Do not touch unrelated TradeVault modules or existing user records.

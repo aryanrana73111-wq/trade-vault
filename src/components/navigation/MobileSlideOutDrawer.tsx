@@ -15,10 +15,12 @@ import {
   Settings, 
   User, 
   Users, 
-  Activity 
+  Activity,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSmartNavigation } from '@/contexts/NavigationHistoryContext';
+import { useNotifications } from '@/contexts/NotificationContext';
 
 interface NavigationItem {
   label: string;
@@ -31,6 +33,7 @@ interface NavigationItem {
 const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { label: 'All Features', path: '/features', icon: LayoutGrid },
+  { label: 'Investment Center', path: '/investment', icon: Sparkles },
   { label: 'Add Trade', path: '/add', icon: CirclePlus },
   { label: 'Journal', path: '/journal', icon: BookOpen },
   { label: 'Competition Arena', path: '/arena', icon: Swords },
@@ -53,6 +56,7 @@ export const MobileSlideOutDrawer: React.FC<MobileSlideOutDrawerProps> = ({ isOp
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAdmin } = useAuth();
+  const { unreadCount } = useNotifications();
   const { registerOverlay } = useSmartNavigation();
   const isOwnerAdmin = isAdmin || user?.email?.toLowerCase() === 'aryanrana73111@gmail.com';
 
@@ -164,7 +168,13 @@ export const MobileSlideOutDrawer: React.FC<MobileSlideOutDrawerProps> = ({ isOp
                 className={`sidebar-item ${isCurrentActive ? 'active' : ''}`}
               >
                 <Icon size={21} strokeWidth={1.8} className="shrink-0" />
-                <span>{item.label}</span>
+                <span className="flex-1">{item.label}</span>
+                {item.path === '/settings' && unreadCount > 0 && (
+                  <span
+                    className="w-[9px] h-[9px] rounded-full bg-[#ef4444] shrink-0"
+                    aria-label={`${unreadCount} unread notifications`}
+                  />
+                )}
               </NavLink>
             );
           })}

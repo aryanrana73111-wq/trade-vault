@@ -63,8 +63,11 @@ const RiskCalculator = safeLazy(() => import('@/pages/RiskCalculator'));
 const LearningRules = safeLazy(() => import('@/pages/LearningRules'));
 const CommandCenter = safeLazy(() => import('@/pages/CommandCenter'));
 const Charts = safeLazy(() => import('@/pages/Charts'));
+const InvestmentCenter = safeLazy(() => import('@/pages/InvestmentCenter'));
+const InvestmentAssetDetail = safeLazy(() => import('@/pages/InvestmentAssetDetail'));
 const Settings = safeLazy(() => import('@/pages/Settings'));
 const AllFeaturesHub = safeLazy(() => import('@/pages/AllFeaturesHub'));
+const AccountOnboardingPage = safeLazy(() => import('@/pages/AccountOnboardingPage'));
 
 // Named export lazy loaders with safeLazy
 const NewsIntelligence = safeLazy(async () => {
@@ -142,36 +145,82 @@ function RouteLoadingFallback() {
   );
 }
 
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
-  
-  if (loading) {
+const AuthOnlyRoute = ({ children }: { children: React.ReactNode }) => {
+  const { user, loading, accountsLoaded } = useAuth();
+
+  if (loading || (user && !accountsLoaded)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
-        <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
-        <p className="text-slate-400 font-medium text-sm">Loading TradeVault workspace...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        <Loader2 className="w-10 h-10 text-[var(--accent)] animate-spin mb-4" />
+        <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">Verifying your trading accounts...</p>
       </div>
     );
   }
-  
+
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+
+  return <>{children}</>;
+};
+
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { user, loading, accountsLoaded, accountsLoadError, dashboards, retryLoadAccounts } = useAuth();
+
+  if (loading || (user && !accountsLoaded)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        <Loader2 className="w-10 h-10 text-[var(--accent)] animate-spin mb-4" />
+        <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">Loading TradeVault workspace...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (accountsLoadError) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-4">
+        <div className="max-w-md w-full rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-white dark:bg-slate-900/90 p-6 text-center space-y-4 shadow-xl">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Trading Accounts</h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{accountsLoadError}</p>
+          <button
+            type="button"
+            onClick={() => retryLoadAccounts()}
+            className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-sm font-semibold cursor-pointer"
+          >
+            Retry Connection
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Mandatory first trading account creation when authenticated user has zero active accounts
+  if (dashboards.length === 0) {
+    return <Navigate to="/onboarding/account" replace />;
+  }
+
   return <>{children}</>;
 };
 
 const RootRoute = () => {
-  const { user, loading } = useAuth();
-  if (loading) {
+  const { user, loading, accountsLoaded, accountsLoadError, dashboards } = useAuth();
+  if (loading || (user && !accountsLoaded)) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-slate-100">
-        <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
-        <p className="text-slate-400 font-medium text-sm">Loading TradeVault...</p>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+        <Loader2 className="w-10 h-10 text-[var(--accent)] animate-spin mb-4" />
+        <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">Loading TradeVault...</p>
       </div>
     );
   }
   if (!user) {
     return <Home />;
+  }
+  if (!accountsLoadError && dashboards.length === 0) {
+    return <Navigate to="/onboarding/account" replace />;
   }
   return <Navigate to="/dashboard" replace />;
 };
@@ -188,6 +237,16 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Login defaultSignUp={true} />} />
 
+        {/* Mandatory First Trading Account Setup (Non-Skippable) */}
+        <Route
+          path="/onboarding/account"
+          element={
+            <AuthOnlyRoute>
+              <AccountOnboardingPage />
+            </AuthOnlyRoute>
+          }
+        />
+
         {/* Authenticated Internal Workspace */}
         <Route
           element={
@@ -200,6 +259,9 @@ export default function App() {
         >
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/charts" element={<Charts />} />
+          <Route path="/investment" element={<InvestmentCenter />} />
+          <Route path="/investment/india/stocks/:assetId" element={<InvestmentAssetDetail />} />
+          <Route path="/investment/asset/:assetId" element={<InvestmentAssetDetail />} />
           <Route path="/command-center" element={<CommandCenter />} />
           <Route path="/arena" element={<ArenaPage />} />
           <Route path="/competitions/create" element={<CreateCompetitionPage />} />

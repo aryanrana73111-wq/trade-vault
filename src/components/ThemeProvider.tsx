@@ -22,6 +22,7 @@ interface ThemeContextType {
   setAccent: (accent: AccentColor) => void;
   setDensity: (density: InterfaceDensity) => void;
   resetAppearance: () => void;
+  persistAppearance: (overrideAppearance?: UserSettings['appearance']) => Promise<boolean>;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -49,8 +50,8 @@ function applyAppearanceToDom(
   root.setAttribute('data-accent', accentColor);
   root.setAttribute('data-density', interfaceDensity);
 
-  const bgHex = resolvedTheme === 'light' ? '#ffffff' : '#212121';
-  const fgHex = resolvedTheme === 'light' ? '#171717' : '#f5f5f5';
+  const bgHex = resolvedTheme === 'light' ? '#F5F7FA' : '#212121';
+  const fgHex = resolvedTheme === 'light' ? '#172033' : '#f5f5f5';
   root.style.backgroundColor = bgHex;
 
   if (body) {
@@ -72,20 +73,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   });
   const currentUidRef = useRef<string | null>(null);
 
-  const persistRemoteAppearance = useCallback((appearance: UserSettings['appearance']) => {
-    const uid = currentUidRef.current || auth.currentUser?.uid;
-    if (!uid) return;
-    const payload = {
-      theme: appearance.theme || 'system',
-      contrast: appearance.contrast || 'system',
-      accent: normalizeAccent(appearance.accent),
-      density: appearance.density || 'comfortable',
-      updatedAt: appearance.updatedAt || Date.now(),
-    };
-    setDoc(doc(db, 'users', uid, 'settings', 'appearance'), payload, { merge: true }).catch(() => {
-      // Offline / rule fallback silently preserves localStorage state
-    });
-  }, []);
+  const persistRemoteAppearance = useCallback(
+    async (appearance: UserSettings['appearance']): Promise<boolean> => {
+      const uid = currentUidRef.current || auth.currentUser?.uid;
+      if (!uid) return true;
+      const payload = {
+        theme: appearance?.theme || 'system',
+        contrast: appearance?.contrast || 'system',
+        accent: normalizeAccent(appearance?.accent),
+        density: appearance?.density || 'comfortable',
+        updatedAt: appearance?.updatedAt || Date.now(),
+      };
+      try {
+        await setDoc(doc(db, 'users', uid, 'settings', 'appearance'), payload, { merge: true });
+        return true;
+      } catch (err) {
+        console.warn('Firestore appearance persistence warning:', err);
+        return false;
+      }
+    },
+    []
+  );
 
   const updateSettings = useCallback(() => {
     setSettings(getSettings());
@@ -135,10 +143,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             saveSettings(merged, { skipEvent: true });
             setSettings(merged);
           } else if (localUpdatedAt > remoteUpdatedAt) {
-            persistRemoteAppearance(local.appearance);
+            void persistRemoteAppearance(local.appearance);
           }
         } else if (localUpdatedAt > 0) {
-          persistRemoteAppearance(local.appearance);
+          void persistRemoteAppearance(local.appearance);
         }
       } catch {
         // Non-blocking: localStorage preferences still apply immediately
@@ -183,19 +191,43 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const commitAppearancePatch = useCallback(
     (patch: Partial<UserSettings['appearance']>) => {
       const current = getSettings();
+      const prevUpdated = current.appearance?.updatedAt || 0;
+      const nextTimestamp = Math.max(Date.now(), prevUpdated + 1);
       const nextAppearance: UserSettings['appearance'] = {
         ...current.appearance,
         ...patch,
         accent: normalizeAccent(patch.accent !== undefined ? patch.accent : current.appearance?.accent),
-        updatedAt: Date.now(),
+        updatedAt: nextTimestamp,
       };
       const updated: UserSettings = {
         ...current,
         appearance: nextAppearance,
+        updatedAt: Math.max(Date.now(), current.updatedAt || 0),
       };
       saveSettings(updated);
       setSettings(updated);
-      persistRemoteAppearance(nextAppearance);
+      void persistRemoteAppearance(nextAppearance);
+    },
+    [persistRemoteAppearance]
+  );
+
+  const persistAppearance = useCallback(
+    async (overrideAppearance?: UserSettings['appearance']): Promise<boolean> => {
+      const current = getSettings();
+      const targetAppearance = overrideAppearance || current.appearance;
+      const stamped: UserSettings['appearance'] = {
+        ...targetAppearance,
+        accent: normalizeAccent(targetAppearance?.accent),
+        updatedAt: Math.max(Date.now(), targetAppearance?.updatedAt || 0),
+      };
+      const nextSettings: UserSettings = {
+        ...current,
+        appearance: stamped,
+        updatedAt: Math.max(Date.now(), current.updatedAt || 0),
+      };
+      saveSettings(nextSettings);
+      setSettings(nextSettings);
+      return persistRemoteAppearance(stamped);
     },
     [persistRemoteAppearance]
   );
@@ -240,6 +272,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setAccent,
         setDensity,
         resetAppearance,
+        persistAppearance,
       }}
     >
       {children}

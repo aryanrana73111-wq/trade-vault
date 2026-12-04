@@ -345,7 +345,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
 
       {/* Multi-Strategy Compare Floating Drawer */}
       {comparedStrategies.length > 0 && (
-        <div className="sticky top-4 z-40 p-4 bg-slate-900 text-white rounded-2xl shadow-xl border border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="sticky top-4 z-40 p-4 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 animate-in fade-in slide-in-from-top-4 duration-200">
           <div className="flex items-center gap-2">
             <Scale className="w-5 h-5 text-[var(--accent)]" />
             <span className="text-sm font-semibold">
@@ -353,9 +353,9 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
             </span>
             <div className="flex flex-wrap gap-1.5">
               {comparedStrategies.map(s => (
-                <span key={s.id} className="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-200 border border-slate-700 flex items-center gap-1">
+                <span key={s.id} className="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 flex items-center gap-1">
                   {s.name.length > 20 ? `${s.name.substring(0, 18)}...` : s.name}
-                  <button onClick={() => toggleCompare(s)} className="text-slate-400 hover:text-white">
+                  <button onClick={() => toggleCompare(s)} className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
                     <X className="w-3 h-3" />
                   </button>
                 </span>
@@ -371,7 +371,7 @@ export const RecommendedStrategiesView: React.FC<Props> = ({ onCompareStrategies
                 setComparedStrategies([]);
                 setCompareNotice(null);
               }}
-              className="text-xs text-slate-300 border-slate-700 hover:bg-slate-800"
+              className="text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               Clear
             </Button>

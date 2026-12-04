@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input, Label } from '@/components/ui/Input';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { format } from 'date-fns';
 import { EditCapitalRulesModal } from './EditCapitalRulesModal';
 import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
@@ -48,7 +49,8 @@ import {
   toggleCompetitionRule,
   deleteCompetitionRule,
   initializeDefaultCompetitionRules,
-  overrideParticipantDisqualification
+  overrideParticipantDisqualification,
+  disqualifyCompetitionParticipant
 } from '@/lib/arenaService';
 
 interface CompetitionRulesViewProps {
@@ -72,6 +74,8 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
   const [deletingRule, setDeletingRule] = useState<CompetitionRule | null>(null);
   const [reinstatingMember, setReinstatingMember] = useState<ArenaMember | null>(null);
   const [reinstateReason, setReinstateReason] = useState('');
+  const [disqualifyingMember, setDisqualifyingMember] = useState<ArenaMember | null>(null);
+  const [showConfirmSaveRule, setShowConfirmSaveRule] = useState(false);
 
   // Status & search filters
   const [violationSearch, setViolationSearch] = useState('');
@@ -198,8 +202,18 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
     }));
   };
 
-  const handleSaveRule = async (e: React.FormEvent) => {
+  const handleSaveRule = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user || !isHost) return;
+    if (editingRule && !editReason.trim()) {
+      setActionError('Please provide a reason for modifying this active competition rule.');
+      return;
+    }
+    setActionError(null);
+    setShowConfirmSaveRule(true);
+  };
+
+  const executeSaveRule = async () => {
     if (!user || !isHost) return;
 
     setIsProcessing(true);
@@ -257,11 +271,13 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
         setActionSuccess(`Rule "${ruleForm.name}" added successfully.`);
       }
 
+      setShowConfirmSaveRule(false);
       setIsAddRuleOpen(false);
       resetRuleForm();
       if (onRefresh) onRefresh();
     } catch (err: any) {
       setActionError(err.message || 'Failed to save competition rule.');
+      throw err;
     } finally {
       setIsProcessing(false);
     }
@@ -344,6 +360,29 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
       if (onRefresh) onRefresh();
     } catch (err: any) {
       setActionError(err.message || 'Failed to reinstate participant.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const confirmDisqualifyMember = async () => {
+    if (!user || !isHost || !disqualifyingMember) return;
+    setIsProcessing(true);
+    setActionError(null);
+    try {
+      await disqualifyCompetitionParticipant(
+        arena.id,
+        disqualifyingMember.userId,
+        user.uid,
+        user.displayName || 'Host',
+        'Host governance disqualification'
+      );
+      setActionSuccess(`${disqualifyingMember.displayName || 'Participant'} has been disqualified.`);
+      setDisqualifyingMember(null);
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to disqualify participant.');
+      throw err;
     } finally {
       setIsProcessing(false);
     }
@@ -912,6 +951,17 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                         Reinstate
                       </Button>
                     )}
+
+                    {isHost && !isDisqualified && member.userId !== arena.ownerId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDisqualifyingMember(member)}
+                        className="text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      >
+                        Disqualify
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -1292,48 +1342,54 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
         document.body
       )}
 
-      {/* DELETE RULE CONFIRMATION MODAL */}
-      {deletingRule && typeof document !== 'undefined' && createPortal(
-        <div className="mobile-modal-portal bg-slate-950/70 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden shadow-2xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">
-                  Remove Competition Rule
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Are you sure you want to remove <strong className="text-slate-800 dark:text-slate-200">{deletingRule.name}</strong> from this competition?
-                </p>
-              </div>
-            </div>
+      {/* DELETE RULE CONFIRMATION DIALOG */}
+      <ConfirmDialog
+        isOpen={Boolean(deletingRule)}
+        onClose={() => setDeletingRule(null)}
+        onConfirm={confirmDeleteRule}
+        title="Remove Competition Rule?"
+        description={
+          deletingRule
+            ? `Are you sure you want to remove "${deletingRule.name}" from this competition?`
+            : ''
+        }
+        confirmLabel="Remove Rule"
+        variant="danger"
+        isLoading={isProcessing}
+      />
 
-            <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setDeletingRule(null)}
-                disabled={isProcessing}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isProcessing}
-                onClick={confirmDeleteRule}
-                className="bg-red-600 hover:bg-red-700 text-white"
-              >
-                {isProcessing ? 'Removing...' : 'Remove Rule'}
-              </Button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      {/* SAVE / UPDATE RULE CONFIRMATION DIALOG */}
+      <ConfirmDialog
+        isOpen={showConfirmSaveRule}
+        onClose={() => setShowConfirmSaveRule(false)}
+        onConfirm={executeSaveRule}
+        title={editingRule ? 'Save Rule Modification?' : 'Add Competition Rule?'}
+        description="This governance change will be recorded in the competition audit trail and take effect on new evaluations."
+        confirmLabel={editingRule ? 'Update Rule' : 'Create Rule'}
+        variant="warning"
+        isLoading={isProcessing}
+        details={[
+          { label: 'Rule Name', value: ruleForm.name || ruleForm.type },
+          { label: 'Limit', value: `${ruleForm.limitValue} ${ruleForm.unit}` },
+          { label: 'Severity', value: ruleForm.severity }
+        ]}
+      />
+
+      {/* DISQUALIFY PARTICIPANT CONFIRMATION DIALOG */}
+      <ConfirmDialog
+        isOpen={Boolean(disqualifyingMember)}
+        onClose={() => setDisqualifyingMember(null)}
+        onConfirm={confirmDisqualifyMember}
+        title="Disqualify this participant?"
+        description={
+          disqualifyingMember
+            ? `Disqualifying ${disqualifyingMember.displayName || 'this trader'} will lock their trading privileges and mark them ineligible to win.`
+            : ''
+        }
+        confirmLabel="Disqualify Participant"
+        variant="danger"
+        isLoading={isProcessing}
+      />
 
       {/* Edit Capital & Percentage Rules Modal */}
       <EditCapitalRulesModal

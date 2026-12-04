@@ -1,0 +1,2095 @@
+TRADEVAULT — INVESTMENT CENTER
+
+60+ Investment Features | Indian & US Stocks | Forex | Metals | Crypto | Mutual Funds | SIP | Market Research | Live Data
+
+Act as a Principal FinTech Product Architect, Senior Investment Platform Designer, Market Data Engineer, Quantitative Research Analyst, and Senior React Developer.
+
+I want to add a completely new section called:
+
+INVESTMENT CENTER
+
+This must become a professional investment research and market intelligence workspace inside my existing TradeVault application.
+
+I have attached three reference screenshots showing the interface styles I like:
+
+1. Top Movers Today — gainers, losers, market-cap filters, company logos, prices, and percentage changes.
+2. Recently Viewed — company logos, ticker symbols, and price changes.
+3. Trending — investment cards with logos, company names, prices, and market performance.
+
+Use these references for visual inspiration.
+
+However, improve their usability, information architecture, data reliability, and responsiveness.
+
+The goal is a clean, premium, easy-to-understand investment workspace with at least 60 distinct features.
+
+Do not turn this into a cluttered institutional terminal.
+
+The interface should be understandable for beginner investors while offering useful research tools for experienced traders and investors.
+
+IMPORTANT:
+This Investment Center is separate from the existing Trade Journal and Competition Arena.
+
+Do not introduce broker order execution or paper trading.
+
+Do not damage existing TradeVault features.
+
+---
+
+PART 1 — MAIN INVESTMENT CENTER ARCHITECTURE
+
+Create a dedicated route:
+
+"/investment"
+
+Add Investment Center to the existing TradeVault navigation.
+
+Use a centralized vertical navigation system.
+
+Desktop layout
+
+Create a three-part design where appropriate:
+
+- Left: Investment Center vertical navigation.
+- Center: Selected investment workspace.
+- Optional right: Compact watchlist or market overview panel.
+
+Keep the content width balanced.
+
+Do not make the right-side panel mandatory when it would reduce the main workspace.
+
+Mobile layout
+
+Use a simple vertical navigation experience.
+
+When the user opens Investment Center:
+
+- Show the Investment Center overview.
+- Display a compact category list.
+- Selecting a category opens its content page.
+- Show a compact Back arrow and page title on inner pages.
+- Avoid horizontal scrolling.
+- Use mobile-friendly search and filters.
+
+Tablet layout
+
+Use a responsive left navigation or drawer.
+
+Keep charts, tables, and cards properly sized.
+
+Vertical navigation categories
+
+Create the following categories:
+
+1. Investment Overview.
+2. Indian Markets.
+3. US Markets.
+4. Forex Markets.
+5. Metals & Commodities.
+6. Cryptocurrency.
+7. Mutual Funds & SIP.
+8. Stock Screener & Rankings.
+9. Investment Research.
+10. Investment Calculators & Planning.
+
+Each category should expand vertically to reveal its features.
+
+Use Lucide icons.
+
+Do not display all 60 features as large cards on one page.
+
+Use a compact category navigation and render only the selected feature in the main workspace.
+
+---
+
+PART 2 — THE 60 CORE FEATURES
+
+Implement the following 60 distinct features.
+
+Each feature must have a clear purpose, usable workflow, actual data requirements, and appropriate empty states.
+
+CATEGORY 1 — INVESTMENT OVERVIEW
+
+Feature 1: Investment Dashboard
+
+Create a centralized market overview.
+
+Display:
+
+- Indian markets.
+- US markets.
+- Forex.
+- Metals.
+- Crypto.
+- Mutual fund market summary.
+- Market status.
+- Major indices.
+- Asset-class performance.
+
+Show the latest available market information with source and timestamp.
+
+Feature 2: Global Market Pulse
+
+Display major market indicators:
+
+- NIFTY 50.
+- SENSEX.
+- NIFTY Bank.
+- S&P 500.
+- Nasdaq Composite.
+- Dow Jones.
+- Gold.
+- Silver.
+- BTC.
+- ETH.
+- USD/INR.
+- EUR/USD.
+
+Only show instruments supported by connected providers.
+
+Feature 3: Recently Viewed Assets
+
+Show recently viewed:
+
+- Indian stocks.
+- US stocks.
+- ETFs.
+- Forex pairs.
+- Metals.
+- Crypto.
+- Mutual funds.
+
+Each item should display:
+
+- Logo where available.
+- Name.
+- Symbol.
+- Latest available price or NAV.
+- Absolute change.
+- Percentage change.
+- Data status.
+
+Persist recently viewed records for the authenticated user.
+
+Feature 4: Personal Investment Watchlists
+
+Allow users to create multiple watchlists.
+
+Examples:
+
+- Long-Term Stocks.
+- High Growth Stocks.
+- Dividend Stocks.
+- Forex Pairs.
+- Crypto Watchlist.
+- Gold & Silver.
+- Mutual Funds.
+
+Support:
+
+- Add.
+- Remove.
+- Reorder.
+- Rename.
+- Search.
+- Compare.
+
+Feature 5: Universal Asset Search
+
+Create one search engine across:
+
+- Indian equities.
+- US equities.
+- ETFs.
+- Mutual funds.
+- Forex pairs.
+- Commodities.
+- Metals.
+- Cryptocurrencies.
+
+Display:
+
+- Symbol.
+- Asset name.
+- Asset class.
+- Exchange or provider.
+- Currency.
+- Logo where available.
+
+Do not return fake instruments.
+
+Feature 6: Price Alerts & Watchlist Notifications
+
+Allow users to create alerts for:
+
+- Price above.
+- Price below.
+- Percentage movement.
+- Daily high/low.
+- Volatility threshold.
+
+Use a real backend alert evaluation system.
+
+Do not claim an alert is active until its rule is saved and its data source is configured.
+
+---
+
+CATEGORY 2 — INDIAN MARKETS
+
+Feature 7: Indian Indices Dashboard
+
+Display supported Indian indices:
+
+- NIFTY 50.
+- SENSEX.
+- NIFTY Bank.
+- NIFTY IT.
+- NIFTY Financial Services.
+- NIFTY Midcap.
+- NIFTY Smallcap.
+
+Show:
+
+- Current or latest available value.
+- Daily change.
+- Percentage change.
+- Previous close.
+- Data timestamp.
+
+Feature 8: Indian Stocks Explorer
+
+Allow users to discover Indian-listed stocks.
+
+Support:
+
+- NSE.
+- BSE.
+- Large-cap.
+- Mid-cap.
+- Small-cap.
+
+Display:
+
+- Official ticker symbol.
+- Company name.
+- Exchange.
+- Price.
+- Change.
+- Market capitalization.
+- Sector.
+- Company logo.
+
+Do not assume all stocks have available live quotes.
+
+Feature 9: Indian Top Gainers & Losers
+
+Create a design inspired by the supplied Top Movers screenshot.
+
+Provide filters:
+
+- Gainers.
+- Losers.
+- Large-cap.
+- Mid-cap.
+- Small-cap.
+- NIFTY 50.
+- NIFTY 500.
+- Most percentage change.
+- Highest traded value.
+
+Each stock card should show:
+
+- Company logo.
+- Company name.
+- Symbol.
+- Latest price.
+- Absolute change.
+- Percentage change.
+
+Ranking must use actual market data and a clearly defined market session.
+
+Feature 10: Most Active Indian Stocks
+
+Display the most active instruments based on supported metrics:
+
+- Trading volume.
+- Traded value.
+- Number of trades, if available.
+
+Let users choose the ranking metric.
+
+Feature 11: Indian Sector Heatmap
+
+Display sector-level performance.
+
+Support available sectors such as:
+
+- Banking.
+- IT.
+- Energy.
+- Pharma.
+- Auto.
+- FMCG.
+- Metals.
+- Infrastructure.
+
+Use actual index or constituent price data.
+
+Show sector change and constituent contribution only when supported.
+
+Feature 12: 52-Week High & Low Explorer
+
+Show stocks approaching or crossing their 52-week highs and lows.
+
+Display:
+
+- Current/latest price.
+- 52-week high.
+- 52-week low.
+- Percentage distance from high.
+- Percentage distance from low.
+- Last updated timestamp.
+
+Use validated historical data.
+
+---
+
+CATEGORY 3 — US MARKETS
+
+Feature 13: US Stocks Explorer
+
+Allow discovery of supported US-listed stocks.
+
+Include:
+
+- NASDAQ.
+- NYSE.
+- Other supported exchanges.
+
+Display actual:
+
+- Symbol.
+- Company name.
+- Price.
+- Percentage change.
+- Market capitalization.
+- Sector.
+- Company logo.
+
+Feature 14: US Indices Dashboard
+
+Display supported indices:
+
+- S&P 500.
+- Nasdaq Composite.
+- Dow Jones Industrial Average.
+- Russell 2000.
+- Other supported benchmarks.
+
+Show current or latest available values.
+
+Feature 15: US Market Movers
+
+Create:
+
+- Gainers.
+- Losers.
+- Most active.
+- Large-cap movers.
+- Unusual volume.
+
+Use actual provider data.
+
+Feature 16: US ETF Explorer
+
+Allow users to find and compare supported ETFs.
+
+Display:
+
+- ETF name.
+- Ticker.
+- Provider.
+- Current price.
+- AUM where available.
+- Expense ratio where available.
+- Holdings information where supported.
+- Historical return.
+
+Feature 17: US Sector Performance
+
+Display sector performance:
+
+- Technology.
+- Healthcare.
+- Financials.
+- Consumer discretionary.
+- Consumer staples.
+- Energy.
+- Industrials.
+- Materials.
+- Utilities.
+- Real estate.
+- Communication services.
+
+Show the data period and calculation method.
+
+Feature 18: US Earnings & Corporate Events Calendar
+
+Display supported:
+
+- Earnings announcements.
+- Dividend dates.
+- Stock splits.
+- Corporate actions.
+
+Clearly distinguish confirmed events from estimated or scheduled dates.
+
+---
+
+CATEGORY 4 — FOREX MARKETS
+
+Feature 19: Forex Pair Explorer
+
+Support major, minor, and supported exotic currency pairs.
+
+Examples:
+
+- EUR/USD.
+- GBP/USD.
+- USD/JPY.
+- USD/CHF.
+- AUD/USD.
+- USD/CAD.
+- NZD/USD.
+- USD/INR.
+- EUR/INR.
+- GBP/INR.
+
+Do not assume all pairs are available from one provider.
+
+Feature 20: Forex Cross Rates & Currency Converter
+
+Provide cross rates and a currency converter.
+
+Show:
+
+- Base currency.
+- Quote currency.
+- Bid/ask where available.
+- Last update.
+- Data source.
+
+Do not confuse indicative exchange rates with executable exchange rates.
+
+Feature 21: Currency Strength Dashboard
+
+Calculate currency strength from a documented basket of actual currency pair movements.
+
+Display:
+
+- USD.
+- EUR.
+- GBP.
+- JPY.
+- CHF.
+- AUD.
+- CAD.
+- NZD.
+- INR when data coverage supports it.
+
+Explain the basket and normalization methodology.
+
+Feature 22: Forex Heatmap
+
+Create a currency pair heatmap.
+
+- Green: positive change.
+- Red: negative change.
+- Grey: unavailable or unchanged.
+
+Provide timeframe filters.
+
+Feature 23: Forex Historical Charts
+
+Display actual historical price charts.
+
+Support:
+
+- 1D.
+- 1W.
+- 1M.
+- 3M.
+- 6M.
+- 1Y.
+- 5Y where available.
+
+Support candlestick and line charts.
+
+Feature 24: Forex Volatility & Daily Range
+
+Calculate:
+
+- Daily range.
+- Average daily range.
+- ATR.
+- Historical volatility.
+- Recent percentage movement.
+
+Use actual price history.
+
+---
+
+CATEGORY 5 — METALS & COMMODITIES
+
+Feature 25: Gold & Silver Market Dashboard
+
+Track supported instruments:
+
+- Gold.
+- Silver.
+- XAU/USD.
+- XAG/USD.
+- Gold/Silver ratio.
+
+Display actual supported market prices and timestamps.
+
+Distinguish spot, futures, and ETF prices.
+
+Feature 26: Platinum & Palladium Tracker
+
+Track:
+
+- Platinum.
+- Palladium.
+
+Display available spot/futures references.
+
+Feature 27: Energy & Commodity Explorer
+
+Include supported:
+
+- Crude oil.
+- Brent crude.
+- Natural gas.
+- Other supported commodities.
+
+Feature 28: Commodity Market Summary
+
+Display:
+
+- Daily changes.
+- Weekly performance.
+- Monthly performance.
+- Historical comparison.
+
+Feature 29: Metal Comparison
+
+Allow users to compare:
+
+- Gold.
+- Silver.
+- Platinum.
+- Palladium.
+
+Show:
+
+- Historical prices.
+- Percentage returns.
+- Volatility.
+- Drawdown.
+- Relative performance.
+
+Feature 30: Commodity Volatility Scanner
+
+Rank available commodities by:
+
+- Historical volatility.
+- ATR.
+- Daily range.
+- Recent drawdown.
+
+Explain the metric used.
+
+---
+
+CATEGORY 6 — CRYPTOCURRENCY
+
+Feature 31: Major Cryptocurrency Dashboard
+
+Track supported coins:
+
+- Bitcoin.
+- Ethereum.
+
+Display:
+
+- Price.
+- Market capitalization.
+- 24-hour change.
+- 24-hour volume.
+- Circulating supply where available.
+
+Feature 32: Altcoin Explorer
+
+Explicitly include:
+
+- Dogecoin (DOGE).
+- Litecoin (LTC).
+- XRP.
+- Solana (SOL).
+- Other provider-supported cryptocurrencies.
+
+Do not omit DOGE or LTC.
+
+Feature 33: Crypto Gainers & Losers
+
+Display:
+
+- Top gainers.
+- Top losers.
+- High-volume coins.
+- Recently trending assets.
+
+Use actual selected exchange or aggregated provider quotes.
+
+Label the exchange or aggregation method.
+
+Feature 34: Crypto Market Capitalization Rankings
+
+Allow ranking by:
+
+- Market capitalization.
+- Volume.
+- Percentage change.
+- Available liquidity metrics.
+
+Feature 35: Crypto Liquidity & Volume Explorer
+
+Display:
+
+- Trading volume.
+- Available bid/ask spread.
+- Liquidity indicators.
+- Exchange coverage.
+- Data timestamps.
+
+Do not treat trading volume as liquidity by itself.
+
+Feature 36: Crypto Performance & Drawdown
+
+Display:
+
+- Daily return.
+- Monthly return.
+- Year-to-date return.
+- One-year return.
+- Five-year return where history exists.
+- Historical maximum drawdown.
+- Volatility.
+
+Avoid claiming future performance from historical returns.
+
+---
+
+CATEGORY 7 — MUTUAL FUNDS & SIP
+
+Feature 37: Indian Mutual Fund Explorer
+
+Support Indian mutual fund schemes.
+
+Organize by:
+
+- Equity.
+- Debt.
+- Hybrid.
+- Index funds.
+- ELSS.
+- Liquid funds.
+- Gold funds.
+- International funds.
+- Other supported categories.
+
+Display:
+
+- Fund name.
+- AMC.
+- Scheme type.
+- Latest available NAV.
+- NAV date.
+- Benchmark.
+- Expense ratio where available.
+- Riskometer information where available.
+
+Feature 38: Mutual Fund NAV & Historical Performance
+
+Display:
+
+- Latest NAV.
+- NAV history.
+- One-month performance.
+- Six-month performance.
+- One-year performance.
+- Three-year performance.
+- Five-year performance.
+
+Mutual fund NAV must be identified as daily NAV data, not an intraday live quote.
+
+Feature 39: Mutual Fund Comparison
+
+Allow comparison of multiple mutual funds.
+
+Compare:
+
+- Historical returns.
+- CAGR.
+- Expense ratio.
+- Risk metrics.
+- Benchmark.
+- Fund category.
+- Inception date.
+- Portfolio concentration where data is available.
+
+Use comparable periods.
+
+Do not compare funds with incompatible categories without clearly explaining the difference.
+
+Feature 40: Five-Year Mutual Fund Performance Rankings
+
+Rank schemes by actual five-year historical performance.
+
+Rules:
+
+- Include only schemes with sufficient five-year history.
+- Handle direct and regular plans separately.
+- Handle growth and dividend/IDCW plans separately.
+- Account for data gaps and scheme mergers.
+- Show the exact date range.
+- Show CAGR and absolute return separately.
+- Do not treat the best historical return as a guaranteed future return.
+
+Feature 41: SIP Calculator
+
+Inputs:
+
+- Monthly SIP amount.
+- Investment duration.
+- Expected annual return.
+- Investment frequency.
+
+Output:
+
+- Total invested.
+- Estimated value.
+- Estimated gains.
+
+Use a documented monthly compounding assumption.
+
+Example code:
+
+export function calculateSIP(
+  monthlyInvestment: number,
+  annualReturnPercent: number,
+  years: number
+) {
+  if (
+    monthlyInvestment < 0 ||
+    annualReturnPercent <= -1200 ||
+    years <= 0 ||
+    !Number.isFinite(monthlyInvestment) ||
+    !Number.isFinite(annualReturnPercent) ||
+    !Number.isFinite(years)
+  ) {
+    throw new Error("Invalid SIP inputs");
+  }
+
+  const months = Math.round(years * 12);
+  const monthlyRate = annualReturnPercent / 1200;
+
+  const invested = monthlyInvestment * months;
+
+  const futureValue =
+    monthlyRate === 0
+      ? invested
+      : monthlyInvestment *
+        ((Math.pow(1 + monthlyRate, months) - 1) /
+        monthlyRate);
+
+  return {
+    invested,
+    estimatedValue: futureValue,
+    estimatedGains: futureValue - invested,
+  };
+}
+
+This formula assumes contributions at the end of each month.
+
+Clearly label the return percentage as a hypothetical assumption, not a forecast or promise.
+
+Feature 42: Step-Up SIP Calculator
+
+Allow:
+
+- Monthly contribution.
+- Annual step-up percentage.
+- Duration.
+- Assumed return.
+
+Show year-wise invested amount and estimated value.
+
+Clearly identify the compounding and contribution timing assumptions.
+
+---
+
+CATEGORY 8 — STOCK SCREENER & PERFORMANCE RANKINGS
+
+Feature 43: Indian Stock Screener
+
+Allow filters such as:
+
+- Market capitalization.
+- Sector.
+- Revenue growth.
+- Profit growth.
+- ROE.
+- ROCE.
+- P/E.
+- Debt-to-equity.
+- Dividend yield.
+- Historical volatility.
+
+Only use fields available from the provider.
+
+Feature 44: US Stock Screener
+
+Provide comparable filters for supported US companies.
+
+Allow users to save screener configurations.
+
+Feature 45: Five-Year High Performance Stocks
+
+Identify stocks with the strongest historical five-year performance.
+
+Rules:
+
+- Require five years of usable adjusted price history.
+- Account for splits and dividends when adjusted total-return data exists.
+- Display CAGR and absolute return.
+- Show benchmark comparison.
+- Show maximum drawdown.
+- Display exact period and data provider.
+- Exclude instruments with inadequate data.
+
+Do not call a stock the "best investment" merely because it had the highest past return.
+
+Feature 46: Five-Year Underperformers
+
+Display stocks with weak historical five-year performance.
+
+Include:
+
+- Negative total return where applicable.
+- Benchmark underperformance.
+- Volatility.
+- Maximum drawdown.
+- Sector comparison.
+
+Explain that underperformance does not automatically mean undervaluation or future recovery.
+
+Feature 47: Lower-Volatility / Relative Risk Screener
+
+Identify historically lower-volatility assets using documented criteria.
+
+Consider:
+
+- Historical volatility.
+- Maximum drawdown.
+- Liquidity.
+- Concentration.
+- Credit and duration exposure for appropriate fund categories.
+- Available risk ratings.
+
+Use the label:
+
+"Historically Lower Volatility"
+
+Do not use "Guaranteed Safe".
+
+No market investment is risk-free.
+
+Feature 48: High-Volatility Investment Screener
+
+Rank assets by:
+
+- Historical volatility.
+- ATR.
+- Daily range.
+- Drawdown.
+- Available liquidity indicators.
+
+Use clear High / Medium / Low historical volatility categories with configurable thresholds.
+
+Warn users that high volatility can increase both gains and losses.
+
+---
+
+CATEGORY 9 — INVESTMENT RESEARCH
+
+Feature 49: Company Profile & Real Logo
+
+Display:
+
+- Actual company logo.
+- Legal/company name.
+- Ticker.
+- Exchange.
+- Sector.
+- Industry.
+- Website.
+- Description.
+- Country.
+- Market capitalization.
+
+Use verified provider metadata or permitted official brand assets.
+
+Do not generate fake company logos.
+
+If the logo is unavailable:
+
+- Use company initials.
+- Show a neutral fallback icon.
+- Never display another company's logo.
+
+Cache logos where licensing and provider terms permit.
+
+Feature 50: Company Financial Statements
+
+Display available:
+
+- Income statement.
+- Balance sheet.
+- Cash flow statement.
+- Annual results.
+- Quarterly results.
+
+Clearly label:
+
+- Fiscal year.
+- Reporting currency.
+- Statement period.
+- Filing or update date.
+
+Feature 51: Valuation & Financial Health
+
+Where supported calculate/display:
+
+- P/E.
+- P/B.
+- P/S.
+- EV/EBITDA.
+- Debt-to-equity.
+- ROE.
+- ROCE.
+- Operating margin.
+- Net margin.
+- Free cash flow.
+
+Provide an explanation for each metric.
+
+Never interpret a low valuation ratio by itself as proof of a good investment.
+
+Feature 52: Technical Analysis Workspace
+
+Provide:
+
+- Candlestick charts.
+- Moving averages.
+- RSI.
+- MACD.
+- Bollinger Bands.
+- ATR.
+- Volume.
+- Support/resistance annotations.
+
+Use real historical market data.
+
+Clearly distinguish calculated technical indicators from investment recommendations.
+
+Feature 53: Multi-Asset Comparison
+
+Allow comparing stocks, Forex, metals, crypto, ETFs, and mutual funds where comparable data exists.
+
+Compare:
+
+- Historical returns.
+- Volatility.
+- Drawdown.
+- Liquidity measures.
+- Correlation.
+- Relative performance.
+
+Use comparable periods and correct currencies.
+
+Do not directly compare raw NAV or different asset currencies as if they were equivalent prices.
+
+Feature 54: Investment Research Notes & Thesis
+
+Allow users to create private research notes.
+
+Include:
+
+- Asset.
+- Thesis.
+- Reason for interest.
+- Supporting evidence.
+- Risks.
+- Valuation notes.
+- Expected horizon.
+- Invalidation conditions.
+- Source links.
+- Review date.
+
+Do not automatically convert research notes into buy/sell orders.
+
+---
+
+CATEGORY 10 — INVESTMENT CALCULATORS & PLANNING
+
+Feature 55: SWP Calculator
+
+Allow:
+
+- Initial investment.
+- Withdrawal amount.
+- Withdrawal frequency.
+- Assumed return.
+- Investment duration.
+
+Show:
+
+- Total withdrawn.
+- Estimated remaining value.
+- Estimated return.
+- Scenario assumptions.
+
+Feature 56: Lump-Sum Investment Calculator
+
+Allow:
+
+- Initial amount.
+- Investment duration.
+- Hypothetical annual return.
+
+Show:
+
+- Invested amount.
+- Estimated future value.
+- Estimated gains.
+
+Feature 57: Asset Allocation Planner
+
+Allow a user to allocate hypothetical capital across:
+
+- Indian stocks.
+- US stocks.
+- Mutual funds.
+- Debt funds.
+- Gold.
+- Silver.
+- Forex exposure.
+- Crypto.
+
+This is a planning calculator only.
+
+Do not execute investments.
+
+Show concentration and volatility warnings.
+
+Feature 58: Investment Risk & Horizon Profile
+
+Create an optional educational questionnaire covering:
+
+- Investment horizon.
+- Liquidity needs.
+- Capacity for losses.
+- Volatility tolerance.
+- Diversification preference.
+- Investment objectives.
+
+Generate an educational risk-profile summary.
+
+Do not claim to provide regulated financial suitability advice.
+
+Do not make a purchase recommendation solely from a short questionnaire.
+
+Feature 59: Return, CAGR & Scenario Calculator
+
+Allow users to calculate:
+
+- Absolute return.
+- CAGR.
+- Annualized return where appropriate.
+- Monthly contribution scenarios.
+- Inflation-adjusted return when inflation assumptions are provided.
+- Best/base/worst hypothetical scenarios.
+
+Show assumptions.
+
+Handle losses and negative return periods correctly.
+
+Feature 60: Investment Education & Glossary
+
+Provide beginner-friendly explanations of:
+
+- Equity.
+- Market capitalization.
+- Dividend.
+- CAGR.
+- P/E.
+- Mutual fund NAV.
+- SIP.
+- SWP.
+- Volatility.
+- Drawdown.
+- Liquidity.
+- Asset allocation.
+- Diversification.
+- Risk-adjusted return.
+
+Use simple English and examples.
+
+Do not present historical examples as predictions.
+
+---
+
+PART 3 — PROFESSIONAL INVESTMENT CENTER UI
+
+Use a clean premium market-research design inspired by the attached reference images.
+
+Do not copy their exact branding.
+
+A. Investment Overview layout
+
+At the top:
+
+Investment Center
+
+Subtitle:
+"Explore global markets, compare assets, research opportunities, and plan investments."
+
+Add:
+
+- Universal asset search.
+- Market selector.
+- Market status.
+- Data freshness indicator.
+
+Below that:
+
+Top Movers Today
+
+Add segmented filters:
+
+- Gainers.
+- Losers.
+- Most Active.
+- Large Cap.
+- Mid Cap.
+- Small Cap.
+
+Display responsive asset cards.
+
+Each card must contain:
+
+1. Real asset/company logo.
+2. Company or asset name.
+3. Ticker.
+4. Latest price or NAV.
+5. Absolute change.
+6. Percentage change.
+7. Data status.
+
+For crypto, also show market capitalization and volume where available.
+
+For Forex, show the pair and percentage change.
+
+For mutual funds, show NAV and NAV date rather than pretending NAV updates every second.
+
+Recently Viewed
+
+Create a compact row of recently viewed asset cards.
+
+Show:
+
+- Logo.
+- Symbol.
+- Latest price/NAV.
+- Percentage change.
+
+Allow clearing history.
+
+Trending & Popular
+
+Display actual trending or high-activity assets.
+
+Explain how trending is calculated:
+
+- Trading volume.
+- Market activity.
+- Percentage movement.
+- Search activity, only if genuinely measured.
+
+Do not fabricate popularity rankings.
+
+Market Categories
+
+Create compact premium navigation cards for:
+
+- Indian Stocks.
+- US Stocks.
+- Forex.
+- Metals.
+- Crypto.
+- Mutual Funds.
+
+---
+
+PART 4 — ASSET CARDS AND LOGOS
+
+Create a reusable AssetCard component.
+
+Each asset card should show its logo clearly.
+
+Example React code:
+
+type AssetCardProps = {
+  symbol: string;
+  name: string;
+  logoUrl?: string | null;
+  price: number | null;
+  currency: string;
+  changePercent: number | null;
+  dataStatus: "live" | "delayed" | "eod" | "stale" | "unavailable";
+  onClick: () => void;
+};
+
+export function AssetCard({
+  symbol,
+  name,
+  logoUrl,
+  price,
+  currency,
+  changePercent,
+  dataStatus,
+  onClick,
+}: AssetCardProps) {
+  const positive =
+    changePercent !== null && changePercent >= 0;
+
+  const initials = name
+    .split(" ")
+    .slice(0, 2)
+    .map(part => part[0])
+    .join("")
+    .toUpperCase();
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="asset-card"
+    >
+      <div className="asset-logo">
+        {logoUrl ? (
+          <img
+            src={logoUrl}
+            alt={`${name} logo`}
+            loading="lazy"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+        ) : (
+          <span>{initials}</span>
+        )}
+      </div>
+
+      <div className="asset-information">
+        <strong>{name}</strong>
+        <small>{symbol}</small>
+
+        <div className="asset-price">
+          {price === null
+            ? "Price unavailable"
+            : new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency,
+                maximumFractionDigits: 2,
+              }).format(price)}
+        </div>
+
+        <span className={positive ? "positive" : "negative"}>
+          {changePercent === null
+            ? "Change unavailable"
+            : `${positive ? "+" : ""}${changePercent.toFixed(2)}%`}
+        </span>
+
+        <small className="data-status">
+          {dataStatus.toUpperCase()}
+        </small>
+      </div>
+    </button>
+  );
+}
+
+Important:
+
+- Adapt the code to the existing asset data model.
+- Use verified logo URLs.
+- Handle image-loading failures.
+- Use ticker/initials as fallback.
+- Never render a missing price as ₹0.
+- Keep the data timestamp visible in the detail view.
+- Validate remote image sources and licensing.
+- Do not use random external image URLs.
+
+---
+
+PART 5 — MARKET DATA PROVIDER ARCHITECTURE
+
+This is one of the most critical requirements.
+
+I want actual market data.
+
+Do not hardcode stock prices.
+
+Do not show random price movements.
+
+Do not pretend delayed data is live.
+
+A. Provider architecture
+
+Create a provider adapter system.
+
+Suggested providers to evaluate:
+
+India Equities
+
+Evaluate:
+
+- Upstox Developer API.
+- Other properly licensed Indian market-data providers.
+- Direct exchange data access where the necessary licensing is available.
+
+Upstox may require user authentication and an appropriate token for market-data access.
+
+US Stocks, Forex, Crypto, Global Commodities
+
+Evaluate:
+
+- Twelve Data.
+- Financial Modeling Prep.
+- Other compatible licensed providers.
+
+Select providers according to actual coverage, usage rights, update frequency, and subscription.
+
+Indian Mutual Funds
+
+Use:
+
+- AMFI published NAV information.
+- A supported mutual-fund data provider where appropriate.
+
+Mutual fund NAV must be treated as end-of-day or daily data, not a live intraday price feed.
+
+Crypto
+
+Use a properly supported exchange or aggregated crypto-market-data provider.
+
+Clearly identify exchange-specific versus aggregated prices.
+
+B. Provider capability matrix
+
+Before implementation, create an internal provider capability table.
+
+Asset Class| Provider| Data Types| Update Type| Status
+Indian Stocks| Configured provider| Quotes/history| According to entitlement| Actual status
+US Stocks| Configured provider| Quotes/history| According to entitlement| Actual status
+Forex| Configured provider| Rates/history| According to entitlement| Actual status
+Metals| Configured provider| Spot/futures where supported| According to entitlement| Actual status
+Crypto| Configured provider| Quotes/history| According to entitlement| Actual status
+Mutual Funds| AMFI/provider| NAV/history| Daily| Actual status
+
+Do not mark a provider connected before a real authenticated test request succeeds.
+
+C. Provider abstraction
+
+Example:
+
+export interface MarketDataProvider {
+  id: string;
+  name: string;
+
+  getQuote(
+    symbol: string
+  ): Promise<MarketQuote | null>;
+
+  getHistoricalData(
+    symbol: string,
+    interval: string,
+    from: string,
+    to: string
+  ): Promise<HistoricalBar[]>;
+
+  searchAssets(
+    query: string,
+    assetClass?: string
+  ): Promise<AssetMetadata[]>;
+}
+
+export type MarketQuote = {
+  symbol: string;
+  name: string;
+  price: number | null;
+  currency: string;
+  change: number | null;
+  changePercent: number | null;
+  provider: string;
+  dataStatus: "live" | "delayed" | "eod" | "stale" | "unavailable";
+  timestamp: string | null;
+};
+
+export type HistoricalBar = {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+};
+
+export type AssetMetadata = {
+  symbol: string;
+  name: string;
+  assetClass: string;
+  exchange?: string;
+  currency: string;
+  logoUrl?: string | null;
+};
+
+Implement real provider adapters on the backend.
+
+Do not put secret API keys in frontend code.
+
+---
+
+PART 6 — MARKET DATA FRESHNESS AND REAL-TIME BEHAVIOR
+
+Every market price must have a valid status.
+
+Support:
+
+- LIVE.
+- DELAYED.
+- END OF DAY.
+- STALE.
+- UNAVAILABLE.
+
+Required behavior
+
+Live
+
+Use only when a provider confirms an entitled live feed.
+
+Delayed
+
+Display the delay duration when available.
+
+End of Day
+
+Use for mutual fund NAV and other daily data.
+
+Stale
+
+When data becomes older than the configured freshness threshold.
+
+Unavailable
+
+When:
+
+- Provider is disconnected.
+- Symbol is unsupported.
+- Request fails.
+- Data is not licensed or accessible.
+
+Do not display a fabricated fallback value.
+
+Refresh behavior
+
+Use:
+
+- WebSocket subscriptions where supported.
+- Controlled polling where appropriate.
+- Provider rate-limit controls.
+- Request deduplication.
+- Caching.
+- Retry with backoff.
+
+Do not send unnecessary API requests for every card individually.
+
+Use batch quote endpoints where supported.
+
+---
+
+PART 7 — LIVE COMPANY AND FUND LOGOS
+
+For the stock-card experience, company logos are important.
+
+Build a centralized logo metadata service.
+
+Requirements:
+
+1. Use provider-supplied company logos where licensed.
+2. Support AMC and mutual fund branding where available.
+3. Support supported crypto logos.
+4. Cache valid metadata.
+5. Use ticker initials when no logo exists.
+6. Use a neutral fallback icon after image failure.
+7. Never generate fake company logos.
+8. Never mismatch one company's logo with another company's symbol.
+
+Store:
+
+- Asset ID.
+- Symbol.
+- Company/fund name.
+- Logo URL.
+- Logo source.
+- Verification status.
+
+Use official or licensed assets and follow their usage terms.
+
+Do not scrape logos indiscriminately from random websites.
+
+---
+
+PART 8 — FIVE-YEAR PERFORMANCE ANALYSIS
+
+Build a proper historical ranking engine.
+
+For stocks and funds where at least five years of reliable history is available:
+
+Calculate:
+
+- Five-year CAGR.
+- Total five-year return.
+- Annualized volatility.
+- Maximum drawdown.
+- Best year.
+- Worst year.
+- Benchmark relative performance.
+- Data completeness.
+
+Create separate rankings:
+
+- Top historical performers.
+- Historical underperformers.
+- Lower-volatility assets.
+- High-volatility assets.
+
+Important rules
+
+- Use adjusted price or total-return data where available.
+- Account for splits and dividends when possible.
+- Exclude insufficient-history instruments.
+- Do not mix incompatible currency returns.
+- Use consistent date windows.
+- Identify survivorship-bias limitations.
+- Show exact calculation periods.
+
+Do not imply that five-year performance predicts the next five years.
+
+"High Performance" means historical performance only.
+
+---
+
+PART 9 — SAFETY AND INVESTMENT RISK LABELS
+
+Never describe any stock, mutual fund, Forex pair, or crypto asset as guaranteed safe.
+
+Use evidence-based labels:
+
+- Historically Lower Volatility.
+- Moderate Historical Volatility.
+- High Historical Volatility.
+- High Drawdown Risk.
+- Low Liquidity.
+- Concentrated Portfolio.
+- Data Insufficient.
+
+For mutual funds, display provider-reported riskometer information where supported.
+
+For individual stocks, show relevant historical metrics such as:
+
+- Volatility.
+- Maximum drawdown.
+- Beta where available.
+- Liquidity indicators.
+- Fundamental risk indicators.
+
+For crypto, display volatility, drawdown, liquidity, and concentration indicators where available.
+
+These labels are research indicators, not guarantees of safety.
+
+---
+
+PART 10 — WHERE TO INVEST / RESEARCH SHORTLIST
+
+Create a section called:
+
+Investment Research Shortlist
+
+Do not automatically tell every user which investment to buy.
+
+Allow users to discover assets based on their own filters and objectives.
+
+Support filters:
+
+- Asset class.
+- Investment horizon.
+- Historical volatility.
+- Market capitalization.
+- Liquidity.
+- Historical performance.
+- Dividend preference.
+- Sector.
+- Expense ratio for funds.
+- User's custom criteria.
+
+Show why an asset appeared in the shortlist.
+
+Example:
+
+"Selected because its historical five-year CAGR exceeded your chosen threshold."
+
+"Selected because its historical volatility was below your configured filter."
+
+Display:
+
+- Data source.
+- Calculation period.
+- Risk indicators.
+- Historical performance.
+- Key limitations.
+
+Include a clear disclaimer that this is research information and not personalized regulated investment advice.
+
+---
+
+PART 11 — SIP AND INVESTMENT CALCULATORS
+
+Ensure all calculators use validated formulas.
+
+Support:
+
+- SIP.
+- Step-Up SIP.
+- Lump Sum.
+- SWP.
+- CAGR.
+- Absolute Return.
+- Inflation-adjusted scenario.
+- Goal Planning.
+- Asset Allocation.
+
+Each calculator must:
+
+- Accept user inputs.
+- Validate inputs.
+- Show assumptions.
+- Display invested amount.
+- Display estimated gains.
+- Display estimated future value.
+- Show a chart.
+- Allow reset.
+- Avoid treating estimated returns as guaranteed.
+
+Use a separate calculation module and unit tests.
+
+---
+
+PART 12 — INVESTMENT CENTER PREMIUM UI
+
+Use TradeVault's existing premium striped card design.
+
+Do not introduce a separate inconsistent theme.
+
+Overview screen
+
+Use:
+
+- Clean dark/light surfaces.
+- Premium asset cards.
+- Subtle colored borders.
+- Restrained gradients.
+- Company logos.
+- Readable prices.
+- Positive/negative change indicators.
+- Clear data freshness badges.
+
+Asset cards
+
+Use a clean two-column grid on mobile where space allows.
+
+Desktop:
+
+- 3–4 columns depending on content width.
+
+Tablet:
+
+- 2–3 columns.
+
+Mobile:
+
+- 2 columns when readable.
+- Single column when labels or prices would otherwise be clipped.
+
+Do not shrink price text excessively.
+
+Vertical navigation
+
+Every category must be displayed vertically.
+
+No horizontal scrolling tabs.
+
+The main selected feature should open as its own workspace.
+
+Use clean page headers and contextual Back navigation.
+
+Search
+
+Place a universal investment search at the top of the Investment Center.
+
+Search must include all supported asset types.
+
+---
+
+PART 13 — WATCHLIST AND USER PREFERENCES
+
+Allow users to:
+
+- Save watchlists.
+- Mark favorite assets.
+- Manage recently viewed history.
+- Save screener filters.
+- Save comparison views.
+- Save mutual fund comparisons.
+- Save SIP scenarios.
+- Save investment research notes.
+
+All records must be scoped to the authenticated user's UID.
+
+Use the existing Firebase authentication and Firestore architecture.
+
+Do not make one user's watchlist visible to another user.
+
+---
+
+PART 14 — DATABASE ARCHITECTURE
+
+Inspect existing collections before creating new ones.
+
+Suggested logical entities:
+
+investmentWatchlists
+investmentWatchlistItems
+investmentRecentlyViewed
+investmentResearchNotes
+investmentSavedScreeners
+investmentSavedComparisons
+investmentCalculatorScenarios
+investmentUserPreferences
+investmentAlertRules
+investmentAlertEvents
+assetMetadata
+marketDataCache
+providerConfigurations
+
+Use actual schema naming conventions from the current project.
+
+Do not store huge market history data in Firestore if a suitable provider or cache layer is more appropriate.
+
+Respect provider licensing and storage restrictions.
+
+Never store secret API credentials in frontend-readable documents.
+
+All user-specific records must have authenticated ownership enforced through backend rules.
+
+---
+
+PART 15 — HOW TO USE GUIDES
+
+Add a small How to Use button to Investment Center and its major categories.
+
+Guides must explain:
+
+1. What the feature does.
+2. Required data.
+3. How to use it step by step.
+4. How to interpret the displayed metrics.
+5. What each filter means.
+6. How to save an item.
+7. How to understand source and freshness labels.
+8. What the feature cannot guarantee.
+
+Create beginner-friendly guides for:
+
+- Indian stock analysis.
+- US stock analysis.
+- Forex pairs.
+- Gold and silver.
+- Cryptocurrency.
+- Mutual fund comparison.
+- SIP calculation.
+- Five-year performance.
+- Volatility and risk.
+- Asset comparison.
+
+Keep explanations simple and practical.
+
+---
+
+PART 16 — INVESTMENT CENTER DATA PROVIDER SETTINGS
+
+Add provider configuration inside the existing Settings or Investment Center configuration area.
+
+Allow the administrator or authorized user to configure:
+
+- India market-data provider.
+- US/global market-data provider.
+- Forex provider.
+- Metals provider.
+- Crypto provider.
+- Mutual fund NAV data source.
+- Company logo source.
+
+Display:
+
+- Connected.
+- Not connected.
+- Authentication required.
+- Unsupported market.
+- Rate limit reached.
+- Provider error.
+- Last successful data request.
+
+Use backend secret storage.
+
+Do not expose keys in React code.
+
+Do not claim the app has live data before a successful live data test.
+
+Where licensing is needed for commercial display or redistribution, require verification before enabling that provider in production.
+
+---
+
+PART 17 — PROVIDER SETUP PRIORITY
+
+Evaluate the following provider choices before implementation:
+
+India market data
+
+Evaluate Upstox API for:
+
+- Market quotes.
+- Historical data.
+- WebSocket data.
+- Available instrument coverage.
+
+Also investigate licensing requirements for exchange-distributed data.
+
+Global assets
+
+Evaluate Twelve Data for:
+
+- US/global equities.
+- Forex.
+- Crypto.
+- Commodities.
+- ETFs.
+- Supported mutual fund data.
+
+Additional financial information
+
+Evaluate Financial Modeling Prep for:
+
+- Company profiles.
+- Financial statements.
+- Historical prices.
+- Company metadata.
+- Logo support.
+
+Indian mutual funds
+
+Use official AMFI information and/or a properly supported NAV data provider.
+
+IMPORTANT:
+
+Do not select a provider based only on marketing claims.
+
+Check actual:
+
+- Instrument coverage.
+- India exchange coverage.
+- US market coverage.
+- Update frequency.
+- Historical depth.
+- WebSocket availability.
+- Commercial display rights.
+- API rate limits.
+- Subscription requirements.
+
+If one provider does not support every asset class, use a multi-provider adapter architecture.
+
+Do not make the application dependent on one API unnecessarily.
+
+---
+
+PART 18 — MOBILE, TABLET AND DESKTOP EXPERIENCE
+
+Test the entire Investment Center at:
+
+- 360px.
+- 375px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1280px.
+- 1440px.
+- 1920px.
+
+Mobile
+
+- Vertical feature navigation.
+- Responsive asset cards.
+- Compact filters.
+- Search that fits the screen.
+- Mobile-friendly chart controls.
+- Scrollable asset details.
+- No horizontal page overflow.
+
+Tablet
+
+- Adaptive navigation drawer.
+- Responsive card grids.
+- Readable comparison tables.
+
+Desktop
+
+- Vertical navigation panel.
+- Wide research workspace.
+- Multi-column asset cards.
+- Properly sized charts.
+- Advanced filtering.
+- Optional watchlist side panel.
+
+Preserve existing TradeVault:
+
+- Light/Dark/System appearance.
+- Accent Color system.
+- Universal Back Navigation.
+- Mobile sidebar.
+- Desktop sidebar.
+- Existing routes and user data.
+
+Do not change unrelated existing pages.
+
+---
+
+PART 19 — FINANCIAL SAFETY AND DISCLAIMER
+
+Display a clear notice:
+
+"Investment Center provides market data, historical analysis, research tools, and hypothetical calculators. Historical performance is not a guarantee of future returns. Data may be delayed or unavailable depending on provider permissions and market conditions. This section does not execute investments or provide guaranteed investment returns."
+
+Do not:
+
+- Promise high returns.
+- Claim any investment is risk-free.
+- Generate personalized buy/sell commands as certainty.
+- Present historical winners as guaranteed future winners.
+- Confuse simulated calculators with actual returns.
+- Mix market data with investment advice.
+
+Clearly identify estimates and assumptions.
+
+---
+
+PART 20 — TESTING AND ACCEPTANCE CRITERIA
+
+The update is complete only when:
+
+1. Investment Center route works.
+2. All 10 categories appear vertically.
+3. All 60 features have working navigation destinations.
+4. Search works across asset classes.
+5. Supported company logos appear correctly.
+6. Missing logos use proper fallback icons.
+7. Supported Indian stock prices load from a real provider.
+8. Supported US stock prices load from a real provider.
+9. Forex data is sourced from a real provider.
+10. Metals data is sourced from a real provider.
+11. Crypto data includes DOGE and LTC where supported.
+12. Mutual fund NAV uses actual published NAV data.
+13. SIP calculator passes numerical tests.
+14. Five-year rankings use genuine historical data.
+15. Volatility rankings use documented calculations.
+16. All metrics show data timestamps.
+17. Live and delayed status is correct.
+18. Provider failures show honest unavailable states.
+19. No fabricated market prices exist.
+20. Asset logos are not mismatched.
+21. Watchlists persist correctly.
+22. Recently viewed persists correctly.
+23. Calculator scenarios save correctly.
+24. Mobile layouts work.
+25. Tablet layouts work.
+26. Desktop layouts work.
+27. Existing TradeVault functionality remains intact.
+
+---
+
+PART 21 — IMPLEMENTATION REPORT
+
+After implementation, provide an honest report with:
+
+1. Number of features completed out of 60.
+2. Number of features partially implemented.
+3. Data providers integrated.
+4. Providers requiring user credentials.
+5. Markets actually supported.
+6. Markets still unavailable.
+7. Live-data status by asset class.
+8. Delayed and EOD data status.
+9. Logo source and fallback behavior.
+10. Historical data coverage.
+11. SIP calculator test results.
+12. Five-year ranking calculation tests.
+13. Firestore changes.
+14. Security changes.
+15. Mobile test results.
+16. Desktop test results.
+17. Known limitations.
+
+Do not mark a feature complete merely because a UI page exists.
+
+FINAL GOAL:
+
+Build a premium TradeVault Investment Center that allows users to explore Indian stocks, American stocks, Forex pairs, metals, cryptocurrencies including Dogecoin and Litecoin, mutual funds, SIPs, and global markets.
+
+The interface should feel simple and premium while providing at least 60 useful investment features through vertical navigation.
+
+Use real, timestamped, correctly licensed market data wherever supported.
+
+Never show fabricated prices, fake company logos, or misleading investment rankings.
+
+Preserve the existing TradeVault application and all existing user data.

@@ -1,3 +1,4 @@
+import http from 'http';
 import express, { Request, Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
@@ -9,6 +10,9 @@ import { createAdminRouter } from './src/server/adminRoutes';
 import { createMT5Router } from './src/server/mt5/mt5Routes';
 import { createSmartAddTradeRouter } from './src/server/smartAddTradeRoutes';
 import { createMarketDataRouter } from './src/server/marketDataRoutes';
+import { createInvestmentRouter } from './src/server/investmentRoutes';
+import { createArenaRouter } from './src/server/arenaRoutes';
+import { attachMarketDataWebSocket } from './src/server/market-data/wsHub';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,6 +45,13 @@ async function startServer() {
 
   // 5. Professional Charting Market Data API (OHLCV Candles & Real Providers)
   app.use('/api/market-data', createMarketDataRouter());
+
+  // 6. Investment Center Multi-Provider Market Data & Analytics API
+  app.use('/api/investment', createInvestmentRouter());
+
+  // 7. Competition Arena Authoritative Trading Days & Event Validation API
+  app.use('/api/arena', createArenaRouter());
+  app.use('/api', createArenaRouter());
 
   // 2. Live News API (Fetches aggregated RSS & wire summaries with date boundaries)
   app.get('/api/news', async (req: Request, res: Response) => {
@@ -153,14 +164,23 @@ async function startServer() {
         hmr: false,
         watch: null
       },
-      appType: 'spa'
+      appType: 'custom'
     });
     app.use(vite.middlewares);
 
     // Guaranteed SPA fallback for all sub-routes in dev mode
     app.use('*', async (req: Request, res: Response, next) => {
-      // Don't intercept API routes
-      if (req.originalUrl.startsWith('/api')) {
+      // Never intercept API, WebSocket, Vite internals, module paths, or static asset extensions
+      const reqPath = (req.originalUrl || '').split('?')[0];
+      if (
+        req.method !== 'GET' ||
+        reqPath.startsWith('/api') ||
+        reqPath.startsWith('/ws') ||
+        reqPath.startsWith('/src/') ||
+        reqPath.startsWith('/node_modules/') ||
+        reqPath.startsWith('/@') ||
+        /\.[a-zA-Z0-9]{1,8}$/.test(reqPath)
+      ) {
         return next();
       }
       try {
@@ -176,8 +196,11 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`TradeVault server running on http://0.0.0.0:${PORT}`);
+  const httpServer = http.createServer(app);
+  attachMarketDataWebSocket(httpServer);
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`TradeVault HTTP + WebSocket server running on http://0.0.0.0:${PORT} (WS: /ws/market-data)`);
   });
 }
 

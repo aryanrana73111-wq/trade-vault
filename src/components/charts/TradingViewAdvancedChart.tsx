@@ -321,7 +321,7 @@ export function TradingViewAdvancedChart({
 
   return (
     <div
-      className={`relative w-full h-full min-h-[480px] bg-[#0b0f19] overflow-hidden flex flex-col ${className}`}
+      className={`relative w-full h-full min-h-[480px] bg-white dark:bg-[#0b0f19] overflow-hidden flex flex-col ${className}`}
       style={{ contain: 'paint' }}
       data-testid="tradingview-advanced-chart-container"
     >
@@ -334,13 +334,13 @@ export function TradingViewAdvancedChart({
 
       {/* Loading Overlay */}
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#0b0f19]/90 backdrop-blur-xs pointer-events-none">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/90 dark:bg-[#0b0f19]/90 backdrop-blur-xs pointer-events-none">
           <div className="w-10 h-10 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin mb-3 shadow-lg" />
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-200">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-200">
             <BarChart2 className="w-4 h-4 text-[var(--accent)]" />
             <span>Loading TradingView Advanced Chart</span>
           </div>
-          <div className="text-xs text-slate-400 mt-1 font-mono">
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
             {resolvedSymbol} • {resolvedInterval}m
           </div>
         </div>
@@ -348,14 +348,14 @@ export function TradingViewAdvancedChart({
 
       {/* Error Fallback with Retry */}
       {loadError && !isLoading && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-[#0b0f19]/95 backdrop-blur-sm">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-3 shadow-lg">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-6 text-center bg-white/95 dark:bg-[#0b0f19]/95 backdrop-blur-sm">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-3 shadow-lg">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-white mb-1.5">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5">
             TradingView Chart Unavailable
           </h3>
-          <p className="text-xs text-slate-400 max-w-md mb-5 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mb-5 leading-relaxed">
             {loadError}
           </p>
           <div className="flex items-center gap-3">

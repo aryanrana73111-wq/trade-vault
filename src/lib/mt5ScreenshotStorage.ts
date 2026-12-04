@@ -1,6 +1,5 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from './firebase';
-import { compressImageToDataUrl } from './avatarStorage';
 import { MT5ScreenshotMetadata } from '../types/mt5Screenshot';
 
 export interface SaveScreenshotParams {
@@ -20,6 +19,54 @@ export interface SaveScreenshotResult {
   metadata: MT5ScreenshotMetadata;
 }
 
+export interface SharedStorageUploadParams {
+  storagePath: string;
+  blob: Blob;
+  contentType: string;
+  cacheControl?: string;
+  customMetadata?: Record<string, string>;
+  timeoutMs?: number;
+}
+
+/**
+ * Shared single-shot Firebase Storage upload primitive used by Trade Screenshots
+ * and Competition Arena images (poster & prize pool), ensuring one unified
+ * Firebase instance, auth context, and uploadBytes -> getDownloadURL pipeline.
+ */
+export async function uploadTradeMediaToFirebaseStorage(
+  params: SharedStorageUploadParams
+): Promise<{ url: string; storagePath: string }> {
+  const {
+    storagePath,
+    blob,
+    contentType,
+    cacheControl,
+    customMetadata,
+    timeoutMs = 8000,
+  } = params;
+
+  if (!storage || !storage.app?.options?.storageBucket) {
+    throw new Error('Firebase Storage bucket is not configured in this environment.');
+  }
+
+  const storageRef = ref(storage, storagePath);
+  const uploadPromise = uploadBytes(storageRef, blob, {
+    contentType,
+    ...(cacheControl ? { cacheControl } : {}),
+    ...(customMetadata ? { customMetadata } : {}),
+  }).then((snapshot) => getDownloadURL(snapshot.ref));
+
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('Cloud storage upload timed out')), timeoutMs)
+  );
+
+  const cloudUrl = await Promise.race([uploadPromise, timeoutPromise]);
+  if (!cloudUrl) {
+    throw new Error('Failed to retrieve Storage download URL.');
+  }
+  return { url: cloudUrl, storagePath };
+}
+
 /**
  * Saves original MT5 screenshot as a trade attachment
  * Tries Firebase Storage first; falls back to compressed high-res data URL.
@@ -34,15 +81,13 @@ export async function saveMT5ScreenshotAttachment(
   let finalUrl = dataUrl;
   let storagePath: string | undefined = undefined;
 
-  // 1. Try Firebase Storage if online and storage initialized
+  // 1. Try Firebase Storage via shared single-shot upload helper
   if (typeof navigator !== 'undefined' && navigator.onLine && storage && dataUrl.startsWith('data:')) {
     try {
       const ext = fileName.split('.').pop() || 'jpg';
       const cleanFileName = `screenshot_${screenshotId}.${ext}`;
       const path = `users/${uid}/trades/${tradeId || 'pending'}/screenshots/${cleanFileName}`;
-      const storageRef = ref(storage, path);
 
-      // Convert base64 dataUrl to Uint8Array Blob
       const base64Part = dataUrl.split(',')[1];
       if (base64Part) {
         const byteCharacters = atob(base64Part);
@@ -50,11 +95,13 @@ export async function saveMT5ScreenshotAttachment(
         for (let i = 0; i < byteCharacters.length; i++) {
           byteNumbers[i] = byteCharacters.charCodeAt(i);
         }
-        const byteArray = new Uint8Array(byteNumbers);
-        const blob = new Blob([byteArray], { type: mimeType });
+        const blob = new Blob([new Uint8Array(byteNumbers)], { type: mimeType });
 
-        const uploadPromise = uploadBytes(storageRef, blob, {
+        const uploaded = await uploadTradeMediaToFirebaseStorage({
+          storagePath: path,
+          blob,
           contentType: mimeType,
+          timeoutMs: 4000,
           customMetadata: {
             ownerUid: uid,
             uploadedAt: now.toString(),
@@ -62,19 +109,11 @@ export async function saveMT5ScreenshotAttachment(
             analysisId: analysisId || '',
             currentImageId: currentImageId || '',
             rawSymbol: rawSymbol || '',
-            ticketId: ticketId || ''
-          }
-        }).then(snap => getDownloadURL(snap.ref));
-
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Cloud storage upload timed out')), 4000)
-        );
-
-        const cloudUrl = await Promise.race([uploadPromise, timeoutPromise]);
-        if (cloudUrl) {
-          finalUrl = cloudUrl;
-          storagePath = path;
-        }
+            ticketId: ticketId || '',
+          },
+        });
+        finalUrl = uploaded.url;
+        storagePath = uploaded.storagePath;
       }
     } catch (storageErr) {
       console.warn('Firebase Storage notice (persisting via optimized data URL fallback):', storageErr);

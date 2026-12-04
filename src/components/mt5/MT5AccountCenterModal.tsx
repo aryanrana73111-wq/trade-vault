@@ -262,9 +262,9 @@ export function MT5AccountCenterModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-150">
       <div 
-        className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] text-slate-900 dark:text-slate-100"
         onClick={e => e.stopPropagation()}
       >
         {/* If successfully connected, show celebration */}
@@ -287,7 +287,7 @@ export function MT5AccountCenterModal({
         ) : (
           <>
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
               <div className="flex items-center gap-3">
                 <div
                   style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
@@ -297,12 +297,12 @@ export function MT5AccountCenterModal({
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-100">MT5 Account Center</h2>
-                    <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">MT5 Account Center</h2>
+                    <span className="text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold">
                       Direct MT5 Gateway
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Connect existing MT5 accounts or create verified demo accounts through real broker gateways
                   </p>
                 </div>
@@ -311,15 +311,15 @@ export function MT5AccountCenterModal({
               <button 
                 onClick={onClose} 
                 disabled={isConnecting || isCreatingAccount}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors disabled:opacity-50"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* TAB SELECTOR: Connect Existing MT5 vs Create MT5 Account */}
-            <div className="px-6 pt-4 pb-2 bg-slate-950/20 border-b border-slate-800/80">
-              <div className="grid grid-cols-2 p-1 bg-slate-950/60 border border-slate-800 rounded-2xl">
+            <div className="px-6 pt-4 pb-2 bg-slate-50/60 dark:bg-slate-950/20 border-b border-slate-200 dark:border-slate-800/80">
+              <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl">
                 <button
                   type="button"
                   onClick={() => {
@@ -334,7 +334,7 @@ export function MT5AccountCenterModal({
                   className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     activeTab === 'connect'
                       ? 'shadow-md'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   <Zap className="w-4 h-4" />
@@ -355,7 +355,7 @@ export function MT5AccountCenterModal({
                   className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     activeTab === 'create'
                       ? 'shadow-md'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/40'
                   }`}
                 >
                   <Building className="w-4 h-4" />
@@ -366,33 +366,33 @@ export function MT5AccountCenterModal({
 
             {/* Error or Not Configured Banner */}
             {isConnectorNotConfigured ? (
-              <div className="mx-6 mt-4 p-4 bg-amber-950/30 border border-amber-800/60 rounded-2xl text-xs text-amber-200 space-y-2.5 animate-in fade-in duration-150">
+              <div className="mx-6 mt-4 p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl text-xs text-amber-900 dark:text-amber-200 space-y-2.5 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 font-bold text-amber-300">
-                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300">
+                    <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>MT5 Connector Not Configured</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsConnectorNotConfigured(false)}
-                    className="p-1 rounded-lg text-amber-400 hover:text-amber-200 hover:bg-amber-900/40 transition-colors"
+                    className="p-1 rounded-lg text-amber-600 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
                     title="Dismiss notice"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <p className="text-slate-300 leading-relaxed">
+                <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                   Real MT5 integration requires an external cloud provider. TradeVault refuses to simulate fake connections, fabricate balances, or generate fake logins.
                 </p>
-                <div className="p-2.5 bg-slate-950/80 rounded-xl border border-slate-800 font-mono text-[11px] text-slate-300 space-y-1">
-                  <div className="text-slate-400 font-semibold">Administrator Action:</div>
-                  <div>Configure <span className="text-emerald-400 font-bold">META_API_TOKEN</span> in your server environment variables.</div>
+                <div className="p-2.5 bg-white dark:bg-slate-950/80 rounded-xl border border-amber-200 dark:border-slate-800 font-mono text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
+                  <div className="text-slate-500 dark:text-slate-400 font-semibold">Administrator Action:</div>
+                  <div>Configure <span className="text-emerald-600 dark:text-emerald-400 font-bold">META_API_TOKEN</span> in your server environment variables.</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setActiveTab('create')}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-semibold text-[11px] border border-amber-500/20 transition-colors flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 font-semibold text-[11px] border border-amber-500/25 transition-colors flex items-center gap-1.5"
                   >
                     <Building className="w-3 h-3" />
                     <span>Explore Broker Directory</span>
@@ -400,18 +400,18 @@ export function MT5AccountCenterModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-[11px] border border-slate-700 transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[11px] border border-slate-200 dark:border-slate-700 transition-colors"
                   >
                     Enter Trades Manually
                   </button>
                 </div>
               </div>
             ) : errorMessage ? (
-              <div className="mx-6 mt-4 p-3.5 bg-rose-950/30 border border-rose-900/60 rounded-2xl text-xs text-rose-300 flex items-start gap-2.5 animate-in fade-in duration-150">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+              <div className="mx-6 mt-4 p-3.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-2xl text-xs text-rose-800 dark:text-rose-300 flex items-start gap-2.5 animate-in fade-in duration-150">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                 <div className="space-y-0.5 flex-1 min-w-0">
                   <p className="font-semibold">{errorMessage}</p>
-                  <p className="text-[11px] text-rose-300/80">
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300/80">
                     {errorMessage.toLowerCase().includes('not configured') || errorMessage.toLowerCase().includes('meta_api_token')
                       ? 'Real-time MT5 bridge requires the META_API_TOKEN server secret. You can also explore free broker demo accounts or log trades manually.'
                       : errorMessage.toLowerCase().includes('server') || errorMessage.toLowerCase().includes('unreachable')
@@ -424,7 +424,7 @@ export function MT5AccountCenterModal({
                 <button
                   type="button"
                   onClick={() => setErrorMessage(null)}
-                  className="p-1 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-900/40 transition-colors shrink-0"
+                  className="p-1 rounded-lg text-rose-500 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-200 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors shrink-0"
                   title="Dismiss error"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -444,21 +444,21 @@ export function MT5AccountCenterModal({
                     </div>
 
                     <div className="space-y-1.5">
-                      <h3 className="text-base font-bold text-slate-100">Authenticating MT5 Connection</h3>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Authenticating MT5 Connection</h3>
                       <p className="text-xs text-[var(--accent)] font-mono animate-pulse">{syncProgressStep}</p>
                     </div>
 
-                    <div className="max-w-xs mx-auto space-y-2 text-left bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-400">
+                    <div className="max-w-xs mx-auto space-y-2 text-left bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 text-xs text-slate-600 dark:text-slate-400">
                       <div className="flex items-center gap-2">
                         <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] animate-spin" />
                         <span>Verifying authenticated server {server}...</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         <span>Deriving user authorization from token...</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Server className="w-3.5 h-3.5 text-slate-400" />
+                        <Server className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>Reading authoritative balance & equity...</span>
                       </div>
                     </div>
@@ -469,7 +469,7 @@ export function MT5AccountCenterModal({
                     {/* FIELD 1: Broker Server */}
                     <div className="relative">
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                           Broker Server (e.g. SharkFunded-Live, ICMarkets-Demo)
                         </label>
                         <span className="text-[11px] text-slate-500 font-mono">Exact Match Required</span>
@@ -488,13 +488,13 @@ export function MT5AccountCenterModal({
                           }}
                           onFocus={() => setShowServerDropdown(true)}
                           placeholder="Type or select broker server name..."
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
 
                       {/* Server Suggestions Dropdown */}
                       {showServerDropdown && filteredServers.length > 0 && (
-                        <div className="absolute z-20 mt-1.5 w-full bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-800/60">
+                        <div className="absolute z-20 mt-1.5 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
                           {filteredServers.map((s, idx) => (
                             <button
                               key={idx}
@@ -503,14 +503,14 @@ export function MT5AccountCenterModal({
                                 setServer(s.server);
                                 setShowServerDropdown(false);
                               }}
-                              className="w-full text-left px-3.5 py-2.5 hover:bg-slate-800/80 transition-colors flex items-center justify-between text-xs"
+                              className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors flex items-center justify-between text-xs"
                             >
                               <div>
-                                <span className="font-mono font-bold text-slate-100">{s.server}</span>
-                                <span className="text-slate-400 ml-2 font-sans">({s.broker})</span>
+                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{s.server}</span>
+                                <span className="text-slate-500 dark:text-slate-400 ml-2 font-sans">({s.broker})</span>
                               </div>
                               <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-semibold ${
-                                s.type === 'demo' ? 'bg-amber-500/10 text-amber-400' : 'bg-blue-500/10 text-blue-400'
+                                s.type === 'demo' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
                               }`}>
                                 {s.type}
                               </span>
@@ -523,7 +523,7 @@ export function MT5AccountCenterModal({
                     {/* FIELD 2: MT5 Account Login */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                           MT5 Account Login Number
                         </label>
                         <span className="text-[11px] text-slate-500 font-mono">Provided by broker</span>
@@ -537,7 +537,7 @@ export function MT5AccountCenterModal({
                           value={loginId}
                           onChange={e => setLoginId(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="e.g. 10928374"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
                     </div>
@@ -545,10 +545,10 @@ export function MT5AccountCenterModal({
                     {/* FIELD 3: Password */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                           Password (Investor Read-Only or Master)
                         </label>
-                        <span className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
+                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1">
                           <ShieldCheck className="w-3 h-3" />
                           Investor password supported
                         </span>
@@ -559,12 +559,12 @@ export function MT5AccountCenterModal({
                           value={password}
                           onChange={e => setPassword(e.target.value)}
                           placeholder="Enter your MT5 investor or master password"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl pl-4 pr-10 py-2.5 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-200"
+                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -574,10 +574,10 @@ export function MT5AccountCenterModal({
                     {/* FIELD 4: Challenge Size (Metadata Only) */}
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                           Challenge Size / Original Starting Balance (Metadata Only)
                         </label>
-                        <span className="text-[11px] text-blue-400 font-mono">
+                        <span className="text-[11px] text-blue-600 dark:text-blue-400 font-mono">
                           $10K Standard for Shark Funded
                         </span>
                       </div>
@@ -604,7 +604,7 @@ export function MT5AccountCenterModal({
                               className={`py-2 px-2 rounded-xl text-xs font-semibold font-mono border transition-all cursor-pointer ${
                                 isSelectedAmt
                                   ? 'ring-1 ring-[var(--accent)]'
-                                  : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
+                                  : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
                               }`}
                             >
                               ${amt >= 1000 ? `${amt / 1000}K` : amt}
@@ -618,7 +618,7 @@ export function MT5AccountCenterModal({
                           value={customStartingBalance}
                           onChange={e => setCustomStartingBalance(e.target.value)}
                           placeholder="Or enter custom size (e.g. 10000)"
-                          className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-100 font-mono placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                          className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-900 dark:text-slate-100 font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                         />
                       </div>
                       <p className="text-[11px] text-slate-500">
@@ -628,13 +628,13 @@ export function MT5AccountCenterModal({
 
                     {/* FIELD 5: Initial Sync Period */}
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
                         Initial Trade Import Window
                       </label>
                       <select
                         value={initialSyncPeriod}
                         onChange={e => setInitialSyncPeriod(e.target.value)}
-                        className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+                        className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
                       >
                         <option value="30">Last 30 Days (Recommended)</option>
                         <option value="1">Today</option>
@@ -650,8 +650,8 @@ export function MT5AccountCenterModal({
                     </div>
 
                     {/* Read-Only Safety Note */}
-                    <div className="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl flex items-start gap-2.5 text-xs text-slate-400">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="p-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <p className="leading-relaxed">
                         TradeVault strictly imports trading data into your private journal. TradeVault cannot place, close, or modify orders on your broker account.
                       </p>
@@ -677,25 +677,25 @@ export function MT5AccountCenterModal({
                 <div className="space-y-5">
                   {/* Result Card if Created */}
                   {creationResult ? (
-                    <div className="p-5 bg-slate-950/80 border border-slate-800 rounded-2xl space-y-4">
+                    <div className="p-5 bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
                           <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold ${
                             creationResult.status === 'READY'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                              : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                           }`}>
                             {creationResult.status === 'READY' ? (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                             ) : (
-                              <HelpCircle className="w-5 h-5 text-amber-400" />
+                              <HelpCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                             )}
                           </div>
                           <div>
-                            <h4 className="text-sm font-bold text-slate-100">
+                            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                               {creationResult.status === 'READY' ? 'MT5 Account Ready' : 'Account Provisioned — Verification Pending'}
                             </h4>
-                            <p className="text-xs text-slate-400">
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
                               {selectedBroker.name} • Server: {creationResult.credentials?.server}
                             </p>
                           </div>
@@ -703,8 +703,8 @@ export function MT5AccountCenterModal({
 
                         <span className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded font-bold ${
                           creationResult.status === 'READY'
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'
                         }`}>
                           {creationResult.status}
                         </span>
@@ -712,45 +712,45 @@ export function MT5AccountCenterModal({
 
                       {/* Credentials Display */}
                       {creationResult.credentials && (
-                        <div className="space-y-2 bg-slate-900/90 border border-slate-800 p-4 rounded-xl font-mono text-xs">
+                        <div className="space-y-2 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-4 rounded-xl font-mono text-xs">
                           {/* Login */}
-                          <div className="flex items-center justify-between py-1 border-b border-slate-800/60">
-                            <span className="text-slate-400 font-sans">MT5 Login:</span>
+                          <div className="flex items-center justify-between py-1 border-b border-slate-200 dark:border-slate-800/60">
+                            <span className="text-slate-500 dark:text-slate-400 font-sans">MT5 Login:</span>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-100">{creationResult.credentials.login}</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100">{creationResult.credentials.login}</span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(creationResult.credentials!.login, 'login')}
-                                className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                                className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 title="Copy Login"
                               >
-                                {copiedLogin ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedLogin ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
                             </div>
                           </div>
 
                           {/* Password */}
                           {creationResult.credentials.password && (
-                            <div className="flex items-center justify-between py-1 border-b border-slate-800/60">
-                              <span className="text-slate-400 font-sans">Password:</span>
+                            <div className="flex items-center justify-between py-1 border-b border-slate-200 dark:border-slate-800/60">
+                              <span className="text-slate-500 dark:text-slate-400 font-sans">Password:</span>
                               <div className="flex items-center gap-2">
-                                <span className="font-bold text-emerald-400">
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400">
                                   {showCreatedPassword ? creationResult.credentials.password : '••••••••••••'}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setShowCreatedPassword(!showCreatedPassword)}
-                                  className="p-1 rounded text-slate-400 hover:text-slate-200"
+                                  className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
                                 >
                                   {showCreatedPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => copyToClipboard(creationResult.credentials!.password!, 'password')}
-                                  className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                                  className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                   title="Copy Password"
                                 >
-                                  {copiedPassword ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {copiedPassword ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                                 </button>
                               </div>
                             </div>
@@ -758,16 +758,16 @@ export function MT5AccountCenterModal({
 
                           {/* Server */}
                           <div className="flex items-center justify-between py-1">
-                            <span className="text-slate-400 font-sans">Server:</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-sans">Server:</span>
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-100">{creationResult.credentials.server}</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100">{creationResult.credentials.server}</span>
                               <button
                                 type="button"
                                 onClick={() => copyToClipboard(creationResult.credentials!.server, 'server')}
-                                className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800"
+                                className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                                 title="Copy Server"
                               >
-                                {copiedServer ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedServer ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
                             </div>
                           </div>
@@ -775,8 +775,8 @@ export function MT5AccountCenterModal({
                       )}
 
                       {/* Security Alert: Never stored */}
-                      <div className="p-3 bg-amber-950/20 border border-amber-900/40 rounded-xl flex items-start gap-2.5 text-xs text-amber-300">
-                        <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                      <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                        <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                         <p className="leading-relaxed">
                           Save this password securely. TradeVault does not save passwords in the database and will not display it again.
                         </p>
@@ -808,7 +808,7 @@ export function MT5AccountCenterModal({
                         <RefreshCw className="w-7 h-7 animate-spin" />
                       </div>
                       <div className="space-y-1">
-                        <h4 className="text-base font-bold text-slate-100">Provisioning Real MT5 Account</h4>
+                        <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">Provisioning Real MT5 Account</h4>
                         <p className="text-xs text-[var(--accent)] font-mono animate-pulse">{creationProgressStep}</p>
                       </div>
                       <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -819,7 +819,7 @@ export function MT5AccountCenterModal({
                     <>
                       {/* Step 1: Select Broker */}
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                           Select Broker or Firm
                         </label>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -839,19 +839,19 @@ export function MT5AccountCenterModal({
                                 }
                                 className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
                                   selectedBrokerId === broker.id
-                                    ? 'text-white shadow-md'
-                                    : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700'
+                                    ? 'text-slate-900 dark:text-white shadow-sm'
+                                    : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
                                 }`}
                               >
                               <div className="flex items-center justify-between mb-1">
                                 <span className="font-bold text-xs truncate">{broker.name}</span>
                                 <span className={`text-[9px] font-mono uppercase px-1.5 py-0.2 rounded font-semibold ${
-                                  broker.category === 'prop' ? 'text-purple-400 bg-purple-950/60' : 'text-blue-400 bg-blue-950/60'
+                                  broker.category === 'prop' ? 'text-purple-700 dark:text-purple-400 bg-purple-100 dark:bg-purple-950/60' : 'text-blue-700 dark:text-blue-400 bg-blue-100 dark:bg-blue-950/60'
                                 }`}>
                                   {broker.category === 'prop' ? 'Prop Firm' : 'CFD'}
                                 </span>
                               </div>
-                              <p className="text-[10px] text-slate-400 truncate">
+                              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                                 {broker.capabilities.demoCreationSupported ? 'Creation available' : 'Broker website only'}
                               </p>
                             </button>
@@ -862,22 +862,22 @@ export function MT5AccountCenterModal({
                       {/* Step 2: Capability-Aware Broker Information */}
                       {brokerCapabilities.category === 'prop' ? (
                         /* Case A: Prop Firm (Shark Funded, FTMO, Funding Pips) */
-                        <div className="p-5 bg-purple-950/20 border border-purple-900/40 rounded-2xl space-y-4">
-                          <div className="flex items-center gap-2.5 text-purple-300 font-bold text-sm">
-                            <Building className="w-5 h-5 text-purple-400" />
+                        <div className="p-5 bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/40 rounded-2xl space-y-4">
+                          <div className="flex items-center gap-2.5 text-purple-800 dark:text-purple-300 font-bold text-sm">
+                            <Building className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                             <span>Proprietary Trading Firm Account</span>
                           </div>
 
-                          <p className="text-xs text-slate-300 leading-relaxed">
-                            <span className="font-semibold text-purple-200">{selectedBroker.name}</span> is an evaluation-based proprietary trading firm. Prop-firm challenge accounts cannot be created by third-party applications and must be opened directly through their official portal.
+                          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            <span className="font-semibold text-purple-900 dark:text-purple-200">{selectedBroker.name}</span> is an evaluation-based proprietary trading firm. Prop-firm challenge accounts cannot be created by third-party applications and must be opened directly through their official portal.
                           </p>
 
-                          <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2 text-xs">
-                            <div className="font-semibold text-slate-200">How to Connect Your Account:</div>
-                            <ol className="list-decimal list-inside space-y-1 text-slate-400 text-[11px]">
+                          <div className="p-3.5 bg-white dark:bg-slate-950/80 rounded-xl border border-purple-200 dark:border-slate-800 space-y-2 text-xs">
+                            <div className="font-semibold text-slate-900 dark:text-slate-200">How to Connect Your Account:</div>
+                            <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-400 text-[11px]">
                               <li>Open a challenge or free trial on the official {selectedBroker.name} portal.</li>
                               <li>Retrieve your MT5 Login ID, password, and server.</li>
-                              <li>Switch to the <span className="text-blue-400 font-semibold">Connect Existing MT5</span> tab to link your account.</li>
+                              <li>Switch to the <span className="text-blue-600 dark:text-blue-400 font-semibold">Connect Existing MT5</span> tab to link your account.</li>
                             </ol>
                           </div>
 
@@ -898,7 +898,7 @@ export function MT5AccountCenterModal({
                                 setServer(selectedBroker.servers[0]?.name || '');
                                 setActiveTab('connect');
                               }}
-                              className="text-xs font-semibold border-slate-700"
+                              className="text-xs font-semibold border-slate-300 dark:border-slate-700"
                             >
                               Connect Existing MT5
                             </Button>
@@ -906,14 +906,14 @@ export function MT5AccountCenterModal({
                         </div>
                       ) : !brokerCapabilities.demoCreationSupported ? (
                         /* Case B: Retail Broker with no automated demo creation API */
-                        <div className="p-5 bg-slate-950/60 border border-slate-800 rounded-2xl space-y-4">
-                          <div className="flex items-center gap-2.5 text-slate-200 font-bold text-sm">
-                            <AlertCircle className="w-5 h-5 text-amber-400" />
+                        <div className="p-5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-4">
+                          <div className="flex items-center gap-2.5 text-slate-900 dark:text-slate-200 font-bold text-sm">
+                            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                             <span>Broker Website Registration Required</span>
                           </div>
 
-                          <p className="text-xs text-slate-300 leading-relaxed">
-                            Demo account creation is not available for <span className="font-semibold text-slate-100">{selectedBroker.name}</span> through TradeVault. Please open a free demo account on the official broker website, then connect it in TradeVault.
+                          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Demo account creation is not available for <span className="font-semibold text-slate-900 dark:text-slate-100">{selectedBroker.name}</span> through TradeVault. Please open a free demo account on the official broker website, then connect it in TradeVault.
                           </p>
 
                           <div className="flex flex-col sm:flex-row gap-2 pt-1">
@@ -934,7 +934,7 @@ export function MT5AccountCenterModal({
                                 setServer(selectedBroker.servers[0]?.name || '');
                                 setActiveTab('connect');
                               }}
-                              className="text-xs font-semibold border-slate-700"
+                              className="text-xs font-semibold border-slate-300 dark:border-slate-700"
                             >
                               Connect Existing MT5
                             </Button>
@@ -943,9 +943,9 @@ export function MT5AccountCenterModal({
                       ) : (
                         /* Case C: Retail Broker with automated demo creation */
                         <div className="space-y-4">
-                          <div className="flex items-center justify-between p-3 bg-emerald-950/20 border border-emerald-900/40 rounded-xl text-xs text-emerald-300">
+                          <div className="flex items-center justify-between p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-xl text-xs text-emerald-800 dark:text-emerald-300">
                             <div className="flex items-center gap-2">
-                              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                               <span>Broker creation available via external gateway</span>
                             </div>
                             <span className="font-mono text-[10px] uppercase font-bold">Verified Provider</span>
@@ -953,7 +953,7 @@ export function MT5AccountCenterModal({
 
                           {/* Deposit Selection */}
                           <div className="space-y-1.5">
-                            <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
                               Demo Starting Balance
                             </label>
                             <div className="grid grid-cols-4 gap-2">
@@ -974,7 +974,7 @@ export function MT5AccountCenterModal({
                                   className={`py-2 rounded-xl text-xs font-semibold font-mono border transition-all cursor-pointer ${
                                     createDeposit === amt
                                       ? 'ring-1 ring-[var(--accent)]'
-                                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700'
+                                      : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
                                   }`}
                                 >
                                   ${amt >= 1000 ? `${amt / 1000}K` : amt}
@@ -986,13 +986,13 @@ export function MT5AccountCenterModal({
                           {/* Currency & Leverage */}
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5 block">
                                 Account Currency
                               </label>
                               <select
                                 value={createCurrency}
                                 onChange={e => setCreateCurrency(e.target.value)}
-                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                                className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                               >
                                 <option value="USD">USD ($)</option>
                                 <option value="EUR">EUR (€)</option>
@@ -1001,13 +1001,13 @@ export function MT5AccountCenterModal({
                             </div>
 
                             <div>
-                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                              <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5 block">
                                 Leverage
                               </label>
                               <select
                                 value={createLeverage}
                                 onChange={e => setCreateLeverage(parseInt(e.target.value, 10))}
-                                className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                                className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                               >
                                 <option value="30">1:30 (Retail Standard)</option>
                                 <option value="100">1:100 (Balanced)</option>
@@ -1019,13 +1019,13 @@ export function MT5AccountCenterModal({
 
                           {/* Server Selection */}
                           <div>
-                            <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                            <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5 block">
                               Demo Server
                             </label>
                             <select
                               value={createServer || selectedBroker.servers.find(s => s.type === 'demo')?.name || selectedBroker.servers[0]?.name}
                               onChange={e => setCreateServer(e.target.value)}
-                              className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+                              className="w-full bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
                             >
                               {selectedBroker.servers.map(s => (
                                 <option key={s.name} value={s.name}>
@@ -1037,19 +1037,19 @@ export function MT5AccountCenterModal({
 
                           {/* Creation Error Banner */}
                           {creationError && (
-                            <div className="p-3.5 bg-rose-950/30 border border-rose-900/60 rounded-xl text-xs text-rose-300 space-y-2">
+                            <div className="p-3.5 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 rounded-xl text-xs text-rose-800 dark:text-rose-300 space-y-2">
                               <div className="flex items-center gap-2 font-semibold">
-                                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                                <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                                 <span>{creationError}</span>
                               </div>
-                              <p className="text-[11px] text-rose-300/80">
+                              <p className="text-[11px] text-rose-700 dark:text-rose-300/80">
                                 You can register a demo account directly on the official {selectedBroker.name} website:
                               </p>
                               <a
                                 href={brokerCapabilities.demoRegistrationUrl || brokerCapabilities.officialWebsiteUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 underline font-semibold"
+                                className="inline-flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                               >
                                 <span>Visit {selectedBroker.name} Portal</span>
                                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1072,14 +1072,14 @@ export function MT5AccountCenterModal({
                       )}
 
                       {/* Live Account Advisory Note */}
-                      <div className="pt-3 border-t border-slate-800/60 text-xs text-slate-400 space-y-1">
-                        <div className="flex items-center justify-between text-slate-300">
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800/60 text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                        <div className="flex items-center justify-between text-slate-800 dark:text-slate-300">
                           <span className="font-semibold">Looking for a Live Account?</span>
                           <a
                             href={selectedBroker.capabilities.liveRegistrationUrl || selectedBroker.website}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-400 hover:text-blue-300 flex items-center gap-1 font-semibold"
+                            className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 font-semibold"
                           >
                             <span>Open Live Account</span>
                             <ExternalLink className="w-3.5 h-3.5" />

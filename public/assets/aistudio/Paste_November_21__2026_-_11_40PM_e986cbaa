@@ -1,0 +1,1450 @@
+# TRADEVAULT — INVESTMENT CENTER MASTER REDESIGN V2
+## Complete Indian Stock Universe + Universal Investment Search + Full Company Research + Real Fundamental Data + Live Candlestick Charts + Verified Company Logos
+
+Act as a Principal Financial Data Architect, Senior Equity Research Platform Engineer, Market Data Infrastructure Engineer, and Award-Winning FinTech UI/UX Designer with 15+ years of professional experience.
+
+You are upgrading the existing TradeVault Investment Center.
+
+The current implementation has serious problems:
+
+1. Many Indian listed stocks are missing from the searchable stock list.
+2. Jio, Vodafone Idea (VI), and other companies are not consistently discoverable.
+3. Stock search only returns a limited selection.
+4. Fundamental information frequently displays "Unavailable" even when the provider may have that information.
+5. Company logos are missing.
+6. Individual stock pages are incomplete.
+7. Some stock detail pages do not display a chart.
+8. Candlestick charts do not consistently update from genuine market data.
+9. Investment navigation wastes available screen space.
+10. There is no persistent universal investment search across all sub-sections.
+
+I want you to rebuild the Investment Center's stock discovery, stock research, data integration, charts, and interface.
+
+**Do not simply add more sample stock cards. Build a proper market instrument catalog, real data mapping system, and complete individual company research page.**
+
+First audit the existing code and data providers.
+
+Preserve all existing Investment Center features that are working, but rebuild the incomplete implementations.
+
+Do not damage other TradeVault modules.
+
+---
+
+# PART 1 — BUILD A COMPLETE INDIAN LISTED STOCK UNIVERSE
+
+This is the first priority.
+
+I do not want a manually maintained list of 50 or 100 popular stocks.
+
+I want a regularly updated instrument catalog containing all supported actively listed Indian equity stocks from NSE and BSE.
+
+## A. Full instrument master
+
+Use appropriate official or licensed exchange/provider instrument catalogs.
+
+Evaluate:
+
+- Upstox BOD Instruments.
+- NSE instrument/security master.
+- BSE security master.
+- An additional licensed data source where provider coverage requires it.
+
+Do not depend on a hardcoded array inside React.
+
+Create a scheduled backend synchronization process.
+
+Required fields:
+
+- Instrument ID.
+- ISIN.
+- NSE symbol.
+- BSE scrip code.
+- Exchange.
+- Company name.
+- Short name.
+- Instrument type.
+- Segment.
+- Trading status.
+- Listing status.
+- Currency.
+- Lot size where relevant.
+- Tick size where available.
+- Provider instrument key.
+- Logo identity.
+- Last synchronization timestamp.
+
+Use ISIN to identify the underlying company/security where available.
+
+Use provider instrument IDs or exchange-specific identifiers to distinguish separate exchange listings.
+
+## B. Coverage requirements
+
+Include all eligible active equity securities present in the connected authoritative instrument catalogs, subject to provider entitlements.
+
+Include:
+
+- NSE Mainboard equities.
+- BSE Mainboard equities.
+- NSE SME equities where supported.
+- BSE SME equities where supported.
+- Newly listed companies after they appear in the official master.
+- Existing actively traded securities.
+- Both NSE and BSE listings of the same underlying company where available.
+
+Provide filters for:
+
+- All Indian Stocks.
+- NSE.
+- BSE.
+- Mainboard.
+- SME.
+- Active.
+- Suspended.
+- Delisted, only if historical lookup is supported.
+
+Do not mix ETFs, mutual funds, bonds, derivatives, and ordinary equity stocks into the default stock results.
+
+Give those asset classes their own categories.
+
+## C. New listing synchronization
+
+Run instrument-master synchronization:
+
+- At application startup only if the cached master is expired.
+- Through a scheduled backend process.
+- After an administrator-triggered manual refresh.
+
+Do not download the entire instrument master for every user search.
+
+Store a version and last-sync timestamp.
+
+Detect newly listed securities automatically.
+
+Detect removed, suspended, or changed instrument records.
+
+Do not destroy historical records when an instrument disappears from the current active catalog.
+
+## D. Specific search validation
+
+Verify that the refreshed catalog can find:
+
+- Reliance Industries.
+- Jio Financial Services.
+- Jio Platforms.
+- Vodafone Idea.
+- Tata Consultancy Services.
+- Infosys.
+- HDFC Bank.
+- ICICI Bank.
+- State Bank of India.
+- Bharti Airtel.
+- ITC.
+- Larsen & Toubro.
+- Tata Motors.
+- Adani Enterprises.
+- Other companies present in the current NSE/BSE master.
+
+These are search test cases, not a hardcoded limit on the universe.
+
+For Jio-related companies, identify each entity separately using its actual current exchange listing and identifiers.
+
+Do not confuse Jio Platforms with Jio Financial Services.
+
+## E. Search index
+
+Build a dedicated searchable asset index.
+
+Include searchable fields:
+
+- Full company name.
+- Company short name.
+- NSE symbol.
+- BSE code.
+- ISIN.
+- Exchange.
+- Common name.
+- Registered aliases.
+- Provider symbol.
+- Normalized search text.
+
+Support:
+- Exact matching.
+- Prefix matching.
+- Partial matching.
+- Case-insensitive matching.
+- Common company-name searches.
+- ISIN search.
+- Exchange filtering.
+
+Do not limit results to the first 20 or 50 manually entered stocks.
+
+Use pagination and server-side search.
+
+If the current search infrastructure cannot efficiently index the complete catalog, implement a suitable search service or properly indexed backend search.
+
+Do not run an expensive full Firestore scan on each keystroke.
+
+---
+
+# PART 2 — ONE UNIVERSAL INVESTMENT SEARCH BAR
+
+This is a core requirement.
+
+Create one permanent global search bar for the entire Investment Center.
+
+The search bar must remain accessible when users navigate into any investment category or sub-page.
+
+Examples:
+
+- Investment Overview.
+- Indian Markets.
+- US Markets.
+- Forex Markets.
+- Metals & Commodities.
+- Cryptocurrency.
+- Mutual Funds & SIP.
+- Stock Screener.
+- Investment Research.
+- Company Details.
+- Technical Analysis.
+
+Do not create separate search systems that behave differently on different pages.
+
+## A. Search position
+
+At the top of every Investment Center page, display:
+
+**Search stocks, companies, Forex, crypto, metals and funds...**
+
+On desktop:
+
+- Place it in a consistent sticky workspace header.
+- Use available horizontal width efficiently.
+- Keep the current page/category information visible.
+
+On mobile:
+
+- Use a full-width compact search field.
+- Keep it accessible without requiring navigation back to Investment Overview.
+- Avoid overlapping browser safe areas.
+- Allow opening a dedicated full-screen search view if necessary.
+
+## B. Search behavior
+
+When the user types a query:
+
+1. Debounce requests.
+2. Search the backend asset index.
+3. Return actual matching assets.
+4. Group results by asset class.
+5. Show company logo.
+6. Show company name.
+7. Show ticker symbol.
+8. Show exchange.
+9. Show asset type.
+10. Show available latest price if permitted.
+11. Show price data status.
+12. Allow direct navigation to the asset page.
+
+Search categories:
+
+- Indian Stocks.
+- US Stocks.
+- Forex.
+- Metals.
+- Cryptocurrency.
+- ETFs.
+- Mutual Funds.
+
+## C. Example expected results
+
+Searching `Jio` should find the matching Jio-related companies from the current catalog.
+
+Searching `VI` or `Vodafone Idea` should find Vodafone Idea if active in the catalog.
+
+Searching `Reliance` should find the applicable Reliance securities.
+
+Searching `INE002A01018` should identify the matching security using its ISIN where present.
+
+Searching should not return unrelated companies just because a word is similar.
+
+## D. Search code
+
+Create a reusable search component.
+
+```tsx
+import { useEffect, useState } from "react";
+
+type AssetSearchResult = {
+  assetId: string;
+  name: string;
+  symbol: string;
+  exchange: string | null;
+  isin: string | null;
+  assetClass: string;
+  logoUrl: string | null;
+};
+
+type Props = {
+  onSelect: (asset: AssetSearchResult) => void;
+};
+
+export function InvestmentGlobalSearch({ onSelect }: Props) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] =
+    useState<AssetSearchResult[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const normalized = query.trim();
+
+    if (normalized.length < 2) {
+      setResults([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const response = await fetch(
+          `/api/investment/search?q=${encodeURIComponent(normalized)}`,
+          {
+            signal: controller.signal,
+            credentials: "include",
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Search service failed");
+        }
+
+        const data = await response.json();
+
+        setResults(Array.isArray(data.results) ? data.results : []);
+      } catch (err) {
+        if (
+          err instanceof DOMException &&
+          err.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setError("Unable to search assets right now.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  return (
+    <div className="investment-global-search">
+      <input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search stocks, companies, Forex, crypto..."
+        aria-label="Search all investments"
+      />
+
+      {loading && <p>Searching...</p>}
+
+      {error && <p role="alert">{error}</p>}
+
+      {!loading && !error && results.map((asset) => (
+        <button
+          type="button"
+          key={asset.assetId}
+          onClick={() => onSelect(asset)}
+        >
+          <span>
+            {asset.logoUrl ? (
+              <img src={asset.logoUrl} alt="" />
+            ) : (
+              asset.name.slice(0, 2).toUpperCase()
+            )}
+          </span>
+
+          <strong>{asset.name}</strong>
+          <small>{asset.symbol} · {asset.exchange}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+```
+
+Adapt this component to the existing router and asset models.
+
+Add keyboard navigation, clear button, loading states, empty results, and mobile full-screen search where appropriate.
+
+This search must be shared across all Investment Center routes.
+
+---
+
+# PART 3 — BUILD COMPLETE INDIAN STOCK DETAIL PAGES
+
+When a user clicks a company or stock, open its dedicated research page.
+
+Suggested route:
+
+`/investment/india/stocks/:assetId`
+
+Use the reference screenshot as the content and information-density inspiration.
+
+The page should not look like a simple price card.
+
+It must be a proper company research workspace.
+
+Every page must use the selected company's actual asset ID and correct data sources.
+
+## Stock detail page structure
+
+### SECTION A — Company Header
+
+At the top show:
+
+- Verified company logo.
+- Full company name.
+- NSE symbol.
+- BSE code where available.
+- ISIN.
+- Exchange.
+- Sector.
+- Watchlist star.
+- Share button where supported.
+
+Below the heading show:
+
+- Latest price.
+- Daily absolute change.
+- Daily percentage change.
+- Live/Delayed/EOD status.
+- Market open/closed status.
+- Provider timestamp.
+
+Do not use a generic icon when a verified real company logo is available.
+
+### SECTION B — Performance
+
+Create a premium performance panel.
+
+Display:
+
+1. Today's Low.
+2. Today's High.
+3. Previous Close.
+4. Open Price.
+5. Current or Latest Traded Price.
+6. Volume.
+7. Lower Circuit.
+8. Upper Circuit.
+9. Day Range Position.
+10. Available market depth summary.
+
+Use actual provider fields.
+
+If lower/upper circuit or market depth is not supported for an instrument, explain the limitation instead of inventing values.
+
+Calculate day-range position only when today's high exceeds today's low.
+
+### SECTION C — Fundamental Metrics
+
+This section must contain actual company fundamentals wherever they are available from the connected provider.
+
+Display:
+
+1. Market Capitalization.
+2. P/E Ratio (TTM).
+3. P/E Ratio (annual/other supported basis).
+4. EPS (TTM).
+5. P/B Ratio.
+6. ROE.
+7. ROA.
+8. ROCE.
+9. EV/EBITDA.
+10. Dividend Yield.
+11. Industry P/E.
+12. Book Value.
+13. Debt-to-Equity.
+14. Face Value.
+15. Operating Margin.
+16. Net Profit Margin.
+17. Revenue Growth.
+18. Profit Growth.
+
+Do not leave these fields empty because of incorrect API response mapping.
+
+Inspect the real provider response schema.
+
+Map every available field to the correct display field.
+
+Do not substitute a different metric under the wrong label.
+
+### Fundamental calculation rules
+
+Examples:
+
+P/E:
+Market price divided by earnings per share, using compatible dates and units.
+
+P/B:
+Market price divided by book value per share.
+
+ROE:
+Profit attributable to equity shareholders divided by an appropriate average equity measure, using the provider's documented definition.
+
+Debt-to-Equity:
+Use the provider's specified debt and equity definitions.
+
+Dividend Yield:
+Use compatible annual dividend and price periods.
+
+Do not calculate ratios if the required inputs or definitions are incomplete.
+
+For every metric record:
+
+- Value.
+- Unit.
+- Reporting period.
+- Source.
+- As-of date.
+- Whether provider-reported or calculated.
+
+### SECTION D — FINANCIAL PERFORMANCE
+
+Create a complete Financial Performance panel.
+
+Provide:
+
+- Quarterly.
+- Yearly.
+
+Use a clean segmented control.
+
+Display historical financial data where available.
+
+Required metrics:
+
+- Revenue.
+- Operating Expenses.
+- Operating Profit.
+- EBITDA where available.
+- Net Profit.
+- EPS.
+- Operating Margin.
+- Net Profit Margin.
+
+### Financial charts
+
+Display:
+- Revenue trend.
+- Profit trend.
+- EPS trend.
+- Margin trend.
+
+Use actual quarterly/yearly data.
+
+Do not generate artificial bars.
+
+When comparing periods, clearly label the financial year or quarter.
+
+Support Consolidated and Standalone views where the provider supplies both.
+
+### SECTION E — Growth Analysis
+
+Display:
+
+- Revenue Growth.
+- Net Profit Growth.
+- EPS Growth.
+- 1-Year Growth.
+- 3-Year CAGR.
+- 5-Year CAGR where enough history exists.
+
+Calculate CAGR as:
+
+```ts
+export function calculateCAGR(
+  beginningValue: number,
+  endingValue: number,
+  years: number
+): number | null {
+  if (
+    beginningValue <= 0 ||
+    endingValue <= 0 ||
+    years <= 0 ||
+    !Number.isFinite(beginningValue) ||
+    !Number.isFinite(endingValue) ||
+    !Number.isFinite(years)
+  ) {
+    return null;
+  }
+
+  return (
+    Math.pow(endingValue / beginningValue, 1 / years) - 1
+  ) * 100;
+}
+```
+
+This formula assumes positive comparable beginning and ending values.
+
+For companies with negative or near-zero starting profits, use a suitable growth representation rather than showing a misleading CAGR.
+
+### SECTION F — About Company
+
+Display verified company information:
+
+- Business Description.
+- CEO/Managing Director where verified.
+- Founded/Incorporation Year.
+- Industry.
+- Sector.
+- Headquarters.
+- Registered Website.
+- NSE Symbol.
+- BSE Code.
+- ISIN.
+
+Do not infer the CEO or foundation year from an unrelated source.
+
+For company profile information, use verified corporate data.
+
+Provide a source link where available.
+
+### SECTION G — Shareholding Pattern
+
+Create a quarterly shareholding pattern section.
+
+Display:
+
+- Promoters.
+- FII / FPI.
+- DII.
+- Mutual Funds where separately available.
+- Insurance companies where separately available.
+- Public.
+- Other holders where provided.
+
+Create a historical quarter comparison.
+
+Display:
+- Current reported quarter.
+- Previous reported quarter.
+- Percentage change.
+- Source.
+- Filing date.
+
+Provide a donut or stacked bar chart.
+
+Do not classify all DII as mutual funds.
+
+Do not invent holder percentages.
+
+### SECTION H — Top Mutual Funds Invested
+
+Build a separate Top Mutual Funds / Institutional Holdings panel.
+
+Where actual fund-wise holdings data is available, display:
+
+- Mutual Fund name.
+- AMC name.
+- Number of shares held where reported.
+- Portfolio weight where reported.
+- Change in holding.
+- Reporting quarter.
+- Data source.
+
+Do not derive fund-level holdings from the aggregate DII percentage.
+
+If only aggregate DII data is available, show the aggregate figure and state that individual fund-level holdings are not supplied by the current provider.
+
+### SECTION I — Similar Stocks
+
+Display verified peer companies.
+
+Use:
+- Sector.
+- Industry.
+- Business category.
+- Competitor data where available.
+
+Each similar-stock row should show:
+- Actual logo.
+- Company name.
+- Symbol.
+- Latest price.
+- Daily percentage change.
+
+Do not select arbitrary companies.
+
+Do not recommend a stock solely because it belongs to the same industry.
+
+### SECTION J — Recently Viewed
+
+Display the user's recently viewed securities.
+
+Include:
+- Company logo.
+- Name.
+- Symbol.
+- Latest price if available.
+- Daily percentage change.
+- Data status.
+
+Store recent history per authenticated user.
+
+---
+
+# PART 4 — ADD A PROFESSIONAL TECHNICAL ANALYSIS SECTION TO EVERY STOCK PAGE
+
+Every supported equity detail page must include a visible chart section.
+
+Do not allow the chart to disappear because the user came from search instead of the main Stock Explorer.
+
+Place a price chart near the upper part of the company research page.
+
+## A. Required candlestick chart
+
+Use a real candlestick charting library.
+
+Reuse the existing chart library if appropriate.
+
+Display genuine OHLC candles.
+
+Every candle must contain:
+
+- Timestamp.
+- Open.
+- High.
+- Low.
+- Close.
+- Volume where available.
+
+Reject invalid OHLC records.
+
+### Chart timeframes
+
+Provide:
+
+- 1D.
+- 1W.
+- 1M.
+- 3M.
+- 6M.
+- 1Y.
+- 5Y.
+- MAX where sufficient history exists.
+
+Provide chart intervals based on provider support:
+
+- 1 minute.
+- 5 minutes.
+- 15 minutes.
+- 30 minutes.
+- 1 hour.
+- Daily.
+- Weekly.
+- Monthly.
+
+Do not offer an interval if the provider does not support it.
+
+### Live chart behavior
+
+For currently open markets:
+
+- Historical candles must come from real historical OHLC data.
+- The active candle must update using real market ticks or provider candle updates.
+- Update the active candle's Close.
+- Update High and Low when new actual prices establish new extrema.
+- Update Volume only from actual volume/tick quantity where the provider supplies it.
+- Do not fabricate candle values.
+
+For closed markets:
+
+- Keep the final valid candle stable.
+- Display market closed status.
+- Show the latest available market timestamp.
+
+For crypto:
+
+- Support 24/7 price updates.
+- Do not use equity market hours.
+
+### B. Technical indicators
+
+Add a collapsible indicator selection panel.
+
+Support:
+
+1. SMA 20.
+2. SMA 50.
+3. SMA 100.
+4. SMA 200.
+5. EMA 9.
+6. EMA 20.
+7. EMA 50.
+8. RSI 14.
+9. MACD.
+10. Bollinger Bands.
+11. VWAP where intraday volume data supports it.
+12. ATR 14.
+13. Volume.
+14. Supertrend if a documented calculation is implemented.
+
+Use correct calculation periods.
+
+Do not show values when there are insufficient historical candles.
+
+### C. Technical summary
+
+Display actual calculated indicators:
+
+- Short-term trend.
+- Medium-term trend.
+- Long-term trend.
+- RSI.
+- MACD state.
+- Price vs moving averages.
+- ATR.
+- Current volume relative to historical average.
+
+Use descriptive labels such as:
+
+- Above SMA 50.
+- Below SMA 200.
+- RSI 14 = actual value.
+- Positive MACD crossover.
+- Negative MACD crossover.
+
+Do not generate guaranteed Buy/Sell predictions.
+
+Clearly label this as technical analysis, not investment advice.
+
+### D. Chart tools
+
+Support:
+
+- Crosshair.
+- Zoom.
+- Pan.
+- Full-screen chart.
+- Price scale.
+- Indicator toggles.
+- Date range selection.
+- Candlestick and line view.
+
+Ensure the chart is responsive on desktop, tablet and mobile.
+
+---
+
+# PART 5 — REAL COMPANY LOGOS FOR ALL SUPPORTED STOCKS
+
+The current Investment Center displays incomplete or missing logos.
+
+Fix the asset-logo system globally.
+
+## A. Verified company logo service
+
+Create a centralized Company Logo Service.
+
+Use actual logo metadata from verified or licensed sources.
+
+Evaluate:
+- Twelve Data logo endpoint.
+- A suitable company-logo data provider.
+- Official corporate logo assets where permitted.
+
+For the Twelve Data logo service, pass the correct:
+- Symbol.
+- Exchange.
+- MIC code.
+- Country.
+
+Do not request a logo using an ambiguous ticker alone.
+
+## B. Stable logo mapping
+
+Use:
+
+```ts
+export interface CompanyLogoIdentity {
+  assetId: string;
+  isin?: string | null;
+  symbol: string;
+  exchange: string;
+  micCode?: string | null;
+
+  companyName: string;
+
+  logoUrl: string | null;
+  logoProvider: string | null;
+  logoVerified: boolean;
+
+  lastVerifiedAt: string | null;
+}
+```
+
+## C. Logo requirements
+
+Implement verified logo display in:
+
+- Indian Stock Search.
+- Indian Stock Explorer.
+- Top Movers.
+- Recently Viewed.
+- Trending Stocks.
+- Stock Screener.
+- Stock Comparison.
+- Company Details.
+- Similar Stocks.
+- Mutual Fund holdings.
+- Saved Watchlists.
+
+The same company must have a consistent logo everywhere.
+
+## D. Logo fallback
+
+If the verified logo cannot be obtained:
+
+- Use company initials.
+- Use a neutral asset placeholder.
+- Show the real company name.
+- Do not use another company's logo.
+- Do not generate imaginary corporate branding.
+
+## E. Logo coverage report
+
+Generate an audit report containing:
+
+- Total supported active stock listings.
+- Number with verified logos.
+- Number with missing logos.
+- Number with failed logo URLs.
+- Number with mismatched identity records.
+- Number requiring manual review.
+
+Do not claim 100% logo coverage if some assets do not have licensed or verifiable logo sources.
+
+---
+
+# PART 6 — FIX FUNDAMENTAL DATA MAPPING
+
+The current interface often says "Fundamentals Unavailable".
+
+Find out whether this is caused by:
+
+- API provider missing.
+- Incorrect endpoint.
+- Invalid ISIN.
+- Wrong response mapping.
+- Incorrect property names.
+- Wrong data type handling.
+- Permission limitations.
+- Missing authentication.
+- Incorrect cache key.
+- Frontend/backend contract mismatch.
+- Incorrect request parameters.
+- Consolidated vs standalone mapping errors.
+
+Do not automatically show "Fundamentals Unavailable" when valid data is present in the API response.
+
+Build a central field-mapping layer.
+
+Example:
+
+```ts
+export type FieldStatus =
+  | "available"
+  | "not_disclosed"
+  | "unsupported"
+  | "stale"
+  | "error";
+
+export interface FinancialField<T> {
+  value: T | null;
+  unit?: string;
+  period?: string;
+  source?: string;
+  asOf?: string | null;
+  status: FieldStatus;
+  explanation?: string;
+}
+```
+
+For every displayed field:
+
+1. Request the correct source endpoint.
+2. Validate the response.
+3. Map the exact provider field.
+4. Normalize units.
+5. Store the reporting period.
+6. Store source and timestamp.
+7. Display the value.
+8. Show an honest status when missing.
+
+Do not silently substitute zero or another metric.
+
+### Correct missing-data labels
+
+Use:
+
+- Not Disclosed.
+- Not Covered by Provider.
+- Authentication Required.
+- Data Request Failed.
+- Awaiting Latest Filing.
+- Insufficient Historical Data.
+
+Do not use one generic "Fundamentals Unavailable" for every situation.
+
+---
+
+# PART 7 — PROVIDER INTEGRATION AND DATA REQUIREMENTS
+
+Before implementation, audit which data providers are currently configured.
+
+Evaluate these provider capabilities:
+
+## A. Indian instrument master and real-time prices
+
+Evaluate Upstox Developer API.
+
+Use the instrument master for:
+- NSE.
+- BSE.
+- Instrument keys.
+- ISIN.
+- Names.
+- Symbols.
+- Exchange identifiers.
+
+Use the instrument search API for:
+- Company-name search.
+- Partial symbol search.
+- ISIN search.
+- Exchange filtering.
+- Segment filtering.
+- Paginated results.
+
+Use Market Data Feed V3 for real-time quotes only when valid authentication and the required market-data entitlements exist.
+
+Handle its actual streaming protocol and Protobuf decoding.
+
+## B. Company fundamentals
+
+Evaluate Upstox Company Fundamentals API for:
+
+- Company Profile.
+- Balance Sheet.
+- Cash Flow.
+- Income Statement.
+- Share Holdings.
+- Key Ratios.
+- Corporate Actions.
+- Competitors.
+
+Map the documented response fields correctly.
+
+## C. Additional licensed Indian market data
+
+Evaluate a suitable exchange-authorized provider such as TrueData or another provider with explicit data rights for the intended TradeVault use.
+
+Compare:
+- NSE coverage.
+- BSE coverage.
+- Live feed.
+- Historical candles.
+- Corporate announcements.
+- Financial fundamentals.
+- Mutual fund data.
+- Commercial display rights.
+
+## D. Global asset data
+
+Retain the existing supported providers for US stocks, Forex, commodities, metals, and crypto.
+
+Do not break the currently working global asset categories.
+
+## E. Data license and user access
+
+Before enabling public or multi-user data display:
+
+- Verify provider licensing.
+- Verify redistribution permissions.
+- Verify subscription entitlements.
+- Verify required attribution.
+- Verify data retention restrictions.
+
+A developer API subscription is not automatically permission to redistribute all exchange data to every TradeVault user.
+
+---
+
+# PART 8 — INDIA FUNDAMENTAL DATA COMPLETENESS
+
+Do not fetch only a generic company profile and consider the company research page complete.
+
+Implement data fetching for each research section separately.
+
+Required data mapping:
+
+| Section | Required data |
+|---|---|
+| Performance | Open, high, low, previous close, volume, price, circuits |
+| Fundamentals | Market cap, P/E, EPS, P/B, ROE, ROCE, ROA, EV/EBITDA |
+| Financial Performance | Revenue, expenses, operating profit, net profit, EPS |
+| Growth | Quarterly/yearly growth, 1Y/3Y/5Y CAGR |
+| About Company | Description, industry, sector, official profile |
+| Shareholding | Promoters, FII, DII, Public |
+| Institutional Holdings | Mutual funds and other institutions where disclosed |
+| Similar Stocks | Verified competitors or same-sector peers |
+| Technical | Candles, volume, RSI, MACD, EMA, SMA, ATR, VWAP |
+
+## Important reporting rules
+
+- Prefer consolidated financial statements where the user selects Consolidated.
+- Support Standalone where the provider offers it.
+- Show the report period.
+- Show audited/unaudited status where provided.
+- Do not combine different reporting periods.
+- Do not compare inconsistent units.
+- Do not silently convert lakhs to crores incorrectly.
+- Show the financial statement currency.
+
+If the provider has all relevant data but the UI does not show it, fix the mapping bug.
+
+If the source genuinely does not disclose a field, explain that precisely.
+
+---
+
+# PART 9 — FINANCIAL PERFORMANCE AND SHAREHOLDING VISUALIZATION
+
+Use the reference screenshot's long-form company research page structure.
+
+Keep sections separated into clean expandable panels.
+
+Recommended order:
+
+1. Performance.
+2. Candlestick Chart.
+3. Fundamentals.
+4. Financial Performance.
+5. Growth.
+6. Technical Analysis.
+7. About Company.
+8. Shareholding Pattern.
+9. Top Mutual Funds Invested.
+10. Similar Stocks.
+11. Recently Viewed.
+
+### Design
+
+- Compact headers.
+- Expand/collapse sections.
+- Premium striped card surfaces.
+- Subtle accent colors.
+- Small metric tiles.
+- Clear charts.
+- No overwhelming gradients.
+- No giant blank blocks.
+
+Use clear chart legends and financial units.
+
+---
+
+# PART 10 — UI REDESIGN OF INVESTMENT CENTER OVERVIEW
+
+The current Investment Center category layout leaves too much empty horizontal space.
+
+Redesign its main screen.
+
+Do not show only a narrow category list occupying one side while leaving the other half unused.
+
+## Desktop layout
+
+Use a balanced layout:
+
+LEFT:
+- Compact vertical Investment navigation.
+- Category links.
+
+CENTER:
+- Main Investment Overview.
+- Global search.
+- Market summary.
+- Top Movers.
+- Recently Viewed.
+- Trending assets.
+
+OPTIONAL RIGHT:
+- Compact saved watchlist.
+- Market status.
+- Data-source health.
+
+The main content must use the available width.
+
+## Mobile layout
+
+- Compact search at the top.
+- Vertical category navigation.
+- Full-width stock cards.
+- Responsive data panels.
+- No page-wide horizontal scrolling.
+
+## Asset cards
+
+Each stock card should contain:
+
+- Verified company logo.
+- Name.
+- Symbol.
+- Exchange.
+- Current price.
+- Absolute change.
+- Percentage change.
+- Live/delayed/EOD indicator.
+
+Use a two-column grid only when enough width exists to display the prices and symbols without clipping.
+
+## Recent and Trending
+
+Recently Viewed should use authenticated user data.
+
+Trending must be calculated from actual market information and documented ranking logic.
+
+Do not create fake trends.
+
+---
+
+# PART 11 — PERFORMANCE AND CACHING
+
+Do not call every fundamental API endpoint for every stock on every page load.
+
+Create a sensible data fetching strategy.
+
+## Quote data
+
+- Use real-time provider streams for actively subscribed instruments.
+- Subscribe only to visible or selected instruments.
+- Batch subscriptions where supported.
+- Deduplicate requests.
+- Release unused subscriptions.
+- Track provider freshness.
+
+## Fundamental data
+
+Fundamental data should be cached according to its publication frequency.
+
+Examples:
+
+- Quarterly results refresh after new filings.
+- Shareholding patterns refresh after new reported quarters.
+- Annual statements update after filings.
+- Company profile changes are less frequent.
+- Key valuation ratios may change with the quote or reporting data depending on calculation method.
+
+Use provider update timestamps rather than arbitrary short refresh intervals.
+
+## Historical chart data
+
+- Cache historical candles appropriately.
+- Fetch missing date ranges.
+- Deduplicate overlapping candles.
+- Validate OHLC values.
+- Update only the active candle from genuine live ticks.
+- Do not store unlimited duplicate historical records.
+
+## Avoid excessive frontend rendering
+
+- Use shared quote state.
+- Update only relevant asset cards.
+- Virtualize long result lists.
+- Paginate search results.
+- Lazy-load below-the-fold research sections.
+
+---
+
+# PART 12 — DATABASE AND ASSET IDENTITY
+
+Use a consistent security-aware asset model.
+
+```ts
+export interface InvestmentInstrument {
+  assetId: string;
+
+  symbol: string;
+  name: string;
+
+  exchange: string | null;
+  segment: string | null;
+  assetClass: string;
+
+  isin: string | null;
+  providerInstrumentKey: string | null;
+
+  currency: string;
+
+  listingStatus: "active" | "suspended" | "delisted" | "unknown";
+
+  logoUrl: string | null;
+  logoVerified: boolean;
+
+  lastCatalogSync: string | null;
+}
+```
+
+Do not use symbol alone as the primary database key.
+
+The same ticker may appear on different exchanges or asset classes.
+
+Use a stable identity built from the security and listing identifiers.
+
+Preserve historical asset mapping when symbols change or securities are suspended.
+
+Do not overwrite user watchlists if instrument metadata is refreshed.
+
+---
+
+# PART 13 — REQUIRED FUNCTIONAL TESTING
+
+Test the following.
+
+## Indian stock catalog
+
+Search for:
+- Reliance Industries.
+- Jio Financial Services.
+- Jio Platforms.
+- Vodafone Idea.
+- Tata Consultancy Services.
+- Infosys.
+- HDFC Bank.
+- ICICI Bank.
+- State Bank of India.
+- Bharti Airtel.
+- ITC.
+- Larsen & Toubro.
+- New listings present in the synchronized exchange catalog.
+
+Also test:
+- Partial company names.
+- Full names.
+- NSE symbols.
+- BSE codes.
+- ISINs.
+- Duplicate listings.
+- Newly added listings.
+- Suspended instruments.
+
+Verify that results come from the synchronized instrument catalog, not manually hardcoded frontend arrays.
+
+## Company detail pages
+
+Verify:
+- Correct company identity.
+- Correct company logo.
+- Performance values.
+- Fundamental values.
+- Financial statements.
+- Growth calculations.
+- About company data.
+- Shareholding.
+- Institutional holdings where available.
+- Similar stocks.
+- Recently viewed.
+
+## Chart testing
+
+Verify:
+- Chart appears on every supported stock detail page.
+- Real historical candles load.
+- Latest quote updates the active candle.
+- Volume comes from actual data.
+- Closed market does not produce fake movement.
+- Historical timeframes load correct data.
+- Mobile chart is usable.
+- Desktop chart uses available width.
+
+## Data mapping
+
+For every metric:
+- Source field is identified.
+- Unit is correct.
+- Reporting period is correct.
+- Timestamp is present.
+- Missing value status is correct.
+
+## Search testing
+
+Verify that the same global search works inside every Investment Center category and stock detail page.
+
+---
+
+# PART 14 — FINAL IMPLEMENTATION REPORT
+
+After completion, provide:
+
+1. Total active NSE equity instruments indexed.
+2. Total active BSE equity instruments indexed.
+3. SME coverage.
+4. Recently added listings detected.
+5. Jio-related search verification.
+6. Vodafone Idea search verification.
+7. Search index update timestamp.
+8. Number of stocks with usable real-time quotes.
+9. Number of stocks with historical candle coverage.
+10. Number of companies with verified logos.
+11. Number of companies with complete fundamental profiles.
+12. Fundamental fields successfully mapped.
+13. Financial statement coverage.
+14. Shareholding data coverage.
+15. Mutual fund holdings coverage.
+16. Candlestick chart implementation status.
+17. Technical indicator implementation status.
+18. Universal search status across all investment sections.
+19. API credentials or paid subscriptions required.
+20. Missing provider coverage.
+21. Responsive testing results.
+22. Remaining bugs and limitations.
+
+Do not claim that all Indian stocks are fully covered if the selected provider or exchange license does not support them.
+
+Use these statuses:
+
+- Verified and Available.
+- Live Data.
+- Delayed Data.
+- End of Day.
+- Provider Coverage Missing.
+- Authentication Required.
+- Subscription Required.
+- Not Disclosed.
+- Not Implemented.
+
+FINAL NON-NEGOTIABLE REQUIREMENTS:
+
+1. All active Indian equity listings from the configured authoritative NSE/BSE catalog must be searchable.
+2. Search must work across the entire Investment Center.
+3. Search must not be restricted to a small predefined stock list.
+4. Company detail pages must contain the full research structure described above.
+5. Fundamental fields must be correctly mapped whenever providers supply them.
+6. Every supported stock detail page must display a genuine historical candlestick chart.
+7. The active candle must update from genuine market data when a live feed is available.
+8. Logos must be mapped to verified company identities.
+9. No fake prices, fake fundamentals, fake financial charts, or mismatched logos.
+10. Use proper mobile, tablet, and desktop layouts.
+11. Preserve all existing TradeVault data and unrelated functionality.
+
+Make Investment Center a proper company research platform rather than a collection of incomplete stock cards.

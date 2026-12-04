@@ -67,21 +67,21 @@ export function ConnectMT5Section({
       {/* Overview Banner */}
       <div
         style={{ borderColor: 'var(--accent-border)' }}
-        className="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-900/95 border rounded-3xl p-6 relative overflow-hidden"
+        className="bg-white dark:bg-gradient-to-r dark:from-slate-900 dark:via-slate-900 dark:to-slate-900/95 border rounded-3xl p-6 relative overflow-hidden shadow-xs dark:shadow-none"
       >
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-xl">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse"></span>
               <span className="text-[11px] font-mono uppercase tracking-wider font-bold" style={{ color: 'var(--accent)' }}>
                 MetaTrader 5 Automatic Import
               </span>
             </div>
-            <h3 className="text-xl font-bold text-slate-100">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
               Connect Your MT5 Accounts
             </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              TradeVault imports actual completed executions, fills, realized P&L, commissions, and swaps directly from your broker. Connection is <strong className="text-slate-200">strictly read-only</strong> using your Investor Password.
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              TradeVault imports actual completed executions, fills, realized P&L, commissions, and swaps directly from your broker. Connection is <strong className="text-slate-900 dark:text-slate-200">strictly read-only</strong> using your Investor Password.
             </p>
           </div>
 
@@ -102,16 +102,16 @@ export function ConnectMT5Section({
                 setModalTab('create');
                 setIsModalOpen(true);
               }}
-              className="gap-2 bg-slate-850 hover:bg-slate-800 text-slate-200 border-slate-700 py-2.5 px-4 rounded-xl"
+              className="gap-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 py-2.5 px-4 rounded-xl"
             >
-              <Plus className="w-4 h-4 text-emerald-400" /> Broker Directory
+              <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Broker Directory
             </Button>
 
             {onSwitchToManual && (
               <Button
                 variant="outline"
                 onClick={onSwitchToManual}
-                className="gap-1.5 text-xs text-slate-300 border-slate-700 hover:bg-slate-800"
+                className="gap-1.5 text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <span>Manual Add</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -124,9 +124,9 @@ export function ConnectMT5Section({
       {/* Connected Accounts List */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
             <span>Connected Trading Accounts</span>
-            <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-mono text-[10px]">
+            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">
               {accounts.length}
             </span>
           </h4>
@@ -135,7 +135,7 @@ export function ConnectMT5Section({
             <button
               onClick={loadAccounts}
               disabled={loading}
-              className="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1.5 transition-colors"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 flex items-center gap-1.5 transition-colors"
             >
               <RefreshCw
                 style={loading ? { color: 'var(--accent)' } : undefined}
@@ -152,10 +152,10 @@ export function ConnectMT5Section({
               style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }}
               className="w-6 h-6 border-2 rounded-full animate-spin mx-auto"
             ></div>
-            <p className="text-xs text-slate-400">Loading connected accounts...</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Loading connected accounts...</p>
           </div>
         ) : accounts.length === 0 ? (
-          <div className="py-14 text-center space-y-4 bg-slate-900/60 border border-dashed border-slate-800 rounded-3xl p-6">
+          <div className="py-14 text-center space-y-4 bg-white dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-800 rounded-3xl p-6 shadow-xs dark:shadow-none">
             <div
               style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent-border)' }}
               className="w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto"
@@ -164,8 +164,8 @@ export function ConnectMT5Section({
             </div>
 
             <div className="space-y-1 max-w-sm mx-auto">
-              <h4 className="text-base font-bold text-slate-100">No MT5 Accounts Connected Yet</h4>
-              <p className="text-xs text-slate-400">
+              <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">No MT5 Accounts Connected Yet</h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Connect your IC Markets, FTMO, Exness, Pepperstone, or any custom broker account to automatically import historical and future trades.
               </p>
             </div>
@@ -186,24 +186,24 @@ export function ConnectMT5Section({
                   setModalTab('create');
                   setIsModalOpen(true);
                 }}
-                className="gap-2 bg-slate-850 hover:bg-slate-800 text-slate-200 border-slate-700"
+                className="gap-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-850 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700"
               >
-                <Plus className="w-4 h-4 text-emerald-400" /> Create MT5 Account
+                <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Create MT5 Account
               </Button>
               {onSwitchToManual && (
                 <Button
                   variant="outline"
                   onClick={onSwitchToManual}
-                  className="text-xs text-slate-300 border-slate-800 hover:bg-slate-800"
+                  className="text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   Enter Trade Manually
                 </Button>
               )}
             </div>
 
-            <div className="pt-4 border-t border-slate-800/80 max-w-md mx-auto grid grid-cols-3 gap-2 text-center text-[11px] text-slate-400">
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 max-w-md mx-auto grid grid-cols-3 gap-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
               <div className="flex flex-col items-center gap-1">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Investor Read-Only</span>
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -211,7 +211,7 @@ export function ConnectMT5Section({
                 <span>Zero Duplicates</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <Database className="w-4 h-4 text-purple-400" />
+                <Database className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 <span>Auto Journal P&L</span>
               </div>
             </div>
@@ -236,28 +236,28 @@ export function ConnectMT5Section({
 
       {/* Safety & Workflow Information */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+        <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2 shadow-xs dark:shadow-none">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200">
             <BookOpen className="w-4 h-4" style={{ color: 'var(--accent)' }} />
             <span>How MT5 Trade Sync Works</span>
           </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             Completed deal executions in MT5 populate your Journal with objective numbers: market, volume, entry, exit, realized P&L, commission, swap, and timestamps.
           </p>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             You can then open the trade in your Journal to enrich it with subjective notes: strategy, emotions, setup quality, mistakes, and execution psychology.
           </p>
         </div>
 
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+        <div className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2 shadow-xs dark:shadow-none">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Broker-Agnostic & Non-Custodial</span>
           </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             TradeVault is not a broker and does not hold user funds. Passwords are never exposed back to the client.
           </p>
-          <p className="text-xs text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             Disconnecting an MT5 account stops background polling at any time, while keeping your previously imported journal trades safe and intact.
           </p>
         </div>

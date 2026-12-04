@@ -42,15 +42,17 @@ import {
   Loader2,
   AlertCircle,
   Lock,
+  Globe,
   Zap,
   LayoutDashboard,
   BookOpen,
   ChartNoAxesCombined,
-  BrainCircuit,
-  ClipboardList,
   ArrowLeft
 } from 'lucide-react';
-import { joinCompetition, endCompetition, deleteCompetition } from '@/lib/arenaService';
+import { joinCompetition, endCompetition, deleteCompetition, calculateParticipantStats } from '@/lib/arenaService';
+import { isUserParticipant, resolveCompetitionVisibility } from '@/lib/arenaVisibility';
+import { resolveCompetitionImageAccess } from '@/lib/competitionImageStorage';
+import { resolveArenaCardLeader } from '@/lib/minimumTradingDays';
 import { Arena, CompetitionTrade, ArenaMember } from '@/types';
 import { formatCurrency, formatNumber } from '@/lib/utils';
 import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
@@ -72,16 +74,72 @@ import { CreateCompetitionModal } from '@/components/arena/CreateCompetitionModa
 import { AddCompetitionTradeModal } from '@/components/arena/AddCompetitionTradeModal';
 import { CompetitionRulesModal } from '@/components/arena/CompetitionRulesModal';
 import { CompetitionRulesView } from '@/components/arena/CompetitionRulesView';
-import { MiniChallengeModal } from '@/components/arena/MiniChallengeModal';
 import { CompareTradersModal } from '@/components/arena/CompareTradersModal';
 import { TradeDetailModal } from '@/components/arena/TradeDetailModal';
 import { EditCompetitionTradeModal } from '@/components/arena/EditCompetitionTradeModal';
-import { CompetitionAiAnalyst } from '@/components/arena/CompetitionAiAnalyst';
 import { TraderDetailModal } from '@/components/arena/TraderDetailModal';
 import { CompetitionFilterModal, CompetitionFilterState } from '@/components/arena/CompetitionFilterModal';
 import { CompetitionResponsiveCharts } from '@/components/arena/CompetitionResponsiveCharts';
 import { CompetitionFeatureCard } from '@/components/arena/CompetitionFeatureCard';
+import { CompetitionPosterBanner } from '@/components/arena/CompetitionPosterBanner';
+import { computeOfficialLeaderboardRanks } from '@/components/arena/CompetitionLeaderboardView';
+import { formatPrizePoolSummary } from '@/components/arena/PrizePoolCard';
 import { PremiumCard } from '@/components/ui/PremiumCard';
+
+type CompetitionStatusKey = 'active' | 'upcoming' | 'completed';
+
+function ArenaListPosterThumb({ arena }: { arena: Arena }) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(
+    arena.posterUrl && !arena.posterUrl.startsWith('blob:') ? arena.posterUrl : null
+  );
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setImgFailed(false);
+    resolveCompetitionImageAccess(arena.id, arena.posterStoragePath, arena.posterUrl)
+      .then((url) => {
+        if (!cancelled) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResolvedUrl(
+            arena.posterUrl && !arena.posterUrl.startsWith('blob:') ? arena.posterUrl : null
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [arena.id, arena.posterStoragePath, arena.posterUrl]);
+
+  if (resolvedUrl && !imgFailed) {
+    return (
+      <img
+        src={resolvedUrl}
+        alt={arena.name}
+        onError={() => setImgFailed(true)}
+        className="w-full h-full object-cover"
+      />
+    );
+  }
+
+  return (
+    <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#0b1120] to-[#1e293b]">
+      <Trophy className="w-5 h-5 text-amber-300" />
+    </div>
+  );
+}
+
+function resolveArenaLifecycleStatus(arena: Arena, nowMs: number): CompetitionStatusKey {
+  if (arena.status === 'completed' || arena.state === 'ENDED' || (Boolean(arena.endDate) && arena.endDate < nowMs)) {
+    return 'completed';
+  }
+  if (arena.status === 'upcoming' || (Boolean(arena.startDate) && arena.startDate > nowMs)) {
+    return 'upcoming';
+  }
+  return 'active';
+}
 
 export default function ArenaPage() {
   const { arenas, loading } = useArena();
@@ -98,82 +156,13 @@ export default function ArenaPage() {
   type StatusFilterType = typeof validStatuses[number];
   const urlStatus = searchParams.get('status') as StatusFilterType | null;
   const [statusFilter, setStatusFilter] = useState<StatusFilterType>(
-    urlStatus && validStatuses.includes(urlStatus) ? urlStatus : 'active'
+    urlStatus && validStatuses.includes(urlStatus) ? urlStatus : 'all'
   );
-  const [viewMode, setViewMode] = useState<'grid' | 'list' | 'carousel'>('grid');
-
-  // Scroll state & handlers for horizontal filter tabs (Mobile & Desktop)
-  const tabsContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
-  const isMouseDownRef = useRef(false);
-  const startXRef = useRef(0);
-  const scrollLeftRef = useRef(0);
-  const hasDraggedRef = useRef(false);
-
-  const checkScrollability = useCallback(() => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanScrollLeft(scrollLeft > 4);
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 4);
-  }, []);
-
-  useEffect(() => {
-    checkScrollability();
-    const handleResize = () => checkScrollability();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [checkScrollability, arenas.length, statusFilter]);
-
-  const scrollTabs = (direction: 'left' | 'right') => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    const distance = 200;
-    el.scrollBy({
-      left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth'
-    });
-    setTimeout(checkScrollability, 300);
-  };
-
-  const handleTabsWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    if (Math.abs(e.deltaY) > 0) {
-      el.scrollLeft += e.deltaY;
-      checkScrollability();
-    }
-  };
-
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    isMouseDownRef.current = true;
-    startXRef.current = e.pageX - el.offsetLeft;
-    scrollLeftRef.current = el.scrollLeft;
-    hasDraggedRef.current = false;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isMouseDownRef.current) return;
-    const el = tabsContainerRef.current;
-    if (!el) return;
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - startXRef.current);
-    if (Math.abs(walk) > 4) {
-      hasDraggedRef.current = true;
-    }
-    el.scrollLeft = scrollLeftRef.current - walk;
-    checkScrollability();
-  };
-
-  const handleMouseUpOrLeave = () => {
-    isMouseDownRef.current = false;
-    setTimeout(() => {
-      hasDraggedRef.current = false;
-    }, 80);
-  };
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'public' | 'joined'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [joiningArenaId, setJoiningArenaId] = useState<string | null>(null);
+  const [joinCardError, setJoinCardError] = useState<string | null>(null);
 
   useEffect(() => {
     const s = searchParams.get('status') as StatusFilterType | null;
@@ -188,28 +177,101 @@ export default function ArenaPage() {
   };
 
   const selectedArena = useMemo(() => {
-    return arenas.find(a => a.id === selectedArenaId) || null;
+    return arenas.find((a) => a.id === selectedArenaId) || null;
   }, [arenas, selectedArenaId]);
+
+  const nowMs = Date.now();
+
+  // Real summary stats computed strictly from visible arenas
+  const arenaSummary = useMemo(() => {
+    let liveCount = 0;
+    let upcomingCount = 0;
+    let completedCount = 0;
+    let joinedCount = 0;
+    let activePrizesCount = 0;
+
+    for (const arena of arenas) {
+      const lifecycle = resolveArenaLifecycleStatus(arena, nowMs);
+      if (lifecycle === 'active') liveCount++;
+      else if (lifecycle === 'upcoming') upcomingCount++;
+      else completedCount++;
+
+      if (isUserParticipant(arena, user?.uid)) {
+        joinedCount++;
+      }
+      if (arena.prizePool?.enabled && arena.prizePool.title?.trim() && lifecycle !== 'completed') {
+        activePrizesCount++;
+      }
+    }
+
+    return {
+      totalCount: arenas.length,
+      liveCount,
+      upcomingCount,
+      completedCount,
+      joinedCount,
+      activePrizesCount,
+    };
+  }, [arenas, nowMs, user?.uid]);
 
   // Filtered arena list
   const filteredArenas = useMemo(() => {
-    return arenas.filter(a => {
-      const isLive = a.status === 'active' || (!a.status && (a as any).isLive !== false);
-      const isCompleted = a.status === 'completed' || (a.endDate && a.endDate < Date.now());
-      const isUpcoming = a.status === 'upcoming' || (a.startDate && a.startDate > Date.now());
+    const q = searchQuery.trim().toLowerCase();
+    return arenas.filter((arena) => {
+      const lifecycle = resolveArenaLifecycleStatus(arena, nowMs);
+      if (statusFilter !== 'all' && lifecycle !== statusFilter) return false;
 
-      if (statusFilter === 'active') return isLive && !isCompleted;
-      if (statusFilter === 'completed') return isCompleted;
-      if (statusFilter === 'upcoming') return isUpcoming;
+      const joined = isUserParticipant(arena, user?.uid);
+      const visibility = resolveCompetitionVisibility(arena);
+      if (scopeFilter === 'joined' && !joined) return false;
+      if (scopeFilter === 'public' && visibility !== 'public') return false;
+
+      if (q) {
+        const prizeTitle = arena.prizePool?.title || '';
+        const ownerName = arena.members?.[arena.ownerId]?.displayName || '';
+        const hay = `${arena.name} ${arena.description || ''} ${prizeTitle} ${ownerName} ${arena.scoringMode || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
       return true;
     });
-  }, [arenas, statusFilter]);
+  }, [arenas, nowMs, scopeFilter, searchQuery, statusFilter, user?.uid]);
+
+  const handleQuickJoinPublicArena = async (e: React.MouseEvent, arena: Arena) => {
+    e.stopPropagation();
+    if (!user?.uid || joiningArenaId) return;
+    setJoiningArenaId(arena.id);
+    setJoinCardError(null);
+    try {
+      const joined = await joinCompetition(
+        user.uid,
+        arena.code,
+        {
+          profile: true,
+          performance: true,
+          tradeDetails: true,
+          research: true,
+          psychology: true,
+          screenshots: true,
+        },
+        {
+          fullName: user.displayName || 'Trader',
+          avatarUrl: user.photoURL || undefined,
+        }
+      );
+      navigate(`/competitions/${joined.id}/overview`);
+    } catch (err: any) {
+      setJoinCardError(err?.message || 'Unable to join competition right now.');
+    } finally {
+      setJoiningArenaId(null);
+    }
+  };
 
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto py-16 text-center text-slate-500">
         <div className="inline-block animate-spin w-8 h-8 border-4 border-[var(--accent)] border-t-transparent rounded-full mb-3" />
-        <p className="text-sm font-medium">Synchronizing Competition Arena data...</p>
+        <p className="text-sm font-medium">Synchronizing Competition Arena...</p>
       </div>
     );
   }
@@ -225,405 +287,407 @@ export default function ArenaPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-bold shadow-md flex-shrink-0">
-              <Swords className="w-5 h-5" />
+    <div className="max-w-7xl mx-auto space-y-6 pb-8">
+      {/* Executive Dark Hero Header with Real KPI Metrics */}
+      <section className="relative rounded-3xl border border-slate-800 bg-gradient-to-br from-[#0f172a] via-[#131d33] to-[#1e293b] text-white p-5 sm:p-7 overflow-hidden shadow-xl">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -left-20 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl"
+        />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-3 min-w-0 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300/95 font-mono">
+              <Swords className="w-3.5 h-3.5" />
+              <span>TradeVault Competition Arena</span>
             </div>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
-                Competition Arena
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex-shrink-0">
-                  2.0 Live
-                </span>
-              </h1>
-              <p className="text-xs font-bold text-[var(--accent)] mt-0.5">
-                Battle with your friends
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
-                Private group trading competitions, multi-metric leaderboards & accountability
-              </p>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Compete on Verified Discipline
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Join public tournaments or invite-only trading leagues with automated rule enforcement, verified prize pools, and real-time equity rankings.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <Button
+              type="button"
+              onClick={() => setIsJoinOpen(true)}
+              variant="outline"
+              className="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border-white/20 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4 text-sky-300 shrink-0" />
+              <span>Join via Code</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => navigate('/competitions/create')}
+              className="min-h-[44px] px-5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-lg flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>Create Competition</span>
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-          <Button
-            onClick={() => setIsJoinOpen(true)}
-            variant="outline"
-            className="h-10 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
-          >
-            <UserPlus className="w-4 h-4 text-[var(--accent)] shrink-0" />
-            <span className="whitespace-nowrap">Join via Code</span>
-          </Button>
-          <Button
-            onClick={() => navigate('/competitions/create')}
-            className="h-10 px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-sm flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98]"
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span className="whitespace-nowrap">Create Competition</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Arena Status Filter & View Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 min-w-0">
-        {/* Horizontal Status Filter Tabs with Touch, Drag, Wheel & Arrow Navigation */}
-        <div className="relative min-w-0 flex-1 flex items-center">
-          {/* Left Arrow Button with Fade Gradient */}
-          {canScrollLeft && (
-            <div className="absolute left-0 top-0 bottom-0 z-20 flex items-center bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent dark:from-slate-950 dark:via-slate-950/90 pr-3">
-              <button
-                type="button"
-                onClick={() => scrollTabs('left')}
-                className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all active:scale-90 cursor-pointer"
-                title="Scroll left"
-                aria-label="Scroll left"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Scrollable Tabs Track */}
-          <div
-            ref={tabsContainerRef}
-            onScroll={checkScrollability}
-            onWheel={handleTabsWheel}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUpOrLeave}
-            onMouseLeave={handleMouseUpOrLeave}
-            className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain scroll-smooth -mx-3 px-3 sm:mx-0 sm:px-0 py-0.5 w-full cursor-grab active:cursor-grabbing select-none"
-          >
-            {[
-              { key: 'active', label: 'Live Competitions', count: arenas.filter(a => a.status === 'active' || !a.status).length },
-              { key: 'upcoming', label: 'Upcoming', count: arenas.filter(a => a.status === 'upcoming').length },
-              { key: 'completed', label: 'Completed', count: arenas.filter(a => a.status === 'completed').length },
-              { key: 'all', label: 'All Arenas', count: arenas.length }
-            ].map(tab => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={(e) => {
-                  if (hasDraggedRef.current) {
-                    e.preventDefault();
-                    return;
-                  }
-                  handleStatusFilterChange(tab.key as any);
-                }}
-                className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 active:scale-95 cursor-pointer select-none ${
-                  statusFilter === tab.key
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                  statusFilter === tab.key
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                }`}>
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* Right Arrow Button with Fade Gradient */}
-          {canScrollRight && (
-            <div className="absolute right-0 top-0 bottom-0 z-20 flex items-center bg-gradient-to-l from-slate-50 via-slate-50/90 to-transparent dark:from-slate-950 dark:via-slate-950/90 pl-3">
-              <button
-                type="button"
-                onClick={() => scrollTabs('right')}
-                className="w-7 h-7 rounded-full bg-white dark:bg-slate-800 shadow-md border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all active:scale-90 cursor-pointer"
-                title="Scroll right"
-                aria-label="Scroll right"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* View Mode Switcher for Mobile & Desktop */}
-        {filteredArenas.length > 0 && (
-          <div className="flex items-center justify-between sm:justify-end gap-2 text-xs text-slate-500 dark:text-slate-400 shrink-0 min-w-0">
-            <span className="text-[11px] font-medium sm:hidden">
-              {filteredArenas.length} {filteredArenas.length === 1 ? 'competition' : 'competitions'}
-            </span>
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg border border-slate-200/80 dark:border-slate-700/60 shrink-0">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                title="Cards Grid View"
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
-                  viewMode === 'grid'
-                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Cards</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('list')}
-                title="Compact List View (Fast Mobile Scrolling)"
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
-                  viewMode === 'list'
-                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-                <span>List</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('carousel')}
-                title="Swipe Carousel View"
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
-                  viewMode === 'carousel'
-                    ? 'bg-white dark:bg-slate-700 text-[var(--accent)] shadow-xs font-semibold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                <MoveHorizontal className="w-3.5 h-3.5" />
-                <span>Swipe</span>
-              </button>
+        {/* Real Metrics Strip */}
+        <div className="relative z-10 mt-6 pt-5 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+            <div className="text-[11px] font-semibold text-slate-400">Live Battles</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-white tabular-nums mt-0.5">
+              {arenaSummary.liveCount}
             </div>
           </div>
-        )}
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+            <div className="text-[11px] font-semibold text-slate-400">Upcoming</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-sky-300 tabular-nums mt-0.5">
+              {arenaSummary.upcomingCount}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+            <div className="text-[11px] font-semibold text-slate-400">Joined Arenas</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 tabular-nums mt-0.5">
+              {arenaSummary.joinedCount}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+            <div className="text-[11px] font-semibold text-slate-400">Active Prizes</div>
+            <div className="text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums mt-0.5">
+              {arenaSummary.activePrizesCount}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {joinCardError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{joinCardError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setJoinCardError(null)}
+            className="p-1 rounded-lg hover:bg-rose-500/10 cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Segmented Status Bar, Scope Filter, Search & View Switcher */}
+      <div className="bg-white dark:bg-[#1e1e1e] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-3 sm:p-4 space-y-3 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Status Filter Segmented Controls */}
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Competition status">
+            {(
+              [
+                { key: 'all', label: 'All', count: arenaSummary.totalCount },
+                { key: 'active', label: 'Live', count: arenaSummary.liveCount },
+                { key: 'upcoming', label: 'Upcoming', count: arenaSummary.upcomingCount },
+                { key: 'completed', label: 'Finished', count: arenaSummary.completedCount },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleStatusFilterChange(tab.key)}
+                  className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${
+                    active
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
+                      : 'bg-slate-100/80 dark:bg-white/[0.05] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.09]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`text-[11px] tabular-nums font-mono ${
+                      active ? 'opacity-90' : 'text-slate-400 dark:text-slate-400'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search, Scope & View Switcher */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="relative flex-1 sm:w-56">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search competitions..."
+                className="pl-9 h-10 text-xs"
+                aria-label="Search competitions"
+              />
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-start gap-2">
+              <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 border border-slate-200/80 dark:border-white/[0.08]">
+                {(
+                  [
+                    { key: 'all', label: 'All' },
+                    { key: 'public', label: 'Public' },
+                    { key: 'joined', label: 'Joined' },
+                  ] as const
+                ).map((scope) => (
+                  <button
+                    key={scope.key}
+                    type="button"
+                    onClick={() => setScopeFilter(scope.key)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      scopeFilter === scope.key
+                        ? 'bg-white dark:bg-[#2a2a2a] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {scope.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-white/[0.05] p-1 border border-slate-200/80 dark:border-white/[0.08] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  title="Cards View"
+                  aria-label="Cards View"
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'grid'
+                      ? 'bg-white dark:bg-[#2a2a2a] text-[var(--accent)] shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Cards</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  title="List View"
+                  aria-label="List View"
+                  className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    viewMode === 'list'
+                      ? 'bg-white dark:bg-[#2a2a2a] text-[var(--accent)] shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">List</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Arena Competitions Content Area */}
       {filteredArenas.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 sm:p-12 text-center flex flex-col items-center">
+        <div className="bg-white dark:bg-[#1e1e1e] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-8 sm:p-12 text-center flex flex-col items-center">
           <div className="w-16 h-16 bg-[var(--accent-soft)] border border-[var(--accent-border)] rounded-2xl flex items-center justify-center mb-4">
             <Trophy className="w-8 h-8 text-[var(--accent)]" />
           </div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">
-            No Competitions in this view
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
-            Compete, compare, and learn with invited trading peers in an evidence-based accountability environment.
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-1">
+            No competitions match your filters
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mb-6 leading-relaxed">
+            {searchQuery || scopeFilter !== 'all' || statusFilter !== 'all'
+              ? 'Try clearing filters, switching to All competitions, or joining a private league with an invite code.'
+              : 'Launch a public or invite-only trading competition with custom rules, capital guardrails, and verified prizes.'}
           </p>
-          <div className="flex gap-3">
-            <Button onClick={() => navigate('/competitions/create')} className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]">
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {(searchQuery || scopeFilter !== 'all' || statusFilter !== 'all') && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setSearchQuery('');
+                  setScopeFilter('all');
+                  handleStatusFilterChange('all');
+                }}
+                className="min-h-[44px]"
+              >
+                Reset Filters
+              </Button>
+            )}
+            <Button
+              type="button"
+              onClick={() => navigate('/competitions/create')}
+              className="min-h-[44px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
+            >
               <Plus className="w-4 h-4 mr-1.5" />
               Create Competition
             </Button>
-            <Button onClick={() => setIsJoinOpen(true)} variant="outline">
+            <Button
+              type="button"
+              onClick={() => setIsJoinOpen(true)}
+              variant="outline"
+              className="min-h-[44px]"
+            >
               <UserPlus className="w-4 h-4 mr-1.5" />
               Join with Code
             </Button>
           </div>
         </div>
       ) : viewMode === 'list' ? (
-        /* COMPACT LIST VIEW: Optimized for fast, effortless mobile scrolling */
-        <div className="space-y-2.5 sm:space-y-3 touch-pan-y">
+        /* COMPACT LIST VIEW */
+        <div className="space-y-3">
           {filteredArenas.map((arena) => {
             const memberCount = Object.keys(arena.members || {}).length;
-            const daysLeft = Math.max(0, Math.ceil((arena.endDate - Date.now()) / (1000 * 60 * 60 * 24)));
-            const isCompleted = arena.status === 'completed' || arena.endDate < Date.now();
-            const sortedMembers = Object.values(arena.members || {}).sort(
-              (a, b) => (b.stats?.score || 0) - (a.stats?.score || 0)
-            );
-            const leader = sortedMembers[0];
+            const lifecycle = resolveArenaLifecycleStatus(arena, nowMs);
+            const joined = isUserParticipant(arena, user?.uid);
+            const visibility = resolveCompetitionVisibility(arena);
+            const prizeSummary = formatPrizePoolSummary(arena.prizePool, arena.currency || 'USD');
+            const daysLeft = Math.max(0, Math.ceil((arena.endDate - nowMs) / 86400000));
+            const leaderResolution = resolveArenaCardLeader(arena);
 
             return (
               <div
                 key={arena.id}
                 onClick={() => navigate(`/competitions/${arena.id}/overview`)}
-                className="bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-md transition-all cursor-pointer group active:scale-[0.99] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="bg-white dark:bg-[#1e1e1e] rounded-2xl border border-slate-200 dark:border-white/[0.08] p-3.5 sm:p-4 hover:border-[var(--accent-border)] hover:shadow-md transition-all cursor-pointer group flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
-                    <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div className="w-20 h-14 rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700/80 bg-slate-950">
+                    <ArenaListPosterThumb arena={arena} />
                   </div>
-                  <div className="min-w-0 flex-1">
+
+                  <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
+                      <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 group-hover:text-[var(--accent)] transition-colors truncate">
                         {arena.name}
                       </h3>
-                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${
-                        isCompleted
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                      }`}>
-                        {isCompleted ? 'Ended' : 'Live'}
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        · {lifecycle === 'completed' ? 'Finished' : lifecycle === 'upcoming' ? 'Upcoming' : 'Live'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {visibility === 'public' ? <Globe className="w-3 h-3 text-sky-500" /> : <Lock className="w-3 h-3 text-amber-500" />}
+                        {visibility === 'public' ? 'Public' : 'Private'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 flex items-center gap-2 truncate mt-0.5">
-                      <span className="flex items-center gap-1 shrink-0">
-                        <Users className="w-3 h-3" /> {memberCount} {memberCount === 1 ? 'trader' : 'traders'}
+
+                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                      <span>{memberCount} {memberCount === 1 ? 'trader' : 'traders'}</span>
+                      <span>·</span>
+                      <span>{arena.scoringMode || 'Total R'}</span>
+                      <span>·</span>
+                      <span>
+                        {lifecycle === 'completed'
+                          ? `Ended ${format(new Date(arena.endDate), 'MMM d')}`
+                          : lifecycle === 'upcoming'
+                          ? `Starts ${format(new Date(arena.startDate), 'MMM d')}`
+                          : `${daysLeft}d left`}
                       </span>
-                      <span>•</span>
-                      <span className="truncate">{arena.scoringMode || arena.competitionMode || 'Total R'}</span>
-                      <span>•</span>
-                      <span className="shrink-0">{isCompleted ? 'Finished' : `${daysLeft}d left`}</span>
-                    </p>
+                      {prizeSummary && (
+                        <>
+                          <span>·</span>
+                          <span className="font-semibold text-amber-600 dark:text-amber-300">{prizeSummary}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80 shrink-0">
-                  {leader && leader.stats && (
-                    <div className="flex items-center gap-1.5 text-xs bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
-                      <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                      <span className="text-slate-500 text-[11px] shrink-0">Leader:</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-[11px] truncate max-w-[85px]">
-                        {leader.displayName || 'Trader'}
-                      </span>
-                      <span className="font-bold text-indigo-600 dark:text-indigo-400 text-[11px] shrink-0">
-                        {leader.stats.totalR > 0 ? `+${leader.stats.totalR}R` : `${leader.stats.totalR}R`}
-                      </span>
+                <div className="flex items-center justify-between md:justify-end gap-3 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-white/[0.06] shrink-0">
+                  {joined && (
+                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {leaderResolution ? (
+                        <>
+                          Leader:{' '}
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {leaderResolution.member.displayName || 'Trader'}
+                          </span>{' '}
+                          <span className="font-mono font-bold text-[var(--accent)]">
+                            {leaderResolution.metricLabel}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">No trades yet</span>
+                      )}
                     </div>
                   )}
-                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
-                    Enter <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
+
+                  {joined || visibility === 'private' || lifecycle === 'completed' ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="min-h-[38px] text-xs font-semibold gap-1.5"
+                    >
+                      <span>{joined ? 'Enter Arena' : 'View Competition'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={joiningArenaId === arena.id}
+                      onClick={(e) => handleQuickJoinPublicArena(e, arena)}
+                      className="min-h-[38px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold gap-1.5"
+                    >
+                      {joiningArenaId === arena.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <UserPlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>{joiningArenaId === arena.id ? 'Joining...' : 'Join Competition'}</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
-      ) : viewMode === 'carousel' ? (
-        /* HORIZONTAL SWIPE CAROUSEL: Fluid horizontal scrolling with snap points */
-        <div className="relative">
-          <div className="flex gap-3.5 sm:gap-4 overflow-x-auto snap-x snap-mandatory touch-pan-x pb-4 pt-1 overscroll-x-contain scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0">
-            {filteredArenas.map((arena) => {
-              const memberCount = Object.keys(arena.members || {}).length;
-              const daysLeft = Math.max(0, Math.ceil((arena.endDate - Date.now()) / (1000 * 60 * 60 * 24)));
-              const isCompleted = arena.status === 'completed' || arena.endDate < Date.now();
-              const sortedMembers = Object.values(arena.members || {}).sort(
-                (a, b) => (b.stats?.score || 0) - (a.stats?.score || 0)
-              );
-              const leader = sortedMembers[0];
-
-              return (
-                <div
-                  key={arena.id}
-                  onClick={() => navigate(`/competitions/${arena.id}/overview`)}
-                  className="snap-start w-[84vw] max-w-[340px] sm:max-w-[380px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 hover:border-indigo-300 dark:hover:border-indigo-800 hover:shadow-lg transition-all cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.99]"
-                >
-                  <div className="min-w-0">
-                    <div className="flex justify-between items-start gap-2 mb-2.5 sm:mb-3">
-                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0">
-                          <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
-                            {arena.name}
-                          </h3>
-                          <p className="text-xs text-slate-500 flex items-center gap-1.5 truncate">
-                            <span className="flex items-center gap-1 shrink-0">
-                              <Users className="w-3 h-3" /> {memberCount}
-                            </span>
-                            <span>•</span>
-                            <span className="truncate">{arena.scoringMode || 'Total R'}</span>
-                          </p>
-                        </div>
-                      </div>
-
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                        isCompleted
-                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                      }`}>
-                        {isCompleted ? 'Ended' : 'Live'}
-                      </span>
-                    </div>
-
-                    {arena.description && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3 leading-relaxed break-words">
-                        {arena.description}
-                      </p>
-                    )}
-
-                    {leader && leader.stats && (
-                      <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 mb-3 flex items-center justify-between text-xs gap-2 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                          <Award className="w-4 h-4 text-amber-500 shrink-0" />
-                          <span className="text-slate-500 shrink-0">Leader:</span>
-                          <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
-                            {leader.displayName || 'Trader'}
-                          </span>
-                        </div>
-                        <span className="font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
-                          {leader.stats.totalR > 0 ? `+${leader.stats.totalR}R` : `${leader.stats.totalR}R`}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
-                    <span className="text-slate-500 truncate text-[11px] sm:text-xs">
-                      {isCompleted ? 'Ended' : `${daysLeft} days left`}
-                    </span>
-                    <span className="text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
-                      Enter Arena <ArrowRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex items-center justify-center gap-1.5 mt-2 text-[11px] text-slate-400 dark:text-slate-500">
-            <MoveHorizontal className="w-3.5 h-3.5" />
-            <span>Swipe horizontally or tap any arena to enter</span>
-          </div>
-        </div>
       ) : (
-        /* CARDS GRID VIEW: Responsive layout with mobile-optimized padding & smooth touch scrolling */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-6 touch-pan-y">
+        /* POSTER CARDS GRID VIEW */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredArenas.map((arena) => {
             const memberCount = Object.keys(arena.members || {}).length;
-            const daysLeft = Math.max(0, Math.ceil((arena.endDate - Date.now()) / (1000 * 60 * 60 * 24)));
-            const isCompleted = arena.status === 'completed' || arena.endDate < Date.now();
-
-            // Find top trader
-            const sortedMembers = Object.values(arena.members || {}).sort(
-              (a, b) => (b.stats?.score || 0) - (a.stats?.score || 0)
-            );
-            const leader = sortedMembers[0];
-            const isUserLeading = Boolean(user && leader?.userId === user.uid);
+            const daysLeft = Math.max(0, Math.ceil((arena.endDate - nowMs) / 86400000));
+            const lifecycle = resolveArenaLifecycleStatus(arena, nowMs);
+            const joined = isUserParticipant(arena, user?.uid);
+            const visibility = resolveCompetitionVisibility(arena);
+            const prizeSummary = formatPrizePoolSummary(arena.prizePool, arena.currency || 'USD');
             const isFull = arena.maxMembers ? memberCount >= arena.maxMembers : false;
-            const isUpcoming = arena.startDate ? arena.startDate > Date.now() : false;
-            const hoursUntilStart = arena.startDate ? (arena.startDate - Date.now()) / (1000 * 60 * 60) : 0;
 
-            let statusLabel = 'Live Battle';
-            let statusToneClass = 'bg-blue-500/20 text-blue-300 border border-blue-500/30';
+            const leaderResolution = resolveArenaCardLeader(arena);
+            const isUserLeading = Boolean(user && leaderResolution?.member.userId === user.uid);
+
+            let statusLabel = 'Live';
+            let statusToneClass = 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
             let cardTone: 'gold' | 'green' | 'blue' | 'teal' | 'orange' | 'red' = 'blue';
 
-            if (isCompleted) {
-              statusLabel = 'Completed';
-              statusToneClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            if (lifecycle === 'completed') {
+              statusLabel = 'Finished';
+              statusToneClass = 'bg-slate-800/85 text-slate-200 border-slate-600/60';
               cardTone = 'gold';
             } else if (isFull) {
               statusLabel = 'Full';
-              statusToneClass = 'bg-rose-500/20 text-rose-300 border border-rose-500/30';
+              statusToneClass = 'bg-rose-500/20 text-rose-200 border-rose-400/40';
               cardTone = 'red';
-            } else if (isUpcoming) {
-              if (hoursUntilStart > 0 && hoursUntilStart <= 24) {
-                statusLabel = 'Starting Soon';
-                statusToneClass = 'bg-orange-500/20 text-orange-300 border border-orange-500/30';
-                cardTone = 'orange';
-              } else {
-                statusLabel = 'Registration Open';
-                statusToneClass = 'bg-teal-500/20 text-teal-300 border border-teal-500/30';
-                cardTone = 'teal';
-              }
+            } else if (lifecycle === 'upcoming') {
+              statusLabel = 'Upcoming';
+              statusToneClass = 'bg-sky-500/20 text-sky-200 border-sky-400/40';
+              cardTone = 'teal';
             } else if (isUserLeading) {
               statusLabel = 'Leading';
-              statusToneClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+              statusToneClass = 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50';
               cardTone = 'green';
             }
+
+            const baseCapital = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
+            const currency = arena.currency || 'USD';
 
             return (
               <PremiumCard
@@ -632,63 +696,108 @@ export default function ArenaPage() {
                 striped={true}
                 glow={true}
                 onClick={() => navigate(`/competitions/${arena.id}/overview`)}
-                className="w-full p-4 sm:p-5 lg:p-6 cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.99] select-none transition-all"
+                className="w-full p-0 cursor-pointer group flex flex-col justify-between overflow-hidden active:scale-[0.995] select-none transition-all"
               >
                 <div className="min-w-0">
-                  <div className="flex justify-between items-start gap-2 mb-2.5 sm:mb-3">
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/15 border border-blue-400/30 text-blue-400 flex items-center justify-center font-bold shrink-0">
-                        <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 group-hover:text-blue-400 transition-colors line-clamp-1 truncate">
-                          {arena.name}
-                        </h3>
-                        <p className="text-xs text-slate-400 flex items-center gap-1.5 sm:gap-2 truncate">
-                          <span className="flex items-center gap-1 shrink-0">
-                            <Users className="w-3 h-3 text-slate-400" /> {memberCount} {memberCount === 1 ? 'trader' : 'traders'}
-                          </span>
-                          <span className="shrink-0">•</span>
-                          <span className="truncate">{arena.scoringMode || arena.competitionMode || 'Total R'}</span>
-                        </p>
-                      </div>
+                  <CompetitionPosterBanner
+                    arena={arena}
+                    statusLabel={statusLabel}
+                    statusToneClass={statusToneClass}
+                    aspectClass="aspect-[16/9]"
+                  />
+
+                  <div className="p-5 space-y-3.5">
+                    <div className="space-y-1.5 min-w-0">
+                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white group-hover:text-sky-400 transition-colors line-clamp-1">
+                        {arena.name}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                        <span>{memberCount} {memberCount === 1 ? 'trader' : 'traders'}</span>
+                        <span>·</span>
+                        <span>{arena.scoringMode || arena.competitionMode || 'Total R'}</span>
+                        <span>·</span>
+                        <span>{formatCurrencyWithSymbol(baseCapital, currency, 0)}</span>
+                      </p>
                     </div>
 
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${statusToneClass}`}>
-                      {statusLabel}
-                    </span>
-                  </div>
+                    {arena.description && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300/85 line-clamp-2 leading-relaxed">
+                        {arena.description}
+                      </p>
+                    )}
 
-                  {arena.description && (
-                    <p className="text-xs text-slate-400 line-clamp-2 mb-3 sm:mb-4 leading-relaxed break-words">
-                      {arena.description}
-                    </p>
-                  )}
-
-                  {/* Leader Callout */}
-                  {leader && leader.stats && (
-                    <div className="p-2.5 sm:p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 mb-3 sm:mb-4 flex items-center justify-between text-xs gap-2 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <Award className="w-4 h-4 text-amber-400 shrink-0" />
-                        <span className="text-slate-400 shrink-0">Leader:</span>
-                        <span className="font-bold text-slate-200 truncate">
-                          {leader.displayName || 'Trader'}
+                    {/* Prize Summary Row */}
+                    {prizeSummary && (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-400/25 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span className="font-semibold text-amber-700 dark:text-amber-200 truncate">
+                            {arena.prizePool?.title}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-mono font-bold text-amber-600 dark:text-amber-300 shrink-0">
+                          {prizeSummary}
                         </span>
                       </div>
-                      <span className="font-bold text-sky-400 shrink-0">
-                        {leader.stats.totalR > 0 ? `+${leader.stats.totalR}R` : `${leader.stats.totalR}R`}
-                      </span>
-                    </div>
-                  )}
+                    )}
+
+                    {/* Leader Preview (Participants Only) */}
+                    {joined && (
+                      <div className="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/75 border border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs gap-2">
+                        {leaderResolution ? (
+                          <>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Award className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <span className="text-slate-500 dark:text-slate-400 shrink-0">Leader:</span>
+                              <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                                {leaderResolution.member.displayName || 'Trader'}
+                              </span>
+                            </div>
+                            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+                              {leaderResolution.metricLabel}
+                            </span>
+                          </>
+                        ) : (
+                          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                            <Award className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
+                            <span>No trades recorded yet</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="pt-3 sm:pt-4 border-t border-slate-700/50 flex items-center justify-between text-xs gap-2">
-                  <span className="text-slate-400 truncate text-[11px] sm:text-xs">
-                    {isCompleted ? 'Competition Ended' : `${daysLeft} days remaining`}
-                  </span>
-                  <span className="text-sky-400 font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
-                    Enter Arena <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
+                {/* Card Footer: Schedule & Contextual Action */}
+                <div className="px-5 py-3.5 border-t border-slate-200/70 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs bg-slate-50/60 dark:bg-black/20">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    {lifecycle === 'completed'
+                      ? `Ended ${format(new Date(arena.endDate), 'MMM d, yyyy')}`
+                      : lifecycle === 'upcoming'
+                      ? `Starts ${format(new Date(arena.startDate), 'MMM d')}`
+                      : `${daysLeft}d left · Ends ${format(new Date(arena.endDate), 'MMM d')}`}
+                  </div>
+
+                  {joined || visibility === 'private' || lifecycle === 'completed' ? (
+                    <span className="font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform shrink-0">
+                      {joined ? 'Enter Arena' : 'View'}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={joiningArenaId === arena.id}
+                      onClick={(e) => handleQuickJoinPublicArena(e, arena)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold shadow-xs cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      {joiningArenaId === arena.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <UserPlus className="w-3.5 h-3.5" />
+                      )}
+                      <span>{joiningArenaId === arena.id ? 'Joining...' : 'Join'}</span>
+                    </button>
+                  )}
                 </div>
               </PremiumCard>
             );
@@ -747,10 +856,7 @@ export type ArenaFeatureId =
   | 'participants'
   | 'tradebook'
   | 'charts'
-  | 'compare'
-  | 'challenges'
-  | 'ai'
-  | 'audit';
+  | 'compare';
 
 const COMPETITION_FEATURES: {
   id: ArenaFeatureId;
@@ -807,27 +913,6 @@ const COMPETITION_FEATURES: {
     description: 'Side-by-side analytical trader comparison',
     icon: Swords,
     tone: 'pink'
-  },
-  {
-    id: 'challenges',
-    title: 'Mini Challenge',
-    description: 'Discipline contests, sprints & target duels',
-    icon: Target,
-    tone: 'orange'
-  },
-  {
-    id: 'ai',
-    title: 'Competition AI',
-    description: 'Automated trade inspection & anomaly analyst',
-    icon: BrainCircuit,
-    tone: 'purple'
-  },
-  {
-    id: 'audit',
-    title: 'Audit Log',
-    description: 'Tamper-proof compliance & trade submission log',
-    icon: ClipboardList,
-    tone: 'grey'
   }
 ];
 
@@ -849,7 +934,6 @@ function ArenaDashboard({
   // Modals inside Arena
   const [isLogTradeOpen, setIsLogTradeOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
-  const [isChallengeModalOpen, setIsChallengeModalOpen] = useState(false);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [compareInitialTraderId, setCompareInitialTraderId] = useState<string | undefined>(undefined);
   const [selectedTradeForDetail, setSelectedTradeForDetail] = useState<CompetitionTrade | null>(null);
@@ -887,7 +971,7 @@ function ArenaDashboard({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // Subscribe to real-time competition trades
+  // Subscribe to real-time competition trades (filtering soft-deleted and mismatched competition records)
   useEffect(() => {
     setTradesLoading(true);
     const tradesRef = collection(db, 'arenas', arena.id, 'shared_trades');
@@ -898,7 +982,19 @@ function ArenaDashboard({
       (snapshot) => {
         const list: CompetitionTrade[] = [];
         snapshot.forEach((d) => {
-          list.push({ ...(d.data() as CompetitionTrade), id: d.id });
+          const data = d.data() as CompetitionTrade & Record<string, any>;
+          if (
+            data.isDeleted === true ||
+            (data.deletedAt !== undefined && data.deletedAt !== null && data.deletedAt !== false) ||
+            String(data.status || '').toLowerCase() === 'deleted'
+          ) {
+            return;
+          }
+          const tCompId = data.competitionId || data.arenaId;
+          if (tCompId && tCompId !== arena.id) {
+            return;
+          }
+          list.push({ ...data, id: d.id });
         });
         setTrades(list);
         setTradesLoading(false);
@@ -916,17 +1012,46 @@ function ArenaDashboard({
   const isOwner = user?.uid === arena.ownerId;
   const isCompleted = arena.status === 'completed' || arena.endDate < Date.now();
 
-  // Dynamic ranking list based on selected "Rank By" metric
+  const liveAcceptedMembers = useMemo(() => {
+    const baseCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
+    const minTrades = arena.minTrades ?? 3;
+    return Object.values(arena.members || {})
+      .filter((m) => m && (!m.status || m.status === 'accepted'))
+      .map((m) => {
+        const memberTrades = trades.filter((t) => t.userId === m.userId);
+        const liveStats = calculateParticipantStats(memberTrades, baseCap, minTrades);
+        return { ...m, stats: liveStats };
+      });
+  }, [arena.members, arena.originalStartingCapital, arena.startingCapital, arena.startingBalance, arena.minTrades, trades]);
+
+  const officialEntries = useMemo(
+    () => computeOfficialLeaderboardRanks(arena, liveAcceptedMembers, trades),
+    [arena, liveAcceptedMembers, trades]
+  );
+
+  const officialRankMap = useMemo(() => {
+    const map = new Map<string, number>();
+    officialEntries.forEach((e, idx) => {
+      if (!e.isDisqualified) map.set(e.userId, idx);
+    });
+    return map;
+  }, [officialEntries]);
+
+  // Dynamic ranking list based on selected "Rank By" metric (always computed from live eligible trades, never trusting stale member.stats)
   const rankedMembers = useMemo(() => {
-    const list = Object.values(arena.members || {}).filter(m => m.status === 'accepted');
+    const list = [...liveAcceptedMembers];
     return list.sort((a, b) => {
+      const dqA = Boolean(a.isDisqualified || a.complianceStatus === 'DISQUALIFIED');
+      const dqB = Boolean(b.isDisqualified || b.complianceStatus === 'DISQUALIFIED');
+      if (dqA !== dqB) return dqA ? 1 : -1;
+
       const sA = a.stats || ({} as any);
       const sB = b.stats || ({} as any);
       switch (rankBy) {
         case 'pnl':
           return (sB.netPnl || 0) - (sA.netPnl || 0);
         case 'roi':
-          return ((sB.totalR || 0) * 5) - ((sA.totalR || 0) * 5);
+          return (sB.roi || 0) - (sA.roi || 0);
         case 'totalR':
           return (sB.totalR || 0) - (sA.totalR || 0);
         case 'winRate':
@@ -935,35 +1060,50 @@ function ArenaDashboard({
           return (sB.tradeCount || 0) - (sA.tradeCount || 0);
         case 'avgR':
           return (sB.avgR || 0) - (sA.avgR || 0);
-        case 'profitFactor':
-          return (sB.profitFactor || 0) - (sA.profitFactor || 0);
+        case 'profitFactor': {
+          const pfA = sA.profitFactor === 'MAX' ? 999 : Number(sA.profitFactor || 0);
+          const pfB = sB.profitFactor === 'MAX' ? 999 : Number(sB.profitFactor || 0);
+          return pfB - pfA;
+        }
         case 'bestTrade':
-          return ((sB.avgR || 0) * 2) - ((sA.avgR || 0) * 2);
+          return (sB.highestSingleTrade || 0) - (sA.highestSingleTrade || 0);
         case 'worstTrade':
-          return (sA.maxDrawdown || 0) - (sB.maxDrawdown || 0);
+          return (sB.worstSingleLoss || 0) - (sA.worstSingleLoss || 0);
         case 'maxDrawdown':
-          // Lower drawdown ranks better
           return (sA.maxDrawdown || 0) - (sB.maxDrawdown || 0);
         case 'consistency':
         case 'ruleAdherence':
           return (sB.ruleAdherenceAvg || 100) - (sA.ruleAdherenceAvg || 100);
         case 'execution':
         case 'journalCompletion':
+          return (sB.journalCompletionRate || 100) - (sA.journalCompletionRate || 100);
         case 'score':
-        default:
-          return (sB.score || 0) - (sA.score || 0);
+        default: {
+          const rA = officialRankMap.get(a.userId) ?? 9999;
+          const rB = officialRankMap.get(b.userId) ?? 9999;
+          return rA - rB;
+        }
       }
     });
-  }, [arena.members, rankBy]);
+  }, [liveAcceptedMembers, rankBy, officialRankMap]);
+
+  const officialLeaderEntry = useMemo(
+    () => officialEntries.find((e) => !e.isDisqualified && e.tradeCount > 0) || null,
+    [officialEntries]
+  );
 
   // Live Race calculation
-  const userRankIndex = rankedMembers.findIndex(m => m.userId === user?.uid);
-  const userMember = userRankIndex >= 0 ? rankedMembers[userRankIndex] : null;
+  const eligibleRanked = useMemo(
+    () => rankedMembers.filter((m) => !m.isDisqualified && m.complianceStatus !== 'DISQUALIFIED'),
+    [rankedMembers]
+  );
+  const userRankIndex = eligibleRanked.findIndex(m => m.userId === user?.uid);
+  const userMember = liveAcceptedMembers.find(m => m.userId === user?.uid) || null;
   const userRank = userRankIndex >= 0 ? userRankIndex + 1 : null;
-  const leaderMember = rankedMembers[0] || null;
-  const behindMember = userRankIndex >= 0 && userRankIndex < rankedMembers.length - 1 ? rankedMembers[userRankIndex + 1] : null;
+  const leaderMember = officialLeaderEntry?.member || eligibleRanked.find(m => (m.stats?.tradeCount || 0) > 0) || eligibleRanked[0] || null;
+  const behindMember = userRankIndex >= 0 && userRankIndex < eligibleRanked.length - 1 ? eligibleRanked[userRankIndex + 1] : null;
 
-  const gapToLeader = leaderMember && userMember && userRankIndex > 0
+  const gapToLeader = leaderMember && userMember && leaderMember.userId !== userMember.userId
     ? Number(((leaderMember.stats?.totalR || 0) - (userMember.stats?.totalR || 0)).toFixed(2))
     : 0;
 
@@ -1116,12 +1256,6 @@ function ArenaDashboard({
         return `${trades.length} Trades`;
       case 'charts':
         return '10 Curves';
-      case 'challenges':
-        return (arena.challenges || []).length > 0 ? `${(arena.challenges || []).length} Active` : undefined;
-      case 'ai':
-        return 'AI 2.0';
-      case 'audit':
-        return `${(arena.auditTrail || []).length} Events`;
       default:
         return undefined;
     }
@@ -1255,7 +1389,7 @@ function ArenaDashboard({
                     ? 'bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                     : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] shadow-sm'
                 } flex items-center gap-1.5 text-xs font-semibold`}
-                title={isUserDisqualified ? 'Your account is disqualified from logging trades in this competition.' : 'Log Trade to Arena'}
+                title={isUserDisqualified ? 'Your account is disqualified from adding trades in this competition.' : 'Add Trade to Arena'}
               >
                 {isUserDisqualified ? (
                   <>
@@ -1265,7 +1399,7 @@ function ArenaDashboard({
                 ) : (
                   <>
                     <Plus className="w-3.5 h-3.5" />
-                    Log Trade to Arena
+                    Add Trade to Arena
                   </>
                 )}
               </Button>
@@ -1321,10 +1455,10 @@ function ArenaDashboard({
                 <Trophy className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-bold text-amber-300 text-sm">
+                <h4 className="font-bold text-amber-800 dark:text-amber-300 text-sm">
                   Official Final Podium
                 </h4>
-                <p className="text-xs text-amber-200/90 break-words">
+                <p className="text-xs text-amber-700 dark:text-amber-200/90 break-words">
                   Gold: <strong>{rankedMembers[0]?.displayName}</strong> ({rankedMembers[0]?.stats?.totalR}R)
                   {rankedMembers[1] && ` • Silver: ${rankedMembers[1]?.displayName} (${rankedMembers[1]?.stats?.totalR}R)`}
                   {rankedMembers[2] && ` • Bronze: ${rankedMembers[2]?.displayName} (${rankedMembers[2]?.stats?.totalR}R)`}
@@ -1341,36 +1475,36 @@ function ArenaDashboard({
           glow={true}
           className="mt-6 p-4 sm:p-5"
         >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10 text-white">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10 text-slate-900 dark:text-white">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-12 h-12 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center flex-shrink-0 shadow-[0_0_15px_rgba(59,130,246,0.3)]">
-                <Flame className="w-6 h-6 text-amber-400 animate-pulse" />
+              <div className="w-12 h-12 rounded-xl bg-blue-500/15 dark:bg-blue-500/20 border border-blue-500/30 dark:border-blue-400/30 flex items-center justify-center flex-shrink-0 shadow-[0_0_15px_rgba(59,130,246,0.2)]">
+                <Flame className="w-6 h-6 text-amber-500 dark:text-amber-400 animate-pulse" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
+                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
                     Live Race Tracking
                   </span>
-                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-ping" />
                 </div>
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                  <h3 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                     {userRank ? `YOU #${userRank}` : 'SPECTATING'}
                   </h3>
                   {userMember && (
-                    <span className="text-xs font-semibold text-slate-300">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       • {(userMember.stats?.totalR || 0) > 0 ? `+${userMember.stats?.totalR}R` : `${userMember.stats?.totalR || 0}R`} ({userMember.stats?.score || 0} pts)
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5 font-medium break-words">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 font-medium break-words">
                   {userRank === 1 ? (
-                    <span className="text-emerald-300 font-bold">
-                      👑 Leading the field {behindMember && gapToNext > 0 ? `• +${gapToNext}R ahead of #${userRank + 1} (${behindMember.displayName || 'Next'})` : ''}
+                    <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                      Leading the field {behindMember && gapToNext > 0 ? `• +${gapToNext}R ahead of #${userRank + 1} (${behindMember.displayName || 'Next'})` : ''}
                     </span>
                   ) : userRank ? (
                     <span>
-                      <strong className="text-amber-300">
+                      <strong className="text-amber-700 dark:text-amber-300">
                         {gapToLeader > 0 ? `${gapToLeader}R behind #1 (${leaderMember?.displayName || 'Leader'})` : 'Tied with #1'}
                       </strong>
                       {behindMember && gapToNext > 0 ? ` • ${gapToNext}R ahead of #${userRank + 1} (${behindMember.displayName || 'Next'})` : ''}
@@ -1383,14 +1517,14 @@ function ArenaDashboard({
             </div>
 
             {/* Visual race gauge / track */}
-            <div className="w-full md:w-80 bg-black/40 rounded-xl p-3 border border-white/10 space-y-2 flex-shrink-0">
-              <div className="flex justify-between items-center text-[10px] text-slate-400 font-semibold gap-2">
+            <div className="w-full md:w-80 bg-slate-50/90 dark:bg-black/40 rounded-xl p-3 border border-slate-200 dark:border-white/10 space-y-2 flex-shrink-0">
+              <div className="flex justify-between items-center text-[10px] text-slate-500 dark:text-slate-400 font-semibold gap-2">
                 <span className="flex-shrink-0">PROGRESS</span>
-                <span className="text-amber-400 font-bold flex items-center gap-1 truncate max-w-[200px]">
+                <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1 truncate max-w-[200px]">
                   <Trophy className="w-3 h-3 flex-shrink-0" /> #1 {leaderMember?.displayName || 'Leader'} ({(leaderMember?.stats?.totalR || 0)}R)
                 </span>
               </div>
-              <div className="relative h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div className="relative h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-amber-400 rounded-full transition-all duration-500"
                   style={{
@@ -1401,10 +1535,10 @@ function ArenaDashboard({
                 />
               </div>
               <div className="flex justify-between items-center text-[10px]">
-                <span className="text-sky-300 font-bold">
+                <span className="text-sky-700 dark:text-sky-300 font-bold">
                   You: {(userMember?.stats?.totalR || 0) > 0 ? `+${userMember?.stats?.totalR}R` : `${userMember?.stats?.totalR || 0}R`}
                 </span>
-                <span className="text-slate-400 font-medium">
+                <span className="text-slate-500 dark:text-slate-400 font-medium">
                   {userRank ? `Rank ${userRank} of ${rankedMembers.length}` : `${rankedMembers.length} Traders`}
                 </span>
               </div>
@@ -1417,14 +1551,14 @@ function ArenaDashboard({
 
       {/* 2-Column Vertical Layout on Desktop / Drilldown Navigation on Mobile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* DESKTOP LEFT COLUMN: Vertical Navigation List (10 Cards) */}
+        {/* DESKTOP LEFT COLUMN: Vertical Navigation List (7 Cards) */}
         <div className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2.5">
           <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs mb-3">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
               Competition Center
             </span>
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              10 Specialized Views
+              7 Specialized Views
             </span>
           </div>
 
@@ -1548,35 +1682,35 @@ function ArenaDashboard({
                 return (
                   <PremiumCard tone={tone} striped={true} glow={true} className="p-5 sm:p-6 space-y-5">
                     {/* Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center font-bold text-white">
-                          <Activity className="w-5 h-5 text-indigo-400" />
+                        <div className="w-10 h-10 rounded-xl bg-indigo-500/10 dark:bg-white/10 border border-indigo-200 dark:border-white/15 flex items-center justify-center font-bold text-indigo-600 dark:text-white">
+                          <Activity className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="text-base sm:text-lg font-black text-white">
+                            <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                               Live Progress & Rule Monitoring
                             </h3>
                             <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                              eligibilityStatus === 'Leading' ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30' :
-                              eligibilityStatus === 'Disqualified' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                              eligibilityStatus === 'In Caution' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                              eligibilityStatus === 'Awaiting trades' ? 'bg-slate-500/20 text-slate-300 border border-slate-500/30' :
-                              'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                              eligibilityStatus === 'Leading' ? 'bg-amber-500/15 dark:bg-amber-400/20 text-amber-800 dark:text-amber-300 border border-amber-400/40 dark:border-amber-400/30' :
+                              eligibilityStatus === 'Disqualified' ? 'bg-rose-500/15 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/35 dark:border-rose-500/30' :
+                              eligibilityStatus === 'In Caution' ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/35 dark:border-amber-500/30' :
+                              eligibilityStatus === 'Awaiting trades' ? 'bg-slate-200/80 dark:bg-slate-500/20 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-500/30' :
+                              'bg-emerald-500/15 dark:bg-emerald-400/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 dark:border-emerald-400/30'
                             }`}>
                               {eligibilityStatus}
                             </span>
                           </div>
-                          <p className="text-xs text-slate-300/80 mt-0.5">
+                          <p className="text-xs text-slate-600 dark:text-slate-300/80 mt-0.5">
                             Authoritative calculations derived from your starting balance of {formatCurrencyWithSymbol(cap, curr, 0)}.
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-300">Method:</span>
-                        <span className="text-xs font-bold text-indigo-300 px-2.5 py-1 rounded-lg bg-indigo-950/60 border border-indigo-700/50">
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Method:</span>
+                        <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-700/50">
                           {arena.winningCriteria || 'Profit Target'}
                         </span>
                       </div>
@@ -1584,55 +1718,55 @@ function ArenaDashboard({
 
                     {/* Primary Capital & Equity Row */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Starting Capital</span>
-                        <span className="text-base sm:text-lg font-mono font-black text-white mt-1 block">
+                      <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Starting Capital</span>
+                        <span className="text-base sm:text-lg font-mono font-black text-slate-900 dark:text-white mt-1 block">
                           {formatCurrencyWithSymbol(cap, curr, 0)}
                         </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">Original Baseline</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Original Baseline</span>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Current Equity</span>
-                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${equity >= cap ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Current Equity</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${equity >= cap ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
                           {formatCurrencyWithSymbol(equity, curr, 2)}
                         </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">Realized Balance</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Realized Balance</span>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Net P&L</span>
-                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Net P&L</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${pnl >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
                           {pnl >= 0 ? `+${formatCurrencyWithSymbol(pnl, curr, 2)}` : `-${formatCurrencyWithSymbol(Math.abs(pnl), curr, 2)}`}
                         </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">Closed Trades</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Closed Trades</span>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-black/40 border border-white/10">
-                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Return %</span>
-                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${returnPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                      <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Return %</span>
+                        <span className={`text-base sm:text-lg font-mono font-black mt-1 block ${returnPct >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
                           {returnPct >= 0 ? `+${returnPct.toFixed(2)}%` : `${returnPct.toFixed(2)}%`}
                         </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">Formula (Equity - Cap)</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5">Formula (Equity - Cap)</span>
                       </div>
                     </div>
 
                     {/* Progress Towards Profit Target */}
-                    <div className="p-4 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                    <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold text-white">
-                          <Target className="w-4 h-4 text-emerald-400" />
+                        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                          <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           <span>Profit Target Goal</span>
-                          <span className="text-emerald-400 font-mono font-semibold ml-1">
+                          <span className="text-emerald-600 dark:text-emerald-400 font-mono font-semibold ml-1">
                             ({ptPct}% = {formatCurrencyWithSymbol(ptAmt, curr, 2)})
                           </span>
                         </div>
-                        <div className="flex items-center gap-3 text-slate-300">
-                          <span>Progress: <strong className="text-emerald-400 font-mono">{ptProgress.toFixed(1)}%</strong></span>
-                          <span>Remaining: <strong className="text-slate-100 font-mono">{formatCurrencyWithSymbol(remainingProfitNeeded, curr, 2)}</strong></span>
+                        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300">
+                          <span>Progress: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{ptProgress.toFixed(1)}%</strong></span>
+                          <span>Remaining: <strong className="text-slate-900 dark:text-slate-100 font-mono">{formatCurrencyWithSymbol(remainingProfitNeeded, curr, 2)}</strong></span>
                         </div>
                       </div>
-                      <div className="w-full bg-slate-800/80 rounded-full h-3 overflow-hidden border border-white/10">
+                      <div className="w-full bg-slate-200 dark:bg-slate-800/80 rounded-full h-3 overflow-hidden border border-slate-300/60 dark:border-white/10">
                         <div
                           className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
                           style={{ width: `${ptProgress}%` }}
@@ -1643,47 +1777,47 @@ function ArenaDashboard({
                     {/* Drawdown Risk Allowances */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
                       {/* Maximum Total Drawdown Allowance */}
-                      <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-white flex items-center gap-1.5">
-                            <Shield className="w-4 h-4 text-rose-400" />
+                          <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <Shield className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                             Max Drawdown Allowance
                           </span>
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            ddStatus === 'Safe' ? 'bg-emerald-950 text-emerald-300 border border-emerald-700/50' :
-                            ddStatus === 'Warning' ? 'bg-amber-950 text-amber-300 border border-amber-700/50' :
-                            'bg-rose-950 text-rose-300 border border-rose-700/50'
+                            ddStatus === 'Safe' ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/50' :
+                            ddStatus === 'Warning' ? 'bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/50' :
+                            'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-700/50'
                           }`}>
                             Status: {ddStatus}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
                           <div>
-                            <span className="text-[10px] text-slate-400 uppercase block font-sans">Current Drawdown</span>
-                            <span className="text-sm font-bold text-rose-300">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase block font-sans">Current Drawdown</span>
+                            <span className="text-sm font-bold text-rose-600 dark:text-rose-300">
                               {formatCurrencyWithSymbol(currentDDAmt, curr, 2)} ({currentDDPct.toFixed(2)}%)
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-slate-400 uppercase block font-sans">Remaining Allowance</span>
-                            <span className="text-sm font-bold text-slate-200">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase block font-sans">Remaining Allowance</span>
+                            <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
                               {formatCurrencyWithSymbol(remainingDDAllowance, curr, 2)}
                             </span>
                           </div>
                         </div>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
                           Hard limit: {mdPct}% ({formatCurrencyWithSymbol(mdAmt, curr, 2)}). Account disqualification occurs if breached.
                         </p>
                       </div>
 
                       {/* Daily Drawdown Allowance */}
-                      <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-white flex items-center gap-1.5">
-                            <Clock className="w-4 h-4 text-amber-400" />
+                          <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                             Daily Loss Limit
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
                             {ddEnabled ? `${ddPct}% Daily` : 'Disabled'}
                           </span>
                         </div>
@@ -1691,24 +1825,24 @@ function ArenaDashboard({
                           <>
                             <div className="grid grid-cols-2 gap-2 pt-1 font-mono">
                               <div>
-                                <span className="text-[10px] text-slate-400 uppercase block font-sans">Today's Loss</span>
-                                <span className="text-sm font-bold text-amber-300">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase block font-sans">Today's Loss</span>
+                                <span className="text-sm font-bold text-amber-600 dark:text-amber-300">
                                   {formatCurrencyWithSymbol(todayLoss, curr, 2)}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-[10px] text-slate-400 uppercase block font-sans">Remaining Today</span>
-                                <span className="text-sm font-bold text-slate-200">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase block font-sans">Remaining Today</span>
+                                <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
                                   {formatCurrencyWithSymbol(remainingDailyAllowance, curr, 2)}
                                 </span>
                               </div>
                             </div>
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
                               Resets daily at 00:00 competition time. Max 24h loss: {formatCurrencyWithSymbol(ddAmt, curr, 2)}.
                             </p>
                           </>
                         ) : (
-                          <div className="py-2 text-[11px] text-slate-400 italic">
+                          <div className="py-2 text-[11px] text-slate-500 dark:text-slate-400 italic">
                             Daily loss limit is not enforced for this competition.
                           </div>
                         )}
@@ -2366,7 +2500,7 @@ function ArenaDashboard({
                   onClick={() => setIsLogTradeOpen(true)}
                   className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs h-9 flex items-center gap-1"
                 >
-                  <Plus className="w-3.5 h-3.5 mr-0.5" /> Log Trade
+                  <Plus className="w-3.5 h-3.5 mr-0.5" /> Add Trade
                 </Button>
               )}
             </div>
@@ -2780,126 +2914,6 @@ function ArenaDashboard({
         </div>
       )}
 
-      {/* TAB 5: MINI CHALLENGES */}
-      {activeTab === 'challenges' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="font-bold text-slate-900 dark:text-slate-100">
-                Private Mini-Challenges
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Micro-contests within this arena (e.g. Highest Avg R this week, Zero Rule Violations)
-              </p>
-            </div>
-            {!isCompleted && (
-              <Button
-                size="sm"
-                onClick={() => setIsChallengeModalOpen(true)}
-                className="bg-amber-600 hover:bg-amber-700 text-white text-xs flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" /> Launch Challenge
-              </Button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(arena.challenges || []).map((ch) => {
-              const expiresStr = ch.expiresAt ? format(new Date(ch.expiresAt), 'MMM d, yyyy') : 'N/A';
-              const isExpired = ch.expiresAt ? ch.expiresAt < Date.now() : false;
-
-              return (
-                <div
-                  key={ch.id}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-3 overflow-hidden min-w-0"
-                >
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                      <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
-                        {ch.title}
-                      </h4>
-                    </div>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase flex-shrink-0 ${
-                      isExpired ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-700'
-                    }`}>
-                      {isExpired ? 'Ended' : 'Active'}
-                    </span>
-                  </div>
-
-                  <div className="text-xs text-slate-500 space-y-1 break-words">
-                    <p>Metric: <strong>{ch.metric}</strong></p>
-                    <p>Minimum Trades: <strong>{ch.minTrades}</strong></p>
-                    {ch.targetValue && <p>Target Benchmark: <strong>{ch.targetValue}</strong></p>}
-                    <p className="break-words">Created by: {ch.creatorName} • Expires {expiresStr}</p>
-                  </div>
-                </div>
-              );
-            })}
-
-            {(!arena.challenges || arena.challenges.length === 0) && (
-              <div className="col-span-2 p-12 text-center text-slate-400 text-xs">
-                No active mini-challenges yet. Challenge your fellow participants to a weekend sprint or discipline contest!
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 6: COMPETITION AI */}
-      {activeTab === 'ai' && (
-        <CompetitionAiAnalyst
-          arena={arena}
-          trades={trades}
-          currentUserId={user?.uid || ''}
-          onFilterEvidence={(criteria) => {
-            if (criteria.traderId) setFilterTraderId(criteria.traderId);
-            if (criteria.market) setFilterMarket(criteria.market);
-            if (criteria.session) setFilterSession(criteria.session);
-            setActiveTab('tradebook');
-          }}
-        />
-      )}
-
-      {/* TAB 7: AUDIT LOG */}
-      {activeTab === 'audit' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-6">
-          <div>
-            <h3 className="font-bold text-slate-900 dark:text-slate-100">
-              Fair-Play Audit Trail
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Immutable log of trade submissions, backfills, rule flags, and member changes
-            </p>
-          </div>
-
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-            {(arena.auditTrail || []).map((log) => {
-              const timeStr = format(new Date(log.timestamp), 'MMM d, yyyy HH:mm');
-              return (
-                <div key={log.id} className="py-3 flex items-start gap-3 min-w-0">
-                  <Shield className="w-4 h-4 text-[var(--accent)] flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-slate-900 dark:text-slate-100 break-words">{log.action}</span>
-                      <span className="text-[10px] text-slate-400 flex-shrink-0">{timeStr}</span>
-                    </div>
-                    <p className="text-slate-600 dark:text-slate-400 mt-0.5 break-words">{log.details}</p>
-                    <span className="text-[10px] text-slate-400 block truncate">By {log.userName}</span>
-                  </div>
-                </div>
-              );
-            })}
-
-            {(!arena.auditTrail || arena.auditTrail.length === 0) && (
-              <div className="p-8 text-center text-slate-400">
-                Audit log initialized. Actions and timestamp verification logs will appear here.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* TAB: RULES & FAIR PLAY GOVERNANCE */}
       {activeTab === 'rules' && (
         <div className="space-y-6">
@@ -2924,15 +2938,6 @@ function ArenaDashboard({
         arena={arena}
         isOpen={isRulesOpen}
         onClose={() => setIsRulesOpen(false)}
-      />
-
-      <MiniChallengeModal
-        arena={arena}
-        isOpen={isChallengeModalOpen}
-        onClose={() => setIsChallengeModalOpen(false)}
-        onChallengeCreated={() => {
-          // challenge created
-        }}
       />
 
       <CompareTradersModal

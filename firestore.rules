@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global Safety Net
+    // Global Safety Net (Default Deny)
     match /{document=**} {
       allow read, write: if false;
     }
@@ -9,18 +9,260 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
+
     function isValidId(id) {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
+
+    function isValidNotificationId(id) {
+      return id is string && id.size() <= 200 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isAdmin() {
       return isSignedIn() && (
         request.auth.token.admin == true ||
-        request.auth.token.email == 'aryanrana73111@gmail.com' ||
+        (request.auth.token.email == 'aryanrana73111@gmail.com' && request.auth.token.email_verified == true) ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
+    }
+
+    function isValidArenaCreate(data) {
+      return data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        data.code is string && data.code.size() > 0 && data.code.size() <= 16 &&
+        (!('visibility' in data) || data.visibility in ['public', 'private']);
+    }
+
+    function isArenaHost(arenaId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/arenas/$(arenaId)).data.ownerId == request.auth.uid;
+    }
+
+    function isArenaMember(arenaId) {
+      return isSignedIn() &&
+        request.auth.uid in get(/databases/$(database)/documents/arenas/$(arenaId)).data.memberIds;
+    }
+
+    function isArenaMemberNotDisqualified(arenaId) {
+      return isSignedIn() && (
+        !(request.auth.uid in get(/databases/$(database)/documents/arenas/$(arenaId)).data.members) || (
+          !(get(/databases/$(database)/documents/arenas/$(arenaId)).data.members[request.auth.uid].get('isDisqualified', false) == true) &&
+          !(get(/databases/$(database)/documents/arenas/$(arenaId)).data.members[request.auth.uid].get('complianceStatus', 'ACTIVE') == 'DISQUALIFIED')
+        )
+      );
+    }
+
+    function canViewArenaDoc(data) {
+      return isSignedIn() && (
+        data.visibility == 'public' ||
+        data.ownerId == request.auth.uid ||
+        request.auth.uid in data.memberIds ||
+        isAdmin()
+      );
+    }
+
+    function canViewArena(arenaId) {
+      return isSignedIn() && (
+        isAdmin() ||
+        canViewArenaDoc(get(/databases/$(database)/documents/arenas/$(arenaId)).data)
+      );
+    }
+
+    function isNonHostSafeArenaUpdate() {
+      // Non-host participants can never modify host-governed competition configuration:
+      // ownerId, visibility, prizePool, rules/history, minimum trading days, capital, winning criteria, or duration.
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'ownerId',
+        'visibility',
+        'code',
+        'posterUrl',
+        'posterStoragePath',
+        'posterMeta',
+        'posterImageVersion',
+        'prizePool',
+        'rules',
+        'rulesVersion',
+        'ruleHistory',
+        'minTradingDaysEnabled',
+        'minTradingDays',
+        'startingCapital',
+        'startingBalance',
+        'winningCriteria',
+        'targetValue',
+        'profitTarget',
+        'durationDays'
+      ]) && request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    function isSelfJoiningArena() {
+      return isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds', 'activities', 'updatedAt']) &&
+        isNonHostSafeArenaUpdate() &&
+        request.auth.uid in request.resource.data.memberIds &&
+        request.auth.uid in request.resource.data.members &&
+        request.resource.data.members[request.auth.uid].userId == request.auth.uid;
+    }
+
+    function isValidNotificationPref(data, arenaId, prefUserId) {
+      return data.competitionId == arenaId &&
+        data.userId == prefUserId &&
+        data.enabled is bool &&
+        (!('emailEnabled' in data) || data.emailEnabled is bool) &&
+        data.updatedAt is number;
+    }
+
+    function isValidCompetitionNotificationCreate(data, userId) {
+      return data.recipientUid == userId &&
+        data.actorUid == request.auth.uid &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 200 &&
+        data.eventId is string && data.eventId.size() > 0 && data.eventId.size() <= 160 &&
+        data.competitionId is string && data.competitionId.size() > 0 && data.competitionId.size() <= 128 &&
+        data.competitionName is string && data.competitionName.size() <= 200 &&
+        data.type is string && data.type.size() > 0 && data.type.size() <= 64 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.message is string && data.message.size() > 0 && data.message.size() <= 1000 &&
+        data.read == false &&
+        data.createdAt is number &&
+        exists(/databases/$(database)/documents/arenas/$(data.competitionId));
+    }
+
+    function isValidAppNotificationCreate(data, userId) {
+      return data.userId == userId &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 200 &&
+        data.category in ['competition', 'trading', 'feature_unlock', 'account_security', 'platform'] &&
+        data.type is string && data.type.size() > 0 && data.type.size() <= 64 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.message is string && data.message.size() > 0 && data.message.size() <= 1000 &&
+        data.read is bool &&
+        data.createdAt is number;
+    }
+
+    function isValidWinnerAcknowledgment(data) {
+      return data.eventId is string && data.eventId.size() > 0 && data.eventId.size() <= 160 &&
+        data.competitionId is string && data.competitionId.size() > 0 && data.competitionId.size() <= 128 &&
+        data.seenAt is number;
+    }
+
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'avatarUrl', 'updatedAt']) &&
+        data.uid == userId &&
+        data.fullName is string && data.fullName.size() <= 120 &&
+        (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 2048)) &&
+        data.updatedAt is number;
+    }
+
+    function isValidDailyDrawdownSnapshotShape(data) {
+      return data.keys().hasAll([
+          'snapshotId',
+          'competitionId',
+          'participantUid',
+          'dateKey',
+          'timeZone',
+          'startingBalance',
+          'startingEquity',
+          'dailyDrawdownEnabled',
+          'dailyDrawdownLimit',
+          'dailyFloor',
+          'currentBalance',
+          'currentEquity',
+          'realizedPnlToday',
+          'unrealizedPnlToday',
+          'todayNetPnl',
+          'dailyDrawdownUsed',
+          'dailyDrawdownRemaining',
+          'maxIntradayDrawdownToday',
+          'breachedToday',
+          'breachedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'snapshotId',
+          'competitionId',
+          'participantUid',
+          'dateKey',
+          'timeZone',
+          'startingBalance',
+          'startingEquity',
+          'dailyDrawdownEnabled',
+          'dailyDrawdownLimit',
+          'dailyFloor',
+          'currentBalance',
+          'currentEquity',
+          'realizedPnlToday',
+          'unrealizedPnlToday',
+          'todayNetPnl',
+          'dailyDrawdownUsed',
+          'dailyDrawdownRemaining',
+          'maxIntradayDrawdownToday',
+          'breachedToday',
+          'breachedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.snapshotId is string && data.snapshotId.size() > 0 && data.snapshotId.size() <= 128 &&
+        data.competitionId is string && data.competitionId.size() > 0 && data.competitionId.size() <= 128 &&
+        data.participantUid is string && data.participantUid.size() > 0 && data.participantUid.size() <= 128 &&
+        data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.timeZone is string && data.timeZone.size() > 0 && data.timeZone.size() <= 64 &&
+        data.startingBalance is number &&
+        data.startingEquity is number &&
+        data.dailyDrawdownEnabled is bool &&
+        data.dailyDrawdownLimit is number &&
+        data.dailyFloor is number &&
+        data.currentBalance is number &&
+        data.currentEquity is number &&
+        data.realizedPnlToday is number &&
+        data.unrealizedPnlToday is number &&
+        data.todayNetPnl is number &&
+        data.dailyDrawdownUsed is number &&
+        data.dailyDrawdownRemaining is number &&
+        data.maxIntradayDrawdownToday is number &&
+        data.breachedToday is bool &&
+        (data.breachedAt == null || data.breachedAt is number);
+    }
+
+    function isValidDailyDrawdownSnapshotCreate(data, arenaId, snapshotId) {
+      return isValidDailyDrawdownSnapshotShape(data) &&
+        data.snapshotId == snapshotId &&
+        data.competitionId == arenaId &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDailyDrawdownSnapshotUpdate(data, prev) {
+      return isValidDailyDrawdownSnapshotShape(data) &&
+        data.diff(prev).affectedKeys().hasOnly([
+          'currentBalance',
+          'currentEquity',
+          'realizedPnlToday',
+          'unrealizedPnlToday',
+          'todayNetPnl',
+          'dailyDrawdownUsed',
+          'dailyDrawdownRemaining',
+          'maxIntradayDrawdownToday',
+          'breachedToday',
+          'breachedAt',
+          'updatedAt'
+        ]) &&
+        data.snapshotId == prev.snapshotId &&
+        data.competitionId == prev.competitionId &&
+        data.participantUid == prev.participantUid &&
+        data.dateKey == prev.dateKey &&
+        data.timeZone == prev.timeZone &&
+        data.startingBalance == prev.startingBalance &&
+        data.startingEquity == prev.startingEquity &&
+        data.dailyDrawdownEnabled == prev.dailyDrawdownEnabled &&
+        data.dailyDrawdownLimit == prev.dailyDrawdownLimit &&
+        data.dailyFloor == prev.dailyFloor &&
+        data.createdAt == prev.createdAt &&
+        data.updatedAt == request.time &&
+        (prev.breachedToday == false || data.breachedToday == true);
     }
 
     // Admin authorization records
@@ -36,12 +278,102 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Competition Arenas
+    // Exact-Match Invite Lookup Index (No enumeration allowed, enables private join-by-code without exposing private arena data)
+    match /arena_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create, update: if isSignedIn() && isValidId(inviteCode) && (
+        request.resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isSignedIn() && isValidId(inviteCode) && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // Competition Arenas (Public Discovery + Private Member Isolation)
     match /arenas/{arenaId} {
-      allow read, write: if isSignedIn();
-      
-      match /{document=**} {
-        allow read, write: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(arenaId) && canViewArenaDoc(resource.data);
+      allow list: if isSignedIn() && canViewArenaDoc(resource.data);
+      allow create: if isSignedIn() && isValidId(arenaId) && isValidArenaCreate(request.resource.data);
+      allow update: if isSignedIn() && isValidId(arenaId) && (
+        (resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId) ||
+        isAdmin() ||
+        (request.auth.uid in resource.data.memberIds && isNonHostSafeArenaUpdate()) ||
+        isSelfJoiningArena()
+      );
+      allow delete: if isSignedIn() && isValidId(arenaId) && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Shared Competition Trades
+      match /shared_trades/{tradeId} {
+        allow get, list: if canViewArena(arenaId);
+        allow create: if isSignedIn() &&
+          request.resource.data.userId == request.auth.uid &&
+          (request.resource.data.competitionId == arenaId || request.resource.data.arenaId == arenaId) &&
+          (((isArenaMember(arenaId) || isArenaHost(arenaId)) && isArenaMemberNotDisqualified(arenaId)) || isAdmin());
+        allow update: if isSignedIn() && (
+          ((resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId) && isArenaMemberNotDisqualified(arenaId)) ||
+          isArenaHost(arenaId) ||
+          isAdmin() ||
+          ((isArenaMember(arenaId) || isArenaHost(arenaId)) &&
+            isArenaMemberNotDisqualified(arenaId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+        allow delete: if isSignedIn() && (
+          (resource.data.userId == request.auth.uid && isArenaMemberNotDisqualified(arenaId)) ||
+          isArenaHost(arenaId) ||
+          isAdmin()
+        );
+      }
+
+      // Per-Participant Competition Notification Preferences (Users can ONLY edit their own preference)
+      match /notification_prefs/{prefUserId} {
+        allow get: if isSignedIn() && isValidId(prefUserId) && canViewArena(arenaId);
+        allow list: if isSignedIn() && canViewArena(arenaId) && (
+          resource.data.enabled == true ||
+          resource.data.userId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create, update: if isOwner(prefUserId) &&
+          isValidId(prefUserId) &&
+          isValidNotificationPref(request.resource.data, arenaId, prefUserId);
+        allow delete: if isOwner(prefUserId) || isAdmin();
+      }
+
+      // Idempotent Daily Drawdown Snapshots (Per-Participant, Per-Competition-Day)
+      match /daily_drawdown_snapshots/{snapshotId} {
+        allow get: if isSignedIn() && isValidId(snapshotId) && (
+          resource == null
+            ? (isArenaMember(arenaId) || isArenaHost(arenaId) || isAdmin())
+            : (resource.data.participantUid == request.auth.uid || isArenaHost(arenaId) || isAdmin())
+        );
+        allow list: if isSignedIn() && (
+          resource.data.participantUid == request.auth.uid || isAdmin()
+        );
+        allow create: if isSignedIn() &&
+          isValidId(snapshotId) &&
+          isValidDailyDrawdownSnapshotCreate(request.resource.data, arenaId, snapshotId) &&
+          (request.resource.data.participantUid == request.auth.uid || isAdmin()) &&
+          (isArenaMember(arenaId) || isArenaHost(arenaId) || isAdmin());
+        allow update: if isSignedIn() &&
+          isValidId(snapshotId) &&
+          isValidDailyDrawdownSnapshotUpdate(request.resource.data, resource.data) &&
+          (resource.data.participantUid == request.auth.uid || isAdmin());
+        allow delete: if isAdmin();
+      }
+
+      // Immutable Competition Violation Logs
+      match /violation_log/{violationId} {
+        allow read: if canViewArena(arenaId);
+        allow create: if isSignedIn() && (isArenaMember(arenaId) || isArenaHost(arenaId) || isAdmin());
+        allow update, delete: if isAdmin();
+      }
+
+      match /violations/{violationId} {
+        allow read: if canViewArena(arenaId);
+        allow create: if isSignedIn() && (isArenaMember(arenaId) || isArenaHost(arenaId) || isAdmin());
+        allow update, delete: if isAdmin();
       }
     }
 
@@ -62,6 +394,59 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow write: if isOwner(userId) || isAdmin();
 
+      // Unified App Notifications (Trading, Journal, Feature Unlocks, Security, Platform)
+      match /notifications/{notifId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidNotificationId(notifId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) &&
+          isValidNotificationId(notifId) &&
+          isValidAppNotificationCreate(request.resource.data, userId);
+        allow update: if isValidNotificationId(notifId) && (
+          (isOwner(userId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']) &&
+            request.resource.data.read is bool) ||
+          isAdmin()
+        );
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Recipient-Isolated Competition Notifications
+      match /competition_notifications/{notifId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidNotificationId(notifId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isSignedIn() &&
+          isValidNotificationId(notifId) &&
+          isValidCompetitionNotificationCreate(request.resource.data, userId);
+        allow update: if isValidNotificationId(notifId) && (
+          (isOwner(userId) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']) &&
+            request.resource.data.read is bool) ||
+          isAdmin()
+        );
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // One-Time Winner Celebration Acknowledgments (Strictly owner-only)
+      match /winner_acknowledgments/{eventId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidNotificationId(eventId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) &&
+          isValidNotificationId(eventId) &&
+          isValidWinnerAcknowledgment(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Non-PII Public Avatar & Display Name Profile (Readable by signed-in users for live avatar resolution)
+      match /public_profile/{profileDocId} {
+        allow get: if isSignedIn() && isValidId(profileDocId);
+        allow list: if false;
+        allow create, update: if isOwner(userId) &&
+          isValidId(profileDocId) &&
+          isValidPublicProfile(request.resource.data, userId);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // All other user-scoped subcollections (dashboards, trades, strategies, profile, settings, investments, etc.)
       match /{document=**} {
         allow read, write: if isOwner(userId) || isAdmin();
       }

@@ -710,40 +710,41 @@ export function createMarketDataRouter(): Router {
       // 2. Fetch Yahoo Finance Quotes
       const yahooTargets = [
         { tvSym: 'NASDAQ', yTicker: '^NDX', isDelayed: true, delayNotice: 'Delayed 15m (Exchange requirement)' },
-        { tvSym: 'EUR/USD', yTicker: 'EURUSD=X', isDelayed: false },
-        { tvSym: 'GBP/USD', yTicker: 'GBPUSD=X', isDelayed: false },
-        { tvSym: 'USD/JPY', yTicker: 'USDJPY=X', isDelayed: false },
-        { tvSym: 'XAU/USD', yTicker: 'GC=F', isDelayed: false }
+        { tvSym: 'EUR/USD', yTicker: 'EURUSD=X', isDelayed: true, delayNotice: 'Delayed FX spot benchmark' },
+        { tvSym: 'GBP/USD', yTicker: 'GBPUSD=X', isDelayed: true, delayNotice: 'Delayed FX spot benchmark' },
+        { tvSym: 'USD/JPY', yTicker: 'USDJPY=X', isDelayed: true, delayNotice: 'Delayed FX spot benchmark' },
+        { tvSym: 'XAU/USD', yTicker: 'GC=F', isDelayed: true, delayNotice: 'COMEX delayed 10m' }
       ];
 
       await Promise.allSettled(
         yahooTargets.map(async (target) => {
           try {
-            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(target.yTicker)}?interval=1d&range=5d`;
+            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(target.yTicker)}?interval=1m&range=1d`;
             const yRes = await fetch(url, {
               headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
                 'Accept': 'application/json'
               }
             });
             if (yRes.ok) {
               const json = await yRes.json();
               const meta = json?.chart?.result?.[0]?.meta;
-              if (meta && typeof meta.regularMarketPrice === 'number') {
-                const currentPrice = meta.regularMarketPrice;
-                const prevClose = meta.chartPreviousClose || meta.previousClose || currentPrice;
-                const diff = currentPrice - prevClose;
-                const diffPct = prevClose > 0 ? (diff / prevClose) * 100 : 0;
+              if (meta && typeof meta.regularMarketPrice === 'number' && meta.regularMarketPrice > 0) {
+                const currentPrice = Number(meta.regularMarketPrice);
+                const rawPrevClose = Number(meta.previousClose ?? meta.chartPreviousClose ?? 0);
+                const prevClose = Number.isFinite(rawPrevClose) && rawPrevClose > 0 ? rawPrevClose : null;
+                const diff = prevClose !== null ? currentPrice - prevClose : null;
+                const diffPct = prevClose !== null && diff !== null ? (diff / prevClose) * 100 : null;
 
                 quotes[target.tvSym] = {
                   symbol: target.tvSym,
                   price: currentPrice,
-                  change: Number(diff.toFixed(4)),
-                  changePercent: Number(diffPct.toFixed(2)),
+                  change: diff !== null ? Number(diff.toFixed(4)) : null,
+                  changePercent: diffPct !== null ? Number(diffPct.toFixed(2)) : null,
                   status: target.isDelayed ? 'Delayed' : 'Live',
                   provider: `Institutional Feed (${target.yTicker})`,
                   delayNotice: target.delayNotice,
-                  updatedAt: Date.now()
+                  updatedAt: meta.regularMarketTime ? Number(meta.regularMarketTime) * 1000 : Date.now()
                 };
               }
             }

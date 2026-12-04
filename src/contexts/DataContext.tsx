@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import { collection, query, onSnapshot, doc, setDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { Trade, Strategy, LearningEntry, TradingRule } from '../types';
 import { syncTradeToArenas } from '../lib/arenaService';
+import { createAppNotification } from '../lib/appNotificationService';
 
 interface DataContextType {
   trades: Trade[];
@@ -165,7 +166,42 @@ export const DataProvider = ({ children }: { children: React.ReactNode }) => {
     };
 
     await setDoc(newDoc, cleanUndefined(trade));
+    const nextTradeCount = trades.filter((t) => t.id !== trade.id).length + 1;
     setTrades(prev => dedupById([trade, ...prev.filter(t => t.id !== trade.id)]));
+
+    // Emit idempotent real trading & feature-unlock notifications based on actual user milestones
+    if (nextTradeCount === 1) {
+      createAppNotification({
+        id: `milestone_first_trade_${user.uid}`,
+        userId: user.uid,
+        category: 'trading',
+        type: 'FIRST_TRADE_LOGGED',
+        title: 'First Trade Logged',
+        message: `You logged your first trade (${trade.market} ${trade.direction}) in ${activeDashboard.name}.`,
+        link: '/journal',
+      }).catch(() => {});
+
+      createAppNotification({
+        id: `unlock_analytics_${user.uid}`,
+        userId: user.uid,
+        category: 'feature_unlock',
+        type: 'FEATURE_ANALYTICS_UNLOCKED',
+        title: 'Analytics & R-Multiples Unlocked',
+        message: 'Win rate, Profit Factor, Expectancy, and R-Multiple analytics are now live on your Dashboard.',
+        link: '/dashboard',
+      }).catch(() => {});
+    } else if ([5, 10, 25, 50, 100].includes(nextTradeCount)) {
+      createAppNotification({
+        id: `milestone_trades_${nextTradeCount}_${user.uid}`,
+        userId: user.uid,
+        category: 'trading',
+        type: 'TRADES_MILESTONE',
+        title: `${nextTradeCount} Trades Logged`,
+        message: `You reached ${nextTradeCount} logged trades in ${activeDashboard.name}. Review your execution stats in the Journal.`,
+        link: '/journal',
+      }).catch(() => {});
+    }
+
     try { await syncTradeToArenas(user.uid, trade); } catch(e) { console.error('Arena sync failed', e); }
     return trade;
   };

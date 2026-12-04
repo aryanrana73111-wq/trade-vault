@@ -12,6 +12,7 @@ import {
   BookOpenCheck,
   Settings,
   UserRound,
+  Sparkles,
   LucideIcon
 } from 'lucide-react';
 
@@ -123,6 +124,16 @@ export const ALL_FEATURES: FeatureItem[] = [
     path: '/calculator',
     category: 'Research & Tools',
     keywords: ['calculator', 'position size', 'lots', 'risk', 'leverage', 'pip value']
+  },
+  {
+    id: 'investment-center',
+    title: 'Investment Center',
+    description: '60+ investment features across Indian & US stocks, crypto, mutual funds, SIP calculators & market research',
+    icon: Sparkles,
+    path: '/investment',
+    category: 'Research & Tools',
+    badge: '60+ Features',
+    keywords: ['investment', 'stocks', 'crypto', 'mutual funds', 'sip', 'gold', 'forex', 'calculator']
   },
   {
     id: 'charts-technical',

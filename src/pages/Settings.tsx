@@ -12,6 +12,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import {
   DASHBOARD_WIDGET_OPTIONS,
   getResetSettingsPatch,
+  getSettings,
   loadSettingsFromFirestore,
   saveSettings,
   saveSettingsToFirestore,
@@ -22,15 +23,19 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ProfileSettings } from '@/components/ProfileSettings';
 import { SafeDeleteModal } from '@/components/SafeDeleteModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { dedupById } from '@/lib/utils';
 import { SecurityCenterTab } from '@/components/security/SecurityCenterTab';
 import { DataIntegrityTab } from '@/components/security/DataIntegrityTab';
 import { PrivacyCenterTab } from '@/components/security/PrivacyCenterTab';
 import { SecurityAuditLogTab } from '@/components/security/SecurityAuditLogTab';
-import { isCelebrationSoundEnabled, setCelebrationSoundEnabled, playTradeSaveChime } from '@/lib/celebrationAudio';
+import { isCelebrationSoundEnabled } from '@/lib/celebrationAudio';
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings';
 import { exportTradesToCSV, exportDataToJSON, parseCSVToTrades, CSVParseResult } from '@/lib/dataPortability';
 import { useSmartNavigation } from '@/contexts/NavigationHistoryContext';
+import { useNotifications } from '@/contexts/NotificationContext';
+import { SettingsNotificationsCenter } from '@/components/notifications/SettingsNotificationsCenter';
+import { createAppNotification } from '@/lib/appNotificationService';
 
 export interface SettingsCategory {
   id: string;
@@ -101,10 +106,10 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     id: 'notifications',
     label: 'Notifications',
-    description: 'Sound chimes & real-time risk alerts',
+    description: 'All alerts, competition updates & sound preferences',
     icon: Bell,
     group: 'PREFERENCES',
-    keywords: ['sound', 'chime', 'celebration', 'audio', 'alerts', 'risk limit', 'daily loss', 'overtrading']
+    keywords: ['notifications', 'unread', 'competition alerts', 'sound', 'chime', 'celebration', 'audio', 'alerts', 'risk limit', 'daily loss', 'overtrading']
   },
   {
     id: 'analytics',
@@ -117,10 +122,10 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     id: 'dashboard',
     label: 'Dashboard Layout',
-    description: 'Visible widgets on main dashboard',
+    description: 'Global Market Sessions & visible widgets',
     icon: LayoutDashboard,
     group: 'PREFERENCES',
-    keywords: ['widgets', 'cards', 'p&l', 'win rate', 'equity', 'calendar', 'psychology']
+    keywords: ['widgets', 'cards', 'p&l', 'win rate', 'equity', 'calendar', 'psychology', 'global sessions', 'market sessions', 'sessions', 'radar']
   },
   {
     id: 'data',
@@ -151,7 +156,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
 export default function Settings() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { settings, updateSettings } = useTheme();
+  const { settings, updateSettings, persistAppearance } = useTheme();
   const { smartBack } = useSmartNavigation();
 
   // Active category section
@@ -174,8 +179,19 @@ export default function Settings() {
     localSettingsRef.current = localSettings;
   }, [localSettings]);
 
+  // Keep appearance slice synced whenever ThemeProvider updates theme/accent/contrast/density
+  useEffect(() => {
+    if (!settings?.appearance) return;
+    setLocalSettings((prev) => {
+      const next = { ...prev, appearance: settings.appearance };
+      localSettingsRef.current = next;
+      return next;
+    });
+  }, [settings.appearance]);
+
   const { user, profile, updateProfile, dashboards, createDashboard, deleteDashboard, activeDashboard, setActiveDashboard, deleteAccount, logout } = useAuth();
   const { trades, strategies, learnings, rules, saveTrade, deleteAllTradeData, resetDashboardData } = useData();
+  const { unreadCount } = useNotifications();
 
   // Data Portability & CSV Import/Export state
   const [importPreview, setImportPreview] = useState<CSVParseResult | null>(null);
@@ -203,8 +219,10 @@ export default function Settings() {
     if (!user?.uid) return;
     loadSettingsFromFirestore(user.uid).then((remote) => {
       if (!active || !remote || hasUnsavedEditsRef.current) return;
-      localSettingsRef.current = remote;
-      setLocalSettings(remote);
+      const freshLocal = getSettings();
+      const merged = { ...remote, appearance: freshLocal.appearance };
+      localSettingsRef.current = merged;
+      setLocalSettings(merged);
       updateSettings();
     });
     return () => {
@@ -234,16 +252,27 @@ export default function Settings() {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      const next = { ...localSettingsRef.current, updatedAt: Date.now() };
+      const latestStored = getSettings();
+      const now = Date.now();
+      const freshAppearance = {
+        ...latestStored.appearance,
+        updatedAt: Math.max(now, latestStored.appearance?.updatedAt || 0),
+      };
+      const next = {
+        ...localSettingsRef.current,
+        appearance: freshAppearance,
+        updatedAt: now,
+      };
       localSettingsRef.current = next;
       setLocalSettings(next);
       saveSettings(next);
       updateSettings();
+      const appearanceSynced = await persistAppearance(freshAppearance);
       if (user?.uid) {
         await saveSettingsToFirestore(user.uid, next);
       }
       hasUnsavedEditsRef.current = false;
-      setSaveStatus('Changes saved');
+      setSaveStatus(appearanceSynced ? 'Changes saved' : 'Saved locally (offline sync pending)');
       setTimeout(() => setSaveStatus(null), 3000);
     } finally {
       setIsSaving(false);
@@ -329,6 +358,7 @@ export default function Settings() {
   const renderCategoryItem = (category: SettingsCategory, isMobile: boolean) => {
     const isActive = activeSection === category.id;
     const Icon = category.icon;
+    const showUnreadDot = category.id === 'notifications' && unreadCount > 0;
 
     if (isMobile) {
       return (
@@ -339,13 +369,21 @@ export default function Settings() {
           className="w-full flex items-center justify-between p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#2b2b2b] border border-slate-200/80 dark:border-[#383838] hover:border-slate-300 dark:hover:border-[#484848] active:scale-[0.99] transition-all cursor-pointer text-left shadow-2xs group"
         >
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-[var(--accent)] flex items-center justify-center shrink-0 border border-slate-200/60 dark:border-white/[0.08] group-hover:scale-105 transition-transform">
+            <div className="relative w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-[var(--accent)] flex items-center justify-center shrink-0 border border-slate-200/60 dark:border-white/[0.08] group-hover:scale-105 transition-transform">
               <Icon className="w-5 h-5 stroke-[2]" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {category.label}
-              </p>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {category.label}
+                </p>
+                {showUnreadDot && (
+                  <span
+                    className="w-[9px] h-[9px] rounded-full bg-[#ef4444] shrink-0"
+                    aria-label={`${unreadCount} unread notifications`}
+                  />
+                )}
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                 {category.description}
               </p>
@@ -372,8 +410,14 @@ export default function Settings() {
         }`}>
           <Icon className="w-4 h-4 stroke-[2]" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
           <p className="truncate leading-tight">{category.label}</p>
+          {showUnreadDot && (
+            <span
+              className="w-[9px] h-[9px] rounded-full bg-[#ef4444] shrink-0"
+              aria-label={`${unreadCount} unread notifications`}
+            />
+          )}
         </div>
       </button>
     );
@@ -675,30 +719,30 @@ export default function Settings() {
         />
       )}
 
-      {/* Safe Delete Modal: Delete Dashboard */}
-      {deleteDashboardTarget && (
-        <SafeDeleteModal
-          isOpen={Boolean(deleteDashboardTarget)}
-          onClose={() => setDeleteDashboardTarget(null)}
-          onConfirm={async () => {
-            await deleteDashboard(deleteDashboardTarget.id);
-          }}
-          title={`Delete Dashboard: ${deleteDashboardTarget.name}`}
-          description="You are about to permanently remove this dashboard and all associated data."
-          itemsToDelete={[
-            `The dashboard "${deleteDashboardTarget.name}"`,
-            `All trades recorded inside "${deleteDashboardTarget.name}"`,
-            `All strategies configured in "${deleteDashboardTarget.name}"`,
-            `All analytics and history for this dashboard`
-          ]}
-          itemsPreserved={[
-            `Your other dashboards remain completely untouched`,
-            `Your profile and account credentials remain safe`
-          ]}
-          expectedConfirmationText={deleteDashboardTarget.name}
-          confirmButtonLabel="Permanently Delete Dashboard"
-        />
-      )}
+      {/* Simple Confirmation Dialog: Delete Trading Account (Safe Soft-Delete / Archive) */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteDashboardTarget)}
+        onClose={() => setDeleteDashboardTarget(null)}
+        onConfirm={async () => {
+          if (!deleteDashboardTarget) return;
+          await deleteDashboard(deleteDashboardTarget.id);
+          setDeleteDashboardTarget(null);
+        }}
+        title="Delete this account?"
+        message={
+          deleteDashboardTarget ? (
+            <>
+              Are you sure you want to remove <strong>{deleteDashboardTarget.name}</strong> from your active accounts?
+            </>
+          ) : (
+            ''
+          )
+        }
+        note="Historical trades, journal notes, screenshots, and strategies remain safely preserved in your records."
+        confirmLabel="Delete Account"
+        cancelLabel="Cancel"
+        variant="danger"
+      />
     </div>
   );
 
@@ -799,17 +843,16 @@ export default function Settings() {
                         Switch To
                       </Button>
                     )}
-                    {dashboards.length > 1 && (
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/50" 
-                        onClick={() => setDeleteDashboardTarget(d)}
-                        title={`Delete dashboard ${d.name}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    )}
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 cursor-pointer" 
+                      onClick={() => setDeleteDashboardTarget(d)}
+                      title={`Delete account ${d.name}`}
+                      aria-label={`Delete account ${d.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
                   </div>
                 </Card>
               ))}
@@ -1194,68 +1237,16 @@ export default function Settings() {
           </div>
         )}
 
-        {/* 8. Notifications & Audio */}
+        {/* 8. Unified Notification Center, Audio & Risk Alerts */}
         {activeSection === 'notifications' && (
-          <div className="space-y-6 animate-in slide-in-from-right-4 duration-200">
-            {/* Audio & Celebration */}
-            <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-[#414141] bg-white dark:bg-[#2b2b2b] max-w-2xl">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Trade Save Celebration Sound</h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Play a harmonic chime when a trade is logged into your journal.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      playTradeSaveChime();
-                    }}
-                    className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-[#414141] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200"
-                  >
-                    Test Sound
-                  </button>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input 
-                      type="checkbox" 
-                      className="sr-only peer" 
-                      checked={celebrationSound} 
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setCelebrationSound(next);
-                        setCelebrationSoundEnabled(next);
-                        if (next) playTradeSaveChime();
-                      }} 
-                    />
-                    <div className="w-11 h-6 bg-slate-300 dark:bg-[#414141] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--accent)]"></div>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* Trading Alerts */}
-            <div className="space-y-3 max-w-2xl">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">Real-Time Risk Alerts</h4>
-              {[
-                { id: 'riskLimit', label: 'Risk Limit Warnings' },
-                { id: 'dailyLoss', label: 'Daily Loss Limit Warnings' },
-                { id: 'consecutiveLoss', label: 'Consecutive Loss Alerts' },
-                { id: 'overtrading', label: 'Overtrading Guardrail Alerts' }
-              ].map(item => (
-                <label key={item.id} className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200/80 dark:border-[#414141] bg-white dark:bg-[#2b2b2b] cursor-pointer hover:border-slate-300 transition-colors">
-                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.label}</span>
-                  <input 
-                    type="checkbox" 
-                    checked={localSettings.notifications[item.id as keyof typeof localSettings.notifications] as boolean} 
-                    onChange={(e) => updateSection('notifications', { [item.id]: e.target.checked })} 
-                    className="w-4 h-4 rounded text-[var(--accent)]"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
+          <SettingsNotificationsCenter
+            celebrationSound={celebrationSound}
+            onCelebrationSoundChange={setCelebrationSound}
+            riskNotifications={localSettings.notifications}
+            onRiskNotificationChange={(key, checked) =>
+              updateSection('notifications', { [key]: checked })
+            }
+          />
         )}
 
         {/* 9. Analytics Preferences */}
@@ -1294,31 +1285,82 @@ export default function Settings() {
 
         {/* 10. Dashboard Layout */}
         {activeSection === 'dashboard' && (
-          <div className="space-y-4 max-w-2xl animate-in slide-in-from-right-4 duration-200">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Choose which metric cards and analytics sections appear on your primary Dashboard.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {DASHBOARD_WIDGET_OPTIONS.map(widget => (
-                <label key={widget} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-[#414141] bg-white dark:bg-[#2b2b2b] hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    checked={localSettings.dashboard.widgets.includes(widget)}
-                    onChange={(e) => {
-                      const current = [...localSettings.dashboard.widgets];
-                      if (e.target.checked) {
-                        if (!current.includes(widget)) current.push(widget);
-                      } else {
-                        const idx = current.indexOf(widget);
-                        if (idx !== -1) current.splice(idx, 1);
-                      }
-                      updateSection('dashboard', { widgets: current });
-                    }}
-                    className="w-4 h-4 rounded text-[var(--accent)]"
-                  />
-                  <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{widget}</span>
-                </label>
-              ))}
+          <div className="space-y-5 max-w-2xl animate-in slide-in-from-right-4 duration-200">
+            {/* Global Market Sessions Show/Hide Preference (instant save & sync) */}
+            <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-[#414141] bg-white dark:bg-[#2b2b2b] flex items-center justify-between gap-4">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Global Market Sessions
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Show or hide the live Global Markets Radar and 24-hour trading session timeline on your Dashboard.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={localSettings.dashboard.showGlobalSessions !== false}
+                aria-label="Toggle Global Market Sessions on Dashboard"
+                onClick={() => {
+                  const nextVal = !(localSettings.dashboard.showGlobalSessions !== false);
+                  const nextSettings = {
+                    ...localSettingsRef.current,
+                    dashboard: {
+                      ...localSettingsRef.current.dashboard,
+                      showGlobalSessions: nextVal,
+                    },
+                    updatedAt: Date.now(),
+                  };
+                  localSettingsRef.current = nextSettings;
+                  setLocalSettings(nextSettings);
+                  saveSettings(nextSettings);
+                  updateSettings();
+                  if (user?.uid) {
+                    saveSettingsToFirestore(user.uid, nextSettings).catch(() => {});
+                  }
+                  setSaveStatus(nextVal ? 'Global Market Sessions enabled' : 'Global Market Sessions hidden');
+                  setTimeout(() => setSaveStatus(null), 2500);
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 dark:focus:ring-offset-[#2b2b2b] ${
+                  localSettings.dashboard.showGlobalSessions !== false
+                    ? 'bg-[var(--accent)]'
+                    : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    localSettings.dashboard.showGlobalSessions !== false ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Choose which metric cards and analytics sections appear on your primary Dashboard.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {DASHBOARD_WIDGET_OPTIONS.map(widget => (
+                  <label key={widget} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/80 dark:border-[#414141] bg-white dark:bg-[#2b2b2b] hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={localSettings.dashboard.widgets.includes(widget)}
+                      onChange={(e) => {
+                        const current = [...localSettings.dashboard.widgets];
+                        if (e.target.checked) {
+                          if (!current.includes(widget)) current.push(widget);
+                        } else {
+                          const idx = current.indexOf(widget);
+                          if (idx !== -1) current.splice(idx, 1);
+                        }
+                        updateSection('dashboard', { widgets: current });
+                      }}
+                      className="w-4 h-4 rounded text-[var(--accent)]"
+                    />
+                    <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{widget}</span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -1368,6 +1410,17 @@ export default function Settings() {
                       try {
                         exportTradesToCSV(trades);
                         setImportSuccessMsg(`Exported ${trades.length} trades to CSV.`);
+                        if (user?.uid) {
+                          createAppNotification({
+                            id: `export_csv_${user.uid}_${Date.now()}`,
+                            userId: user.uid,
+                            category: 'platform',
+                            type: 'JOURNAL_EXPORTED',
+                            title: 'CSV Export Completed',
+                            message: `Exported ${trades.length} journal trades to CSV backup.`,
+                            link: '/settings?tab=data',
+                          }).catch(() => {});
+                        }
                       } catch (err: any) {
                         setImportErrorMsg(err?.message || 'Failed to export CSV');
                       }
@@ -1384,6 +1437,17 @@ export default function Settings() {
                       try {
                         exportDataToJSON({ trades, strategies, settings });
                         setImportSuccessMsg('Complete TradeVault JSON backup downloaded.');
+                        if (user?.uid) {
+                          createAppNotification({
+                            id: `export_json_${user.uid}_${Date.now()}`,
+                            userId: user.uid,
+                            category: 'account_security',
+                            type: 'BACKUP_DOWNLOADED',
+                            title: 'Full JSON Backup Saved',
+                            message: 'Downloaded a complete TradeVault workspace JSON backup.',
+                            link: '/settings?tab=data',
+                          }).catch(() => {});
+                        }
                       } catch (err: any) {
                         setImportErrorMsg(err?.message || 'Failed to export JSON backup');
                       }
@@ -1582,11 +1646,11 @@ export default function Settings() {
         {/* 13. AI Capabilities */}
         {activeSection === 'ai' && (
           <div className="space-y-6 animate-in slide-in-from-right-4 duration-200">
-            <div className="p-6 bg-slate-900 text-white rounded-2xl shadow-lg relative overflow-hidden max-w-2xl">
-              <Zap className="absolute right-0 top-0 w-32 h-32 text-slate-800 opacity-40 transform translate-x-8 -translate-y-8 pointer-events-none" />
+            <div className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl shadow-sm dark:shadow-lg relative overflow-hidden max-w-2xl">
+              <Zap className="absolute right-0 top-0 w-32 h-32 text-slate-100 dark:text-slate-800 opacity-70 dark:opacity-40 transform translate-x-8 -translate-y-8 pointer-events-none" />
               <div className="relative z-10">
                 <h3 className="font-bold text-base mb-1">TradeVault AI Intelligence</h3>
-                <p className="text-xs text-slate-400 mb-5 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
                   Algorithmic evaluation of journal data to uncover execution patterns and discipline correlations.
                 </p>
                 
@@ -1594,8 +1658,8 @@ export default function Settings() {
                   {[
                     { id: 'aiTradeReview', label: 'AI Post-Trade Evaluation' },
                   ].map(feature => (
-                    <label key={feature.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 hover:bg-slate-800/80 cursor-pointer transition-colors">
-                      <span className="text-sm text-slate-200 font-medium">{feature.label}</span>
+                    <label key={feature.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/80 cursor-pointer transition-colors">
+                      <span className="text-sm text-slate-800 dark:text-slate-200 font-medium">{feature.label}</span>
                       <input 
                         type="checkbox" 
                         checked={localSettings.labs[feature.id as keyof typeof localSettings.labs] as boolean} 

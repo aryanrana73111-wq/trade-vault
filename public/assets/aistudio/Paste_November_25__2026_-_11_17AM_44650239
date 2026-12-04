@@ -1,0 +1,1904 @@
+TRADEVAULT — ADVANCED TRADING ANALYTICS & COMPETITION OVERVIEW REDESIGN
+
+Premium Striped Dashboard Analytics + Trading Activity + Weekday Analysis + Session Profit + Pair Performance + Advanced Calendar + Four-Tab Competition Overview
+
+Act as a Principal Trading Platform Architect, Quantitative Analytics Engineer, Senior React Developer, Financial Data Analyst, and Premium SaaS UI/UX Designer with 15+ years of experience.
+
+I have uploaded multiple reference screenshots showing the following interface structures:
+
+1. Account Overview.
+2. Trading Overview.
+3. Trading History.
+4. Calendar.
+5. Performance Overview.
+6. Trading Activity.
+7. Streaks & Patterns.
+8. Costs & Fees.
+9. Weekly Trade Distribution.
+10. Session Profit.
+11. Pairs Performance.
+12. Daily Net Cumulative P&L.
+13. Monthly and weekly performance summaries.
+14. Calendar-based daily performance.
+
+Study these references and implement their analytical information architecture and visual hierarchy inside TradeVault.
+
+There are TWO separate objectives:
+
+PART A — Add genuinely missing advanced analytics to the main TradeVault Dashboard.
+
+PART B — Rebuild the content inside Competition Arena → Competition Overview using four dedicated views:
+
+- Account Overview.
+- Trading Overview.
+- Trading History.
+- Calendar.
+
+IMPORTANT:
+
+Do not rebuild the entire TradeVault application.
+
+Do not replace the existing Dashboard with a new unrelated dashboard.
+
+Do not remove working metrics.
+
+Do not create duplicate analytics cards.
+
+Do not modify the Investment Center.
+
+Do not change existing trade records, account balances, competition scoring logic, Firebase Authentication, or existing routes.
+
+First audit the existing application and identify which requested metrics already exist and which are genuinely missing.
+
+Implement only missing functionality, and improve existing components where necessary.
+
+Use the existing PremiumCard component and premium striped design system.
+
+All displayed analytics must be calculated from actual saved trade records.
+
+Never use sample numbers, mock data, randomly generated chart values, or invented statistics.
+
+---
+
+PART A — MAIN TRADEVAULT DASHBOARD UPGRADE
+
+PART 1 — AUDIT EXISTING DASHBOARD BEFORE ADDING ANYTHING
+
+Inspect the current Dashboard.
+
+Create an internal checklist of its existing metrics, charts, and widgets.
+
+Check for existing implementations of:
+
+- Net P&L.
+- Win Rate.
+- Total Trades.
+- Profit Factor.
+- Average R.
+- Maximum Drawdown.
+- Equity Curve.
+- Trading Sessions.
+- Pair Performance.
+- Trading Activity.
+- Winning and Losing Streaks.
+- Monthly Performance.
+- Weekly Performance.
+- Calendar.
+- Costs and Fees.
+- Weekday Performance.
+
+Do not recreate any metric that is already correctly implemented.
+
+Reuse existing calculation utilities and data sources.
+
+Where a card currently exists but is incomplete, improve the existing card instead of creating a duplicate.
+
+The Dashboard must remain a single coherent analytics workspace.
+
+---
+
+PART 2 — BEST MONTH, WORST MONTH, BEST WEEK AND WORST WEEK
+
+Add four premium striped metric cards to the Dashboard.
+
+Required cards
+
+1. Best Month.
+2. Worst Month.
+3. Best Week.
+4. Worst Week.
+
+Each card must display:
+
+- Period name.
+- Actual realized net P&L.
+- Period date range.
+- Total closed trades.
+- Win rate.
+- Optional percentage return when valid starting equity is available.
+
+Examples of period labels:
+
+Best Month: October 2026.
+
+Worst Month: September 2026.
+
+Best Week: 5–11 October.
+
+Worst Week: 19–25 October.
+
+These are examples only. Actual periods must come from saved records.
+
+Calculation rules
+
+Best Month:
+The calendar month with the highest total eligible realized net P&L.
+
+Worst Month:
+The calendar month with the lowest total eligible realized net P&L.
+
+Best Week:
+The calendar week with the highest realized net P&L.
+
+Worst Week:
+The calendar week with the lowest realized net P&L.
+
+Use the user's selected reporting timezone for period boundaries.
+
+Include only eligible closed trades.
+
+Do not select an empty period as the best or worst period.
+
+Show "Not enough data" if no qualifying records exist.
+
+Use green for positive performance and red for negative performance.
+
+---
+
+PART 3 — WINNING STREAK, LOSING STREAK AND PROFITABLE DAYS
+
+Add dedicated performance cards for:
+
+1. Current Win Streak.
+2. Maximum Win Streak.
+3. Current Loss Streak.
+4. Maximum Loss Streak.
+5. Current Profitable-Day Streak.
+6. Maximum Profitable-Day Streak.
+7. Profitable Days.
+8. Losing Days.
+
+A. Trade streaks
+
+Calculate consecutive winning and losing trades using actual eligible closed trades.
+
+Sort trades chronologically by authoritative closing timestamp.
+
+A winning trade breaks a losing streak.
+
+A losing trade breaks a winning streak.
+
+Breakeven trades must follow one consistent documented rule. Use breakeven as a streak reset by default.
+
+Calculate:
+
+- Current win streak.
+- Longest win streak.
+- Current loss streak.
+- Longest loss streak.
+
+B. Profitable-day streaks
+
+Aggregate all eligible closed trade P&L by calendar date in the user's selected reporting timezone.
+
+A profitable day is a date where aggregate realized net P&L is greater than zero.
+
+A losing day is a date where aggregate realized net P&L is below zero.
+
+Breakeven or no-trade days should not be silently counted as profitable days.
+
+Display:
+
+- Current consecutive profitable days.
+- Maximum consecutive profitable days.
+- Current consecutive losing days.
+- Maximum consecutive losing days.
+
+Do not confuse a winning trade streak with a profitable trading-day streak.
+
+---
+
+PART 4 — TRADING ACTIVITY PANEL
+
+Create a dedicated striped panel titled:
+
+Trading Activity
+
+Display:
+
+1. Total Trades.
+2. Winning Trades.
+3. Losing Trades.
+4. Breakeven Trades.
+5. Open Trades.
+6. Trading Days.
+7. Average Trades per Day.
+8. Average Daily Trading Volume, only when meaningful and supported by actual comparable units.
+
+Calculation rules
+
+Total Trades:
+Count eligible trade records without duplication.
+
+Winning Trades:
+Count closed trades with positive realized net P&L.
+
+Losing Trades:
+Count closed trades with negative realized net P&L.
+
+Breakeven Trades:
+Count closed trades with zero net P&L within the configured precision tolerance.
+
+Open Trades:
+Count currently open, valid trade records.
+
+Trading Days:
+Count unique qualifying calendar dates with at least one eligible executed trade.
+
+Average Trades per Day:
+Eligible trade count divided by qualifying trading days.
+
+Do not count multiple trades on one date as multiple trading days.
+
+Do not combine incompatible instrument volumes into one misleading average volume figure.
+
+If volume is not comparable, display "Not comparable".
+
+Provide a period filter consistent with the other Dashboard analytics.
+
+---
+
+PART 5 — P&L STATISTICS PANEL
+
+Add a dedicated P&L Statistics panel.
+
+Display:
+
+- Average Daily P&L.
+- Average Trade P&L.
+- Average Winning Trade.
+- Average Losing Trade.
+- Average Winning Day.
+- Average Losing Day.
+- Gross Profit.
+- Gross Loss.
+- Net P&L.
+- Total Commissions.
+- Total Swap.
+- Other Transaction Fees where available.
+
+Use realized net P&L for trading performance calculations unless the existing Dashboard specifically distinguishes gross and net performance.
+
+Clearly label gross and net values.
+
+Do not count commissions or swaps twice.
+
+If a trade's stored net P&L already includes its costs, do not subtract them again.
+
+---
+
+PART 6 — STREAKS & PATTERNS PANEL
+
+Create a separate card group titled:
+
+Streaks & Patterns
+
+Include:
+
+- Current Win Streak.
+- Maximum Win Streak.
+- Current Loss Streak.
+- Maximum Loss Streak.
+- Maximum Winning Days.
+- Maximum Losing Days.
+- Best Consecutive Profit Period.
+- Worst Consecutive Loss Period.
+
+Use:
+
+- Green for positive patterns.
+- Red for negative patterns.
+- Blue/grey for neutral statistics.
+
+Do not make a positive pattern appear automatically as a future prediction.
+
+These are historical statistics only.
+
+---
+
+PART 7 — COSTS & FEES PANEL
+
+Create a dedicated Costs & Fees panel.
+
+Display actual supported values:
+
+- Total Commissions.
+- Total Swaps.
+- Exchange Fees.
+- Brokerage.
+- Funding Fees.
+- Other Trading Costs.
+- Total Trading Costs.
+
+Provide date-range filtering.
+
+If some costs are not recorded, label them as unavailable or not recorded.
+
+Do not assume missing fees are zero.
+
+Do not invent brokerage or funding charges.
+
+If different currencies are used, either display per-currency totals or perform a documented exchange-rate conversion with the applicable conversion timestamp.
+
+Never sum USD, INR, and other currencies as if they were the same unit.
+
+---
+
+PART 8 — WEEKDAY TRADING PERFORMANCE
+
+Add a premium panel:
+
+Weekday Performance
+
+Display performance from Monday through Sunday.
+
+For each day show:
+
+- Total trades.
+- Winning trades.
+- Losing trades.
+- Net P&L.
+- Win rate.
+- Profitable-day frequency where applicable.
+
+Create:
+
+- Bar chart for total weekday P&L.
+- Optional toggle for trade count.
+- Optional toggle for win rate.
+- Best weekday.
+- Worst weekday.
+
+Provide actual calculations.
+
+Use the user's reporting timezone.
+
+A no-trade day must not be counted as a losing day.
+
+Use a clear empty state when insufficient records exist.
+
+---
+
+PART 9 — SESSION PROFIT ANALYSIS
+
+Add a dedicated panel:
+
+Session Profit
+
+The panel must show:
+
+1. London.
+2. New York.
+3. Asia.
+4. Outside / Unclassified.
+
+For each session display:
+
+- Net P&L.
+- Total Trades.
+- Win Rate.
+- Winning Trades.
+- Losing Trades.
+- Average R if available.
+
+Include:
+
+- Best Performing Session.
+- Worst Performing Session.
+- Session-wise comparison chart.
+
+Session mapping
+
+Use existing saved session labels whenever available.
+
+Normalize:
+
+- Tokyo / Asian → Asia.
+- London → London.
+- New York → New York.
+- Explicitly tagged outside sessions → Outside.
+
+If the trade has no session tag, use a documented timezone-aware classification only if the required opening timestamp and trading-hours configuration exist.
+
+Otherwise label the record Unclassified.
+
+Do not guess a trade's session from the user's current time.
+
+Do not classify every trade automatically using the same fixed timezone offset.
+
+Respect the existing Global Session settings separately. Hiding the Dashboard Global Sessions timeline must not delete or disable session-profit analytics.
+
+---
+
+PART 10 — PAIRS AND INSTRUMENT PERFORMANCE
+
+Add a premium panel:
+
+Pairs & Instruments Performance
+
+This should not be limited to Forex.
+
+Group trading records by the actual saved instrument or symbol.
+
+Examples:
+
+- XAU/USD.
+- EUR/USD.
+- GBP/USD.
+- BTC/USD.
+- ETH/USD.
+- Other saved markets.
+
+For each instrument display:
+
+- Symbol.
+- Total Trades.
+- Net P&L.
+- Win Rate.
+- Average R.
+- Best Trade.
+- Worst Trade.
+
+Include:
+
+- Best Performing Instrument.
+- Worst Performing Instrument.
+- Highest Trade Frequency.
+- Instrument performance comparison.
+
+Do not mix differently denominated values without currency conversion.
+
+If an account trades several asset classes, clearly identify instrument currency.
+
+Use the section title "Pairs & Instruments" rather than Forex-only "Pairs".
+
+---
+
+PART 11 — PERFORMANCE OVERVIEW
+
+Improve or extend the existing Performance Overview panel.
+
+Display:
+
+- Average Winning Trade.
+- Average Losing Trade.
+- Best Trade.
+- Worst Trade.
+- Weekly Performance.
+- Monthly Performance.
+- Average Win Streak.
+- Average Loss Streak.
+- Maximum Win Streak.
+- Maximum Loss Streak.
+
+Use a balanced premium striped layout.
+
+Do not create duplicate values if those metrics already appear elsewhere on the Dashboard.
+
+Where repeated values are shown for a meaningful summary, reuse the same calculation result instead of maintaining different calculation logic.
+
+---
+
+PART 12 — LONG/SHORT TRADING ANALYSIS
+
+Improve the existing Long/Short Trades analysis where missing.
+
+Display:
+
+- All.
+- Long.
+- Short.
+
+For each direction display:
+
+- Total Trades.
+- Winning Trades.
+- Losing Trades.
+- Breakeven Trades.
+- Win Rate.
+- Gross Profit.
+- Gross Loss.
+- Net P&L.
+- Average R.
+- Average Win.
+- Average Loss.
+- Longest winning streak.
+- Longest losing streak.
+
+Use appropriate bar, donut, or summary visualizations.
+
+Do not misclassify Buy/Sell records.
+
+Preserve the original saved direction field.
+
+---
+
+PART 13 — DAILY NET CUMULATIVE P&L CHART
+
+Add or improve a chart:
+
+Daily Net Cumulative P&L
+
+Display cumulative realized daily P&L.
+
+Features:
+
+- All period.
+- 1 Year.
+- 1 Month.
+- 1 Week.
+- 1 Day where meaningful.
+
+Show:
+
+- Daily cumulative P&L.
+- Peak.
+- Trough.
+- Best day.
+- Worst day.
+- Selected date range.
+
+Use actual daily P&L aggregates.
+
+Do not fabricate missing dates or candles.
+
+Do not call cumulative realized P&L an account equity curve unless it is based on verified account equity values.
+
+---
+
+PART 14 — ADVANCED MONTHLY AND WEEKLY CALENDAR ANALYTICS
+
+Create or improve an existing Calendar analytics panel.
+
+At the top show:
+
+- Best Month.
+- Worst Month.
+- Best Week.
+- Worst Week.
+- Win Streak.
+- Loss Streak.
+- Profitable Days.
+- Average Trades per Day.
+
+Below this, display a premium calendar.
+
+Calendar features
+
+- Previous month.
+- Next month.
+- Current month.
+- Month/year header.
+- Monday-to-Sunday grid.
+- Daily P&L.
+- Trade count.
+- Wins.
+- Losses.
+- Breakeven trades.
+- Daily win rate.
+
+Provide a currency / percentage display toggle where the required denominator exists.
+
+Clicking a date should open its trading summary.
+
+Display:
+
+- All trades of that date.
+- Net P&L.
+- Number of trades.
+- Win rate.
+- Best trade.
+- Worst trade.
+
+Do not create a calendar day from a record with no valid execution or closing date, depending on the relevant metric.
+
+Respect timezone boundaries.
+
+---
+
+PART 15 — DASHBOARD VISUAL DESIGN
+
+Apply TradeVault's existing PremiumCard design system.
+
+Do not build an unrelated visual style.
+
+Use:
+
+- Dark charcoal and navy surfaces.
+- Diagonal stripe texture.
+- Restrained coloured glow.
+- Thin borders.
+- Clear section titles.
+- Compact financial metric cards.
+- High contrast values.
+- Tabular numbers.
+- Premium chart panels.
+
+Colour guidance:
+
+- Positive P&L: Green.
+- Negative P&L: Red.
+- Best Month / Week: Green or Gold.
+- Worst Month / Week: Red.
+- Session Profit: Orange / Teal / Blue variants.
+- Weekday Performance: Teal.
+- Pair Performance: Violet.
+- Trading Activity: Blue.
+- Streaks: Green/Red.
+- Costs & Fees: Amber or neutral.
+
+Do not randomly colour financial values.
+
+Keep existing semantic profit and loss colors.
+
+---
+
+PART 16 — DASHBOARD DESKTOP AND MOBILE LAYOUT
+
+Desktop
+
+Use the full available width intelligently.
+
+Suggested organization:
+
+Top
+
+Existing Dashboard heading and account context.
+
+Section 1 — Performance Period Summary
+
+Four cards:
+
+- Best Month.
+- Worst Month.
+- Best Week.
+- Worst Week.
+
+Section 2 — Trading Activity and Streaks
+
+- Trading Activity.
+- Streaks & Patterns.
+- P&L Statistics.
+- Costs & Fees.
+
+Section 3 — Performance Analysis
+
+- Weekday Performance.
+- Session Profit.
+- Pairs & Instruments.
+
+Section 4 — Charts
+
+- Daily Net Cumulative P&L.
+- Other existing performance charts.
+
+Section 5 — Calendar
+
+- Monthly Calendar.
+- Profit/Loss summaries.
+
+This is a suggested layout. Audit the current Dashboard and integrate without duplicating existing panels.
+
+Mobile
+
+- Two-column cards where text is readable.
+- One-column cards where necessary.
+- Stacked charts.
+- Compact filters.
+- Readable financial values.
+- Expandable analytics sections where useful.
+- No horizontal page scrolling.
+- No clipped charts.
+- No buttons hidden under mobile navigation or safe areas.
+
+Do not force the desktop grid onto phones.
+
+---
+
+PART B — COMPETITION ARENA OVERVIEW REDESIGN
+
+PART 17 — PRESERVE THE EXISTING COMPETITION ARENA STRUCTURE
+
+My Competition Arena already has the following working sections:
+
+- Competition Overview.
+- Leaderboard & Rankings.
+- Rules & Fair Play.
+- Participants.
+- Competition Tradebook.
+- Performance Curve.
+- Head-to-Head Compare.
+- Mini Challenge.
+- Competition AI.
+- Audit Log.
+
+Keep all existing sections.
+
+Do not remove them.
+
+Do not merge them into one giant page.
+
+Do not remove the existing Add Trade button.
+
+Do not change the existing End Competition or Rules actions unnecessarily.
+
+The change requested here is specifically inside:
+
+Competition Arena → Competition Overview
+
+---
+
+PART 18 — ADD FOUR TABS INSIDE COMPETITION OVERVIEW
+
+Inside the existing Competition Overview page, add four dedicated tabs matching the uploaded reference:
+
+1. Account Overview.
+2. Trading Overview.
+3. Trading History.
+4. Calendar.
+
+Use a clean segmented tab bar at the top of the Competition Overview content.
+
+On desktop:
+
+- Display the four tabs in one horizontal segmented control.
+
+On mobile:
+
+- Display the four tabs in a compact two-by-two grid or an adaptive layout.
+- Do not clip tab names.
+- Keep touch targets comfortable.
+
+Only the selected tab's content should be rendered.
+
+Preserve the existing left vertical Competition navigation.
+
+The four tabs must be inside Competition Overview, not separate main Competition Arena sections.
+
+Do not remove the Add Trade button in the competition header.
+
+Route and state
+
+Use either nested routes or a reliable selected-tab state that supports browser Back/Forward.
+
+Preserve:
+
+- Current competition ID.
+- Active account context.
+- Selected tab.
+- Current filter state where practical.
+
+Do not generate duplicate Competition Overview components.
+
+---
+
+PART 19 — COMPETITION ACCOUNT OVERVIEW TAB
+
+This tab should resemble the supplied Account Overview reference.
+
+It must display competition-specific account performance.
+
+Do not use the participant's personal Dashboard records from other accounts or competitions.
+
+A. Trading Objectives
+
+Create two premium cards:
+
+Daily Drawdown Level
+
+Display:
+
+- Configured daily loss limit.
+- Actual current-day drawdown usage.
+- Remaining allowance.
+- Percentage consumed.
+- Status indicator.
+- Progress bar.
+
+Maximum Drawdown Level
+
+Display:
+
+- Configured maximum drawdown.
+- Actual current drawdown.
+- Remaining allowance.
+- Percentage consumed.
+- Status indicator.
+- Progress bar.
+
+Use the actual competition rule configuration.
+
+Respect the selected drawdown model:
+
+- Static.
+- Trailing.
+- End-of-day.
+- Other existing supported rule.
+
+Do not assume all models calculate drawdown in the same way.
+
+If current equity, starting-of-day equity, or required snapshots are missing, show the data limitation instead of inventing remaining amounts.
+
+Use red/orange for risk consumption and green only when compliance is valid.
+
+B. Minimum Trading Days Progress
+
+Use the existing Minimum Trading Days rule.
+
+Display:
+
+- Required trading days.
+- Completed unique qualifying days.
+- Remaining days.
+- Eligibility status.
+
+Example:
+
+3 / 5 Qualifying Trading Days
+
+2 More Days Required
+
+Count unique valid trading dates in the competition timezone.
+
+Do not count five trades on one date as five trading days.
+
+Do not introduce a fake profit-split or payout feature that TradeVault does not support.
+
+C. Trading Stats
+
+Display cards:
+
+- Trading Days.
+- Most Traded Asset.
+- Average Winning Trade.
+- Average Losing Trade.
+
+Use actual competition trade records.
+
+If there are no qualifying trades, show a proper empty state.
+
+D. Competition Account Equity Curve
+
+Display a competition-specific equity or balance chart.
+
+Use:
+
+- Actual account starting capital.
+- Verified balance/equity snapshots.
+- Realized and unrealized P&L only where valid.
+
+Show daily and maximum drawdown thresholds as reference lines when their rule definitions are available.
+
+If snapshots are missing, display a cumulative realized P&L chart with an accurate title rather than pretending it is a full equity curve.
+
+E. Competition P&L Panel
+
+Display:
+
+- Total realized P&L.
+- Profit target progress.
+- Actual percentage return.
+- Winning criteria status.
+- Account name or competition account reference.
+
+Only show profit split if a genuine configured and supported profit-split system exists.
+
+Do not invent payout or profit-split data.
+
+F. Account Summary
+
+Display:
+
+- Starting Capital.
+- Current Balance.
+- Current Equity, if available.
+- Competition Start Date.
+- Competition End Date.
+- Account Type where available.
+- Currency.
+- Participant Status.
+
+Preserve the original starting capital.
+
+Do not overwrite it with current balance.
+
+---
+
+PART 20 — COMPETITION TRADING OVERVIEW TAB
+
+This tab should follow the second uploaded reference image.
+
+Display four prominent premium metric cards:
+
+1. Net P&L.
+2. Average Realized Risk/Reward.
+3. Win Rate.
+4. Profit Factor.
+
+Each should use actual competition-specific closed trade records.
+
+A. Net P&L
+
+Use realized net P&L after supported costs.
+
+Clearly distinguish open-trade unrealized P&L.
+
+B. Average Realized Risk/Reward
+
+Calculate from valid realized R values or a properly documented winner/loser ratio.
+
+Do not divide arbitrary values and label them R:R.
+
+If risk values are unavailable, display "Not enough data".
+
+C. Win Rate
+
+Calculate using eligible closed trades.
+
+Show:
+
+- Wins.
+- Losses.
+- Breakeven trades.
+- Total closed trades.
+
+D. Profit Factor
+
+Calculate:
+
+Gross Profit / Absolute Gross Loss.
+
+If gross loss is zero or insufficient data exists, show an appropriate unavailable state.
+
+Do not display Infinity or a fake value.
+
+E. Weekly Trade Distribution
+
+Create a wide weekly distribution chart.
+
+Display:
+
+- Weekday.
+- Winning trades.
+- Losing trades.
+- Breakeven trades.
+- Net P&L.
+
+Allow a metric selector:
+
+- Trade Count.
+- Net P&L.
+- Win Rate.
+
+F. Competition Session Performance
+
+Display separate session cards:
+
+- London.
+- New York.
+- Asia.
+- Outside / Unclassified.
+
+Each card shows:
+
+- Session P&L.
+- Percentage change where valid.
+- Number of trades.
+- Win rate.
+- Best/worst result where data exists.
+
+Use actual stored session tags or correct timezone-based classifications.
+
+Do not guess missing session labels.
+
+G. Daily Net Cumulative P&L
+
+Display a wide chart.
+
+Include:
+
+- All.
+- 1 Year.
+- 1 Month.
+- 1 Week.
+- 1 Day where appropriate.
+
+Plot the real cumulative daily P&L for the selected competition only.
+
+Show data timestamps and period labels.
+
+---
+
+PART 21 — COMPETITION TRADING HISTORY TAB
+
+This tab must follow the third and fourth uploaded references.
+
+Use grouped premium analytics panels.
+
+A. Performance Overview
+
+Display:
+
+- Average Winning Trade.
+- Average Losing Trade.
+- Best Trade.
+- Worst Trade.
+- Weekly Performance.
+- Monthly Performance.
+- Average Win Streak.
+- Average Loss Streak.
+- Maximum Win Streak.
+- Maximum Loss Streak.
+
+B. Long/Short Trades
+
+Provide controls:
+
+- All.
+- Long.
+- Short.
+
+Display:
+
+- Total Trades.
+- Winning Trades.
+- Losing Trades.
+- Breakeven Trades.
+- Win Rate.
+- Best Win.
+- Worst Loss.
+- Average Win.
+- Average Loss.
+
+Use competition-only trades.
+
+C. Recent Trades / Open Trades
+
+Provide a compact selector:
+
+- Recent Trades.
+- Open Trades.
+
+For each record show:
+
+- Closing/opening date.
+- Instrument.
+- Buy/Sell.
+- Actual P&L.
+- R-multiple where available.
+- Status.
+
+Preserve the existing competition tradebook and privacy permissions.
+
+D. P&L Statistics
+
+Display:
+
+- Average Daily P&L.
+- Average Trade P&L.
+- Average Winning Trade.
+- Average Losing Trade.
+- Average Winning Day.
+- Average Losing Day.
+
+E. Trading Activity
+
+Display:
+
+- Total Trades.
+- Winning Trades.
+- Losing Trades.
+- Open Trades.
+- Trading Days.
+- Average Trades per Day.
+
+Do not count duplicate or rejected records.
+
+F. Streaks & Patterns
+
+Display:
+
+- Maximum Win Streak.
+- Maximum Loss Streak.
+- Maximum Winning Days.
+- Maximum Losing Days.
+- Current Winning Streak.
+- Current Losing Streak.
+
+G. Costs & Fees
+
+Display actual supported:
+
+- Commissions.
+- Swaps.
+- Funding Fees.
+- Other Fees.
+- Total Trading Costs.
+
+Do not show missing fields as zero.
+
+Avoid double-counting fees already included in net P&L.
+
+H. Net Daily P&L
+
+Display a daily bar chart with:
+
+- Positive days.
+- Negative days.
+- Breakeven days.
+- Best day.
+- Worst day.
+
+Where useful, allow comparison with:
+
+- 7-day moving average.
+- 30-day moving average.
+
+Only show a moving average when sufficient daily observations exist.
+
+Clearly indicate how many observations are available.
+
+I. Performance Overview Comparison
+
+Add clean summary cards comparing:
+
+- Win performance.
+- Loss performance.
+- Weekly result.
+- Monthly result.
+- Average streak.
+- Maximum streak.
+
+Do not duplicate the same large charts unnecessarily.
+
+---
+
+PART 22 — COMPETITION CALENDAR TAB
+
+This tab must follow the fifth and sixth uploaded references.
+
+A. Top Summary Cards
+
+Display:
+
+- Best Month.
+- Worst Month.
+- Best Week.
+- Worst Week.
+- Current Win Streak.
+- Current Loss Streak.
+- Profitable Days.
+- Average Trades per Day.
+
+Use competition-specific data.
+
+B. Monthly Calendar
+
+Create a real interactive calendar.
+
+At the top:
+
+- Previous Month.
+- Month and Year.
+- Next Month.
+- Currency/Percentage selector where applicable.
+
+Display:
+
+- Monday.
+- Tuesday.
+- Wednesday.
+- Thursday.
+- Friday.
+- Saturday.
+- Sunday.
+
+Every date cell may show:
+
+- Day number.
+- Daily P&L.
+- Trade count.
+- Win/Loss indicator.
+- Background color reflecting net result.
+
+Green = profitable day.
+
+Red = losing day.
+
+Grey/neutral = no qualifying trade or breakeven.
+
+C. Click a Calendar Day
+
+When clicked, show a daily summary with:
+
+- Total Trades.
+- Wins.
+- Losses.
+- Breakeven.
+- Daily Net P&L.
+- Daily Win Rate.
+- Best Trade.
+- Worst Trade.
+- Instrument breakdown.
+
+Use a responsive side panel or bottom sheet on mobile.
+
+D. Calendar Performance Summary
+
+At the side or below the calendar show:
+
+- Trading Days.
+- Day Win Rate.
+- Winning Days.
+- Losing Days.
+- Breakeven Days.
+
+Do not assume every calendar day is a trading day.
+
+Use the competition timezone.
+
+Do not use the participant's device timezone to calculate competition dates.
+
+---
+
+PART 23 — SHARED ANALYTICS CALCULATION ENGINE
+
+Create or extend one shared analytics calculation module.
+
+Suggested location:
+
+"src/shared/analytics/tradeAnalytics.ts"
+
+Adapt this to the existing project structure.
+
+Do not implement separate conflicting formulas for Dashboard and Competition Arena.
+
+A. Normalized trade structure
+
+The current trade schema may differ.
+
+Inspect it and map its actual fields into a normalized analysis structure.
+
+Reference:
+
+export interface AnalyticsTrade {
+  id: string;
+
+  accountId?: string | null;
+  competitionId?: string | null;
+
+  symbol: string;
+  direction: "buy" | "sell";
+
+  status:
+    | "open"
+    | "closed"
+    | "cancelled"
+    | "rejected"
+    | "draft";
+
+  executedAt: number | null;
+  closedAt: number | null;
+
+  realizedNetPnl: number | null;
+  realizedR: number | null;
+
+  commission: number | null;
+  swap: number | null;
+  fees: number | null;
+
+  session?: string | null;
+}
+
+This is a reference schema only.
+
+Do not replace the existing Firestore schema blindly.
+
+Use a normalization adapter from actual stored records.
+
+B. Closed trade selection
+
+Use only eligible closed trades for realized statistics.
+
+Exclude:
+
+- Draft.
+- Cancelled.
+- Rejected.
+- Duplicate.
+- Deleted.
+- Invalid.
+
+For open trades, keep them in separate open-position metrics.
+
+Do not mix unrealized P&L into realized historical statistics.
+
+C. Shared trade summary code
+
+export interface TradeSummary {
+  totalTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  breakevenTrades: number;
+  openTrades: number;
+
+  netPnl: number;
+  grossProfit: number;
+  grossLoss: number;
+
+  winRate: number | null;
+  profitFactor: number | null;
+
+  averageWin: number | null;
+  averageLoss: number | null;
+}
+
+export function summarizeTrades(
+  trades: AnalyticsTrade[]
+): TradeSummary {
+  const closed = trades.filter(
+    trade => trade.status === "closed" &&
+      trade.realizedNetPnl !== null &&
+      Number.isFinite(trade.realizedNetPnl)
+  );
+
+  const winners = closed.filter(
+    trade => trade.realizedNetPnl! > 0
+  );
+
+  const losers = closed.filter(
+    trade => trade.realizedNetPnl! < 0
+  );
+
+  const breakeven = closed.filter(
+    trade => trade.realizedNetPnl === 0
+  );
+
+  const open = trades.filter(
+    trade => trade.status === "open"
+  );
+
+  const grossProfit = winners.reduce(
+    (sum, trade) => sum + trade.realizedNetPnl!,
+    0
+  );
+
+  const grossLoss = Math.abs(
+    losers.reduce(
+      (sum, trade) => sum + trade.realizedNetPnl!,
+      0
+    )
+  );
+
+  const netPnl = closed.reduce(
+    (sum, trade) => sum + trade.realizedNetPnl!,
+    0
+  );
+
+  const winRate =
+    closed.length > 0
+      ? (winners.length / closed.length) * 100
+      : null;
+
+  const profitFactor =
+    grossLoss > 0
+      ? grossProfit / grossLoss
+      : null;
+
+  return {
+    totalTrades: closed.length,
+    winningTrades: winners.length,
+    losingTrades: losers.length,
+    breakevenTrades: breakeven.length,
+    openTrades: open.length,
+
+    netPnl,
+    grossProfit,
+    grossLoss,
+
+    winRate,
+    profitFactor,
+
+    averageWin:
+      winners.length > 0
+        ? grossProfit / winners.length
+        : null,
+
+    averageLoss:
+      losers.length > 0
+        ? losers.reduce(
+            (sum, trade) => sum + trade.realizedNetPnl!,
+            0
+          ) / losers.length
+        : null,
+  };
+}
+
+Important:
+
+- Use the existing monetary precision and currency model.
+- Do not add together different currencies without conversion.
+- Handle zero, null, invalid and insufficient-data scenarios.
+- If the existing definition of a metric is different, preserve it consistently and explain the calculation.
+
+D. Daily grouping
+
+Create a timezone-aware daily grouping utility.
+
+export function getReportingDateKey(
+  timestamp: number,
+  timeZone: string
+): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+
+  const year = parts.find(
+    part => part.type === "year"
+  )?.value;
+
+  const month = parts.find(
+    part => part.type === "month"
+  )?.value;
+
+  const day = parts.find(
+    part => part.type === "day"
+  )?.value;
+
+  if (!year || !month || !day) {
+    throw new Error("Unable to calculate reporting date");
+  }
+
+  return `${year}-${month}-${day}`;
+}
+
+Use this consistently for:
+
+- Trading days.
+- Profitable days.
+- Weekday analytics.
+- Monthly analytics.
+- Calendar.
+- Streaks.
+
+E. Period and session grouping
+
+Create shared helpers for:
+
+- Weekday grouping.
+- Month grouping.
+- Calendar week grouping.
+- Session grouping.
+- Instrument/pair grouping.
+- Win/loss streaks.
+- Profitable-day streaks.
+- Costs and fees.
+- Best/worst day, week and month.
+
+Use the selected reporting timezone.
+
+Do not write different grouping logic for Dashboard and Competition Overview.
+
+---
+
+PART 24 — ACCOUNT AND COMPETITION DATA ISOLATION
+
+The main Dashboard and Competition Arena must use different data scopes.
+
+Main Dashboard
+
+Use:
+
+- Currently selected account.
+- User's selected reporting period.
+- Actual saved user trades.
+
+Do not automatically mix different account currencies.
+
+Competition Overview
+
+Use:
+
+- Current competition ID.
+- Current participant UID where required.
+- Competition-approved trade records.
+- Competition starting capital.
+- Competition rules.
+- Competition timezone.
+- Competition-specific account snapshots.
+
+Do not mix a user's personal trades from other accounts or competitions into competition analytics.
+
+Do not show another participant's private records unless competition permissions allow it.
+
+Do not use all-time personal Dashboard statistics in the competition view.
+
+Every analytics query must have a clear data scope.
+
+---
+
+PART 25 — DATA ACCURACY AND EMPTY STATES
+
+This is critical.
+
+Do not create sample values to make cards look complete.
+
+For insufficient data:
+
+- Display "Not enough data".
+- Display "No trades yet".
+- Display "Unavailable".
+- Display a short explanation.
+
+Examples:
+
+Best Month:
+"No closed trades in the selected period."
+
+Average Realized R:R:
+"Risk data unavailable for eligible trades."
+
+Session Profit:
+"Session tags not available for these records."
+
+Costs & Fees:
+"Commission data not recorded."
+
+Equity Curve:
+"Verified equity snapshots unavailable. Showing cumulative realized P&L instead." — only if the fallback chart is actually available.
+
+Do not display:
+
+- Fake $0 for missing metrics.
+- Fake 0% win rate when no denominator exists.
+- Fake infinity for profit factor.
+- Fake 100% win rate from one unverified record.
+- Arbitrary account balances.
+- Invented best/worst periods.
+
+Clearly distinguish zero from unavailable.
+
+---
+
+PART 26 — COMPETITION HEADER AND EXISTING ACTIONS MUST REMAIN
+
+Inside Competition Arena preserve:
+
+- Competition Name.
+- Live/Upcoming/Finished status.
+- Participant count.
+- Days remaining.
+- Starting capital.
+- Invitation code.
+- Rules button.
+- End Competition action.
+- Delete action subject to existing authorization.
+- Add Trade button.
+
+The existing Add Trade action must remain accessible.
+
+Do not rename or remove working competition actions.
+
+Do not modify the invitation-code behavior in this update.
+
+The new four-tab layout belongs only inside the Competition Overview content.
+
+All other Competition Arena feature pages must continue working:
+
+- Leaderboard.
+- Rules & Fair Play.
+- Participants.
+- Tradebook.
+- Performance Curve.
+- Head-to-Head.
+- Mini Challenge.
+- Competition AI.
+- Audit Log.
+
+---
+
+PART 27 — RESPONSIVE UI AND PREMIUM DESIGN
+
+Use the TradeVault premium striped card system.
+
+Do not introduce an unrelated design system.
+
+Premium design rules
+
+- Deep navy/charcoal surface for Dark Theme.
+- Clean light surface for Light Theme.
+- Thin coloured borders.
+- Subtle diagonal stripes.
+- Restrained glow.
+- Consistent radius.
+- Strong financial-number typography.
+- Tabular numerals.
+- Accessible contrast.
+
+Use semantic tones:
+
+- Green: profit and winning performance.
+- Red: loss and drawdown.
+- Orange: risk, fees and caution.
+- Gold: best performance.
+- Blue: neutral activity.
+- Teal: sessions and weekday analysis.
+- Violet: pairs/instrument analysis.
+- Grey: neutral information.
+
+Main Dashboard desktop
+
+Use balanced grids:
+
+- 4-column cards for short period summaries.
+- 2–4-column activity and streak cards.
+- Wide weekly chart.
+- Session and pair comparison panels.
+- Wide cumulative P&L chart.
+- Calendar with sufficient width.
+
+Do not make the Dashboard excessively tall through unnecessary repeated cards.
+
+Use collapsible panels or section grouping where useful.
+
+Main Dashboard mobile
+
+- Two-column cards where readable.
+- Single-column where needed.
+- Full-width chart cards.
+- Compact metrics.
+- No horizontal page scrolling.
+- Responsive legends.
+- Filters accessible through compact dropdowns or drawers.
+- Preserve the existing mobile account switcher.
+
+Competition tabs
+
+Desktop:
+
+- Four compact horizontal tabs at the top of Competition Overview.
+
+Mobile:
+
+- Four tabs in a two-by-two grid or a compact responsive segmented layout.
+- Ensure all labels fit.
+- No clipped tab names.
+- No tiny touch targets.
+
+Within each tab, all relevant content should be stacked and scrollable.
+
+---
+
+PART 28 — TESTING AND VALIDATION
+
+Test all calculations with deterministic records.
+
+Main Dashboard metrics
+
+Verify:
+
+- Best Month.
+- Worst Month.
+- Best Week.
+- Worst Week.
+- Current Win Streak.
+- Maximum Win Streak.
+- Current Loss Streak.
+- Maximum Loss Streak.
+- Profitable Days.
+- Profitable-Day Streak.
+- Trading Activity.
+- Weekday Performance.
+- Session Profit.
+- Pair Performance.
+- Costs & Fees.
+- Daily Cumulative P&L.
+
+Competition Account Overview
+
+Verify:
+
+- Daily Drawdown Level.
+- Maximum Drawdown Level.
+- Remaining allowance.
+- Minimum Trading Days.
+- Trading Days.
+- Most Traded Asset.
+- Average Winning Trade.
+- Average Losing Trade.
+- Account P&L.
+- Account summary.
+- Competition-specific equity/P&L chart.
+
+Competition Trading Overview
+
+Verify:
+
+- Net P&L.
+- Average Realized R:R.
+- Win Rate.
+- Profit Factor.
+- Weekly Distribution.
+- Session Performance.
+- Daily Cumulative P&L.
+
+Competition Trading History
+
+Verify:
+
+- Performance Overview.
+- Long/Short trades.
+- Recent/Open trades.
+- P&L Statistics.
+- Trading Activity.
+- Streaks & Patterns.
+- Costs & Fees.
+- Net Daily P&L.
+
+Competition Calendar
+
+Verify:
+
+- Best/Worst Month.
+- Best/Worst Week.
+- Winning/Losing Streaks.
+- Profitable Days.
+- Average Trades per Day.
+- Month navigation.
+- Daily P&L.
+- Date selection.
+- Daily detail panel.
+
+Timezone testing
+
+Test:
+
+- Normal weekday.
+- Weekend.
+- Month boundary.
+- Year boundary.
+- Different user timezones.
+- Competition timezone vs user timezone.
+- Daylight Saving Time transitions where applicable.
+
+Responsive testing
+
+Test:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1366px.
+- 1920px.
+
+Verify that the Dashboard and all four Competition Overview tabs work properly.
+
+---
+
+PART 29 — IMPLEMENTATION SAFETY
+
+Before coding:
+
+1. Audit existing Dashboard metrics.
+2. Identify missing metrics.
+3. Audit current trade model.
+4. Audit P&L calculation logic.
+5. Audit account currency handling.
+6. Audit session classification.
+7. Audit current chart implementation.
+8. Audit competition trade data.
+9. Audit drawdown rule calculation.
+10. Audit existing calendar components.
+
+Reuse existing components where they are correct.
+
+Do not duplicate existing calculation utilities.
+
+Do not rename Firestore collections unnecessarily.
+
+Do not reset user trade records.
+
+Do not change existing account balances.
+
+Do not alter competition starting capital.
+
+Do not weaken existing Firestore security rules.
+
+Do not introduce paper trading or broker execution.
+
+Make incremental changes with a code checkpoint.
+
+---
+
+PART 30 — FINAL IMPLEMENTATION REPORT
+
+After implementation, report:
+
+Main Dashboard
+
+1. Existing metrics reused.
+2. New metrics added.
+3. Best/Worst Month and Week working.
+4. Winning/Losing streak calculations verified.
+5. Profitable days calculation verified.
+6. Trading Activity panel.
+7. P&L Statistics panel.
+8. Streaks & Patterns panel.
+9. Costs & Fees panel.
+10. Weekday analysis.
+11. Session profit analysis.
+12. Pairs & Instruments analysis.
+13. Cumulative P&L chart.
+14. Calendar improvements.
+
+Competition Overview
+
+15. Account Overview tab.
+16. Trading Overview tab.
+17. Trading History tab.
+18. Calendar tab.
+19. Competition-specific data isolation verified.
+20. Drawdown calculation verified.
+21. Minimum Trading Days integration.
+22. Chart accuracy verified.
+23. Existing Add Trade button preserved.
+24. Existing competition feature routes preserved.
+
+Quality
+
+25. Unit tests.
+26. Responsive tests.
+27. Timezone tests.
+28. Currency handling tests.
+29. Empty-state verification.
+30. Remaining limitations.
+
+Clearly identify:
+
+- Fully Implemented.
+- Partially Implemented.
+- Unavailable Data.
+- Requires Additional Provider.
+- Not Implemented.
+
+Do not claim a metric is working merely because a card appears on the screen.
+
+FINAL GOAL:
+
+Upgrade TradeVault into a professional trading analytics platform.
+
+Add the missing Dashboard analytics from the uploaded reference screenshots, including Weekday Performance, Session Profit, Pairs & Instruments, Trading Activity, Best/Worst Month, Best/Worst Week, Streaks, Costs & Fees, and advanced Calendar summaries.
+
+Inside Competition Arena → Competition Overview, introduce four separate tabs:
+Account Overview, Trading Overview, Trading History, and Calendar.
+
+Show all relevant reference information using competition-specific records.
+
+Maintain the existing premium striped design, preserve the Add Trade action, and keep every existing Competition feature intact.
+
+Every figure must come from genuine saved records and a documented calculation.

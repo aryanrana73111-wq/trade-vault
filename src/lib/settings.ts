@@ -56,6 +56,7 @@ export interface UserSettings {
   };
   dashboard: {
     widgets: string[];
+    showGlobalSessions: boolean;
   };
   notifications: {
     riskLimit: boolean;
@@ -115,6 +116,28 @@ export const DASHBOARD_WIDGET_OPTIONS = [
   'Discipline Rules',
   'Recent Trades',
 ] as const;
+
+export interface DashboardPreferences {
+  showGlobalSessions: boolean;
+  widgets?: string[];
+}
+
+export const DEFAULT_DASHBOARD_PREFERENCES: Required<Pick<DashboardPreferences, 'showGlobalSessions'>> = {
+  showGlobalSessions: true,
+};
+
+export function normalizeDashboardPreferences(raw?: Partial<DashboardPreferences> | null): {
+  widgets: string[];
+  showGlobalSessions: boolean;
+} {
+  return {
+    widgets: Array.isArray(raw?.widgets) ? raw.widgets : [...DASHBOARD_WIDGET_OPTIONS],
+    showGlobalSessions:
+      typeof raw?.showGlobalSessions === 'boolean'
+        ? raw.showGlobalSessions
+        : DEFAULT_DASHBOARD_PREFERENCES.showGlobalSessions,
+  };
+}
 
 export const DEFAULT_SETTINGS: UserSettings = {
   updatedAt: 0,
@@ -183,6 +206,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   },
   dashboard: {
     widgets: [...DASHBOARD_WIDGET_OPTIONS],
+    showGlobalSessions: DEFAULT_DASHBOARD_PREFERENCES.showGlobalSessions,
   },
   notifications: {
     riskLimit: true,
@@ -250,11 +274,7 @@ export function mergeSettingsWithDefaults(parsed: any): UserSettings {
       ...(parsed.appearance || {}),
       accent: normalizeAccent(parsed.appearance?.accent),
     },
-    dashboard: {
-      ...DEFAULT_SETTINGS.dashboard,
-      ...(parsed.dashboard || {}),
-      widgets: Array.isArray(parsed.dashboard?.widgets) ? parsed.dashboard.widgets : DEFAULT_SETTINGS.dashboard.widgets,
-    },
+    dashboard: normalizeDashboardPreferences(parsed.dashboard),
     notifications: { ...DEFAULT_SETTINGS.notifications, ...(parsed.notifications || {}) },
     schedule: { ...DEFAULT_SETTINGS.schedule, ...(parsed.schedule || {}) },
     strategyDefaults: { ...DEFAULT_SETTINGS.strategyDefaults, ...(parsed.strategyDefaults || {}) },

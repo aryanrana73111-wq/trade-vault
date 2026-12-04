@@ -188,7 +188,7 @@ export function SuccessCelebration({
       {onClose && (
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors z-30"
+          className="absolute right-4 top-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors z-30"
           title="Close celebration"
         >
           <X className="w-5 h-5" />
@@ -198,7 +198,7 @@ export function SuccessCelebration({
       {/* Pulsing Verified Shield & Checkmark */}
       <div className="relative mx-auto w-20 h-20 flex items-center justify-center">
         <div className="absolute inset-0 rounded-full bg-emerald-500/20 blur-xl animate-pulse"></div>
-        <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500/20 via-emerald-600/10 to-teal-500/20 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 text-emerald-400">
+        <div className="relative w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500/20 via-emerald-600/10 to-teal-500/20 border border-emerald-500/40 flex items-center justify-center shadow-lg shadow-emerald-500/10 text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="w-10 h-10 animate-in zoom-in-75 duration-300" />
         </div>
         <div className="absolute -top-1 -right-1 bg-[var(--accent)] text-[var(--accent-foreground)] rounded-full p-1 shadow-sm">
@@ -208,29 +208,29 @@ export function SuccessCelebration({
 
       {/* Headings & Badge */}
       <div className="space-y-2 relative z-10">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
           <span>Account Linked Successfully</span>
         </div>
 
-        <h3 className="text-2xl font-bold text-slate-100 tracking-tight">
+        <h3 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
           MetaTrader 5 Connected!
         </h3>
-        <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
           Your MT5 trading account is verified and securely connected via a read-only investor session. Execution data will automatically synchronize into your TradeVault journal.
         </p>
       </div>
 
       {/* Detected Account Metadata Showcase Card */}
-      <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4 sm:p-5 text-left relative z-10 shadow-inner space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+      <div className="bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-4 sm:p-5 text-left relative z-10 shadow-inner space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800/80 pb-3">
           <div>
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-bold block">
               Detected Broker & Server
             </span>
             <div className="flex items-center gap-2 mt-0.5">
-              <span className="text-sm font-bold text-slate-100">{account.broker}</span>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-[var(--accent)] border border-[var(--accent-border)]">
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{account.broker}</span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-[var(--accent)] border border-[var(--accent-border)]">
                 {account.server}
               </span>
             </div>
@@ -240,7 +240,7 @@ export function SuccessCelebration({
             <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-bold block">
               Account Number
             </span>
-            <span className="text-xs font-mono font-bold text-slate-200">
+            <span className="text-xs font-mono font-bold text-slate-800 dark:text-slate-200">
               {maskedAccount}
             </span>
           </div>
@@ -248,30 +248,30 @@ export function SuccessCelebration({
 
         {/* Financial Stat Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-          <div className="bg-slate-900/80 border border-slate-800/60 rounded-xl p-2.5">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Balance</span>
-            <p className="text-sm sm:text-base font-bold text-emerald-400 mt-0.5">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 rounded-xl p-2.5">
+            <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Balance</span>
+            <p className="text-sm sm:text-base font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
               {formatCurrency(account.balance || 0, account.currency || 'USD')}
             </p>
           </div>
 
-          <div className="bg-slate-900/80 border border-slate-800/60 rounded-xl p-2.5">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Equity</span>
-            <p className="text-sm sm:text-base font-bold text-slate-200 mt-0.5">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 rounded-xl p-2.5">
+            <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Equity</span>
+            <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-200 mt-0.5">
               {formatCurrency(account.equity || account.balance || 0, account.currency || 'USD')}
             </p>
           </div>
 
-          <div className="bg-slate-900/80 border border-slate-800/60 rounded-xl p-2.5">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Leverage</span>
-            <p className="text-sm sm:text-base font-bold text-blue-400 mt-0.5">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 rounded-xl p-2.5">
+            <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Leverage</span>
+            <p className="text-sm sm:text-base font-bold text-blue-600 dark:text-blue-400 mt-0.5">
               1:{account.leverage || 100}
             </p>
           </div>
 
-          <div className="bg-slate-900/80 border border-slate-800/60 rounded-xl p-2.5">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Mode</span>
-            <p className="text-xs sm:text-sm font-bold text-emerald-400 mt-1 flex items-center justify-center gap-1">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800/60 rounded-xl p-2.5">
+            <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Mode</span>
+            <p className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center justify-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" /> Read-Only
             </p>
           </div>
@@ -279,16 +279,16 @@ export function SuccessCelebration({
 
         {/* Sync Status Feedback */}
         {syncResult && (
-          <div className="p-3 bg-blue-950/20 border border-blue-900/40 rounded-xl flex items-center justify-between text-xs text-blue-300">
+          <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl flex items-center justify-between text-xs text-blue-700 dark:text-blue-300">
             <div className="flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-blue-400 shrink-0" />
+              <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
               <span>
                 {syncResult.imported > 0
                   ? `Successfully imported ${syncResult.imported} historical executions (${syncResult.period})`
                   : 'Account synchronized with 0 duplicates.'}
               </span>
             </div>
-            <span className="font-mono text-[10px] text-blue-400/80 uppercase font-semibold">
+            <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400/80 uppercase font-semibold">
               Live Verified
             </span>
           </div>
@@ -310,7 +310,7 @@ export function SuccessCelebration({
             <Button
               variant="outline"
               onClick={onViewPositions}
-              className="text-xs text-slate-300 border-slate-800 hover:bg-slate-800/80 py-2.5 flex items-center justify-center gap-1.5"
+              className="text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 py-2.5 flex items-center justify-center gap-1.5"
             >
               <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span>Open Positions</span>
@@ -321,9 +321,9 @@ export function SuccessCelebration({
             <Button
               variant="outline"
               onClick={onConnectAnother}
-              className="text-xs text-slate-300 border-slate-800 hover:bg-slate-800/80 py-2.5 flex items-center justify-center gap-1.5"
+              className="text-xs text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 py-2.5 flex items-center justify-center gap-1.5"
             >
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <Zap className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               <span>Connect Another</span>
             </Button>
           )}

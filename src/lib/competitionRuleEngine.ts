@@ -10,6 +10,7 @@ import {
 } from '@/types';
 import { v4 as uuidv4 } from 'uuid';
 import { NEWS_EVENTS } from '@/data/newsIntelligenceData';
+import { getTradingDateKey, resolveCompetitionTimezone } from './minimumTradingDays';
 
 export function getCurrencyDecimals(currency: string = 'USD'): number {
   const zeroDecimalCurrencies = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK']);
@@ -1259,16 +1260,55 @@ export function computeParticipantEquityMetrics(
   };
 }
 
+function getRuleTradeRealizationTs(t: Partial<CompetitionTrade>): number {
+  const anyT = t as any;
+  const candidates = [anyT.closeTimeUtc, anyT.closeTime, anyT.exitTime, anyT.closedAt, t.date, t.createdAt];
+  for (const c of candidates) {
+    const n = Number(c);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
 /**
- * Calculates daily loss per calendar day
+ * Calculates daily loss per calendar day in the competition timezone
  */
-export function computeDailyLosses(trades: CompetitionTrade[]): Record<string, number> {
+export function computeDailyLosses(
+  trades: CompetitionTrade[],
+  timeZone: string = 'UTC'
+): Record<string, number> {
+  const tz = resolveCompetitionTimezone(timeZone);
   const dailyMap: Record<string, number> = {};
   for (const t of trades) {
-    const timestamp = t.date || t.createdAt || Date.now();
-    const dateStr = new Date(timestamp).toISOString().split('T')[0];
-    const pnl = Number(t.pnl) || 0;
-    dailyMap[dateStr] = (dailyMap[dateStr] || 0) + pnl;
+    const anyT = t as any;
+    if (anyT.isDeleted === true || (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)) {
+      continue;
+    }
+    const statusStr = String(t.status || 'Normal').toLowerCase();
+    const resultStr = String(t.result || '').toUpperCase();
+    if (
+      statusStr === 'deleted' ||
+      statusStr === 'invalidated' ||
+      statusStr === 'disputed' ||
+      statusStr === 'rejected' ||
+      statusStr === 'cancelled' ||
+      statusStr === 'canceled' ||
+      statusStr === 'draft' ||
+      statusStr === 'open' ||
+      resultStr === 'PENDING'
+    ) {
+      continue;
+    }
+    const rawPnl = anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+      ? anyT.realizedNetPnl
+      : t.pnl;
+    if (rawPnl === undefined || rawPnl === null || rawPnl === '' || !Number.isFinite(Number(rawPnl))) {
+      continue;
+    }
+    const timestamp = getRuleTradeRealizationTs(t) || Date.now();
+    const dateStr = getTradingDateKey(timestamp, tz);
+    if (!dateStr) continue;
+    dailyMap[dateStr] = (dailyMap[dateStr] || 0) + Number(rawPnl);
   }
   return dailyMap;
 }
@@ -1341,9 +1381,10 @@ export function evaluateCompetitionRules(
     ? [...userTrades.filter((t) => t.id !== candidateTrade.id), candidateTrade as CompetitionTrade]
     : [...userTrades];
 
+  const tz = resolveCompetitionTimezone(arena.timezone);
   const startingBalance = arena.startingBalance || 10000;
   const equityMetrics = computeParticipantEquityMetrics(startingBalance, allTrades);
-  const dailyLossMap = computeDailyLosses(allTrades);
+  const dailyLossMap = computeDailyLosses(allTrades, tz);
   const lossStreak = computeLossStreak(allTrades);
 
   const violations: CompetitionViolation[] = [];
@@ -1651,7 +1692,7 @@ export function evaluateCompetitionRules(
         const limit = Number(rule.limitValue);
         actualValue = equityMetrics.maxDrawdown;
         percentUsed = limit > 0 ? Number(((actualValue / limit) * 100).toFixed(1)) : 0;
-        if (actualValue > limit) {
+        if (limit > 0 ? actualValue >= limit - 1e-9 : actualValue > limit) {
           isViolation = true;
         } else if (actualValue >= limit * (warningThreshold / 100)) {
           isWarning = true;
@@ -1670,7 +1711,7 @@ export function evaluateCompetitionRules(
         });
         actualValue = worstDayLoss;
         percentUsed = limit > 0 ? Number(((actualValue / limit) * 100).toFixed(1)) : 0;
-        if (actualValue > limit) {
+        if (limit > 0 ? actualValue >= limit - 1e-9 : actualValue > limit) {
           isViolation = true;
         } else if (actualValue >= limit * (warningThreshold / 100)) {
           isWarning = true;
@@ -1682,7 +1723,7 @@ export function evaluateCompetitionRules(
         const limit = Number(rule.limitValue);
         actualValue = equityMetrics.totalRealizedLoss;
         percentUsed = limit > 0 ? Number(((actualValue / limit) * 100).toFixed(1)) : 0;
-        if (actualValue > limit) {
+        if (limit > 0 ? actualValue >= limit - 1e-9 : actualValue > limit) {
           isViolation = true;
         } else if (actualValue >= limit * (warningThreshold / 100)) {
           isWarning = true;
@@ -1707,8 +1748,9 @@ export function evaluateCompetitionRules(
         const limit = Number(rule.limitValue);
         const dayCountMap: Record<string, number> = {};
         allTrades.forEach((t) => {
-          const dateStr = new Date(t.date || t.createdAt || now).toISOString().split('T')[0];
-          dayCountMap[dateStr] = (dayCountMap[dateStr] || 0) + 1;
+          const ts = t.date || t.createdAt || now;
+          const dateStr = getTradingDateKey(ts, tz);
+          if (dateStr) dayCountMap[dateStr] = (dayCountMap[dateStr] || 0) + 1;
         });
         const maxDayTrades = Math.max(0, ...Object.values(dayCountMap));
         actualValue = maxDayTrades;
@@ -1754,12 +1796,15 @@ export function evaluateCompetitionRules(
 
       case 'CONSISTENCY_RULE': {
         const limit = Number(rule.limitValue) || 40; // Max % of profit from best day
-        // Find highest day profit
+        // Find highest day profit in competition timezone
         const dayProfitMap: Record<string, number> = {};
         allTrades.forEach((t) => {
-          const dateStr = new Date(t.date || t.createdAt || now).toISOString().split('T')[0];
-          const p = Number(t.pnl) || 0;
-          if (p > 0) dayProfitMap[dateStr] = (dayProfitMap[dateStr] || 0) + p;
+          const ts = getRuleTradeRealizationTs(t) || now;
+          const dateStr = getTradingDateKey(ts, tz);
+          const p = Number(t.pnl);
+          if (dateStr && Number.isFinite(p) && p > 0) {
+            dayProfitMap[dateStr] = (dayProfitMap[dateStr] || 0) + p;
+          }
         });
         const bestDayProfit = Math.max(0, ...Object.values(dayProfitMap));
         const totalProfit = equityMetrics.totalNetProfit;

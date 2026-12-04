@@ -159,50 +159,50 @@ export function AdvancedAnalyticsProgressSection({
         tone="blue"
         striped={true}
         glow={true}
-        className="p-5 sm:p-6 text-white"
+        className="p-5 sm:p-6 text-slate-900 dark:text-white"
       >
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
           <div className="space-y-1.5 max-w-xl">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-blue-500/20 text-sky-300 border border-blue-500/30">
-                <Sparkles className="w-3 h-3 text-sky-400" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-blue-500/15 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300 border border-blue-500/30">
+                <Sparkles className="w-3 h-3 text-blue-600 dark:text-sky-400" />
                 Journaling Milestones
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 {unlockedCount} of 10 Features Unlocked
               </span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               ADVANCED ANALYTICS PROGRESS
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
               Build your journal to unlock deeper performance analysis. Every 5 completed trades unlocks a new professional analytics engine displayed in its own dedicated workspace box.
             </p>
           </div>
 
           {/* Progress Tracker Widget */}
-          <div className="w-full lg:w-80 bg-slate-950/80 border border-blue-500/20 rounded-2xl p-4 space-y-3 shrink-0 shadow-[0_0_20px_rgba(37,99,235,0.15)]">
+          <div className="w-full lg:w-80 bg-slate-50 dark:bg-slate-950/80 border border-blue-200 dark:border-blue-500/20 rounded-2xl p-4 space-y-3 shrink-0 shadow-[0_0_20px_rgba(37,99,235,0.08)] dark:shadow-[0_0_20px_rgba(37,99,235,0.15)]">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-400">Journal Depth</span>
-              <span className="font-extrabold text-white font-mono">{qualifyingCount} / 50 Trades</span>
+              <span className="font-semibold text-slate-600 dark:text-slate-400">Journal Depth</span>
+              <span className="font-extrabold text-slate-900 dark:text-white font-mono">{qualifyingCount} / 50 Trades</span>
             </div>
 
             {/* Main Progress Bar */}
-            <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5 border border-slate-700/50">
+            <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden p-0.5 border border-slate-300/60 dark:border-slate-700/50">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 transition-all duration-700 ease-out"
                 style={{ width: `${overallProgressPercent}%` }}
               />
             </div>
 
-            <div className="text-[11px] flex items-center justify-between pt-1 text-slate-400 border-t border-slate-800/80">
+            <div className="text-[11px] flex items-center justify-between pt-1 text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800/80">
               {nextFeature ? (
                 <>
-                  <span className="truncate">Next: <strong className="text-sky-300">{nextFeature.name}</strong></span>
-                  <span className="font-bold text-amber-400 shrink-0 ml-2">{tradesNeededForNext} more trades</span>
+                  <span className="truncate">Next: <strong className="text-blue-700 dark:text-sky-300">{nextFeature.name}</strong></span>
+                  <span className="font-bold text-amber-600 dark:text-amber-400 shrink-0 ml-2">{tradesNeededForNext} more trades</span>
                 </>
               ) : (
-                <span className="text-emerald-400 font-bold flex items-center gap-1">
+                <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> All 10 Advanced Tools Unlocked!
                 </span>
               )}
@@ -322,8 +322,8 @@ export function AdvancedAnalyticsProgressSection({
                   </div>
 
                   <div className="flex items-center gap-2 self-start sm:self-center">
-                    <span className="text-xs text-slate-400 bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-700/60 font-medium">
-                      Analyzing <strong className="text-white font-mono">{filteredTrades.length}</strong> trades
+                    <span className="text-xs text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/60 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60 font-medium">
+                      Analyzing <strong className="text-slate-900 dark:text-white font-mono">{filteredTrades.length}</strong> trades
                     </span>
                   </div>
                 </div>
@@ -344,49 +344,49 @@ export function AdvancedAnalyticsProgressSection({
               tone="neutral"
               striped={true}
               glow={false}
-              className="p-6 sm:p-8 rounded-3xl opacity-85 transition-all duration-300 relative overflow-hidden"
+              className="p-6 sm:p-8 rounded-3xl opacity-90 transition-all duration-300 relative overflow-hidden"
             >
               <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
                 <div className="flex items-start gap-4 max-w-2xl">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-400 flex items-center justify-center shrink-0 shadow-2xs mt-1">
-                    <Lock className="w-6 h-6 text-slate-400" />
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0 shadow-2xs mt-1">
+                    <Lock className="w-6 h-6 text-slate-500 dark:text-slate-400" />
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Feature #{feature.index} • Locked Milestone
                       </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
                         <Lock className="w-2.5 h-2.5" /> Requires {feature.requiredTrades} Trades
                       </span>
                     </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-slate-200">
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-200">
                       {feature.name}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                       {feature.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Requirement & Progress Tracker for this locked box */}
-                <div className="w-full md:w-80 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-2.5 shrink-0 shadow-2xs">
+                <div className="w-full md:w-80 bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5 shrink-0 shadow-2xs">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-medium">Milestone Goal:</span>
-                    <span className="font-bold text-sky-400 font-mono">{qualifyingCount} / {feature.requiredTrades} Trades</span>
+                    <span className="text-slate-600 dark:text-slate-400 font-medium">Milestone Goal:</span>
+                    <span className="font-bold text-blue-600 dark:text-sky-400 font-mono">{qualifyingCount} / {feature.requiredTrades} Trades</span>
                   </div>
 
                   {/* Progress Bar */}
-                  <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-700">
+                  <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden border border-slate-300/60 dark:border-slate-700">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
                     <span>{progressPercent}% completed</span>
-                    <span className="font-semibold text-amber-400">
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">
                       {tradesNeeded > 0 ? `${tradesNeeded} more trades needed` : 'Ready to unlock!'}
                     </span>
                   </div>

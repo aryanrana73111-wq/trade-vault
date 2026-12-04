@@ -1,15 +1,38 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Navigate } from 'react-router-dom';
 import { useArena } from '@/contexts/ArenaContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Arena, ArenaMember, CompetitionTrade } from '@/types';
+import { Arena, ArenaMember, CompetitionTrade, PrizeFulfillmentStatus, PrizePoolConfig, VerifiedWinnerEvent } from '@/types';
 import { db } from '@/lib/firebase';
 import { collection, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { deleteCompetition, endCompetition } from '@/lib/arenaService';
+import {
+  deleteCompetition,
+  deleteExecutedCompetitionTrade,
+  endCompetition,
+  finalizeExpiredCompetitionIfNeeded,
+  joinCompetition,
+  reconcileCompetitionAggregatesIfNeeded,
+  removeCompetitionParticipant,
+  disqualifyCompetitionParticipant,
+  updateCompetitionPoster,
+  updateCompetitionPrizePool,
+  updateCompetitionVisibility,
+  updatePrizeFulfillmentStatus
+} from '@/lib/arenaService';
+import { resolveCompetitionImageAccess } from '@/lib/competitionImageStorage';
+import { canViewCompetition, resolveCompetitionVisibility } from '@/lib/arenaVisibility';
+import {
+  hasSeenWinnerCelebration,
+  markWinnerCelebrationSeen
+} from '@/lib/competitionNotificationService';
+import {
+  evaluateParticipantEligibility,
+  resolveMinimumTradingDaysRule
+} from '@/lib/minimumTradingDays';
 import { formatCurrencyWithSymbol } from '@/lib/competitionRuleEngine';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/Button';
-import { PremiumCard } from '@/components/ui/PremiumCard';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
   CompetitionFeatureCard,
   CompetitionTone
@@ -25,42 +48,53 @@ import {
 import { CompetitionRulesView } from '@/components/arena/CompetitionRulesView';
 import { AddCompetitionTradeModal } from '@/components/arena/AddCompetitionTradeModal';
 import { CompetitionRulesModal } from '@/components/arena/CompetitionRulesModal';
-import { MiniChallengeModal } from '@/components/arena/MiniChallengeModal';
 import { CompareTradersModal } from '@/components/arena/CompareTradersModal';
 import { TradeDetailModal } from '@/components/arena/TradeDetailModal';
 import { EditCompetitionTradeModal } from '@/components/arena/EditCompetitionTradeModal';
-import { CompetitionAiAnalyst } from '@/components/arena/CompetitionAiAnalyst';
 import { TraderDetailModal } from '@/components/arena/TraderDetailModal';
 import { CompetitionFilterModal, CompetitionFilterState } from '@/components/arena/CompetitionFilterModal';
+import { PrizePoolCard } from '@/components/arena/PrizePoolCard';
+import { EditPrizePoolModal } from '@/components/arena/EditPrizePoolModal';
+import { MinimumTradingDaysPanel } from '@/components/arena/MinimumTradingDaysPanel';
+import { WinnerCelebrationModal } from '@/components/arena/WinnerCelebrationModal';
+import { CompetitionOverviewTabs } from '@/components/arena/CompetitionOverviewTabs';
+import {
+  CompetitionLeaderboardView,
+  computeOfficialLeaderboardRanks
+} from '@/components/arena/CompetitionLeaderboardView';
+import {
+  CompetitionImageUploader,
+  type UploadedCompetitionImageValue
+} from '@/components/arena/CompetitionImageUploader';
 import {
   ArrowLeft,
-  ArrowRight,
-  Award,
+  Ban,
   BookOpen,
-  BrainCircuit,
   ChartNoAxesCombined,
   Check,
   CheckCircle2,
-  ClipboardList,
   Clock,
   Copy,
+  Eye,
   Filter,
-  Flame,
+  Globe,
+  Image as ImageIcon,
   LayoutDashboard,
   Loader2,
   Lock,
+  MoreVertical,
   Pencil,
   Plus,
   Scale,
   Search,
-  Shield,
+  ShieldAlert,
   Swords,
-  Target,
   Trash2,
   Trophy,
   Users,
+  UserX,
   AlertTriangle,
-  Zap
+  X
 } from 'lucide-react';
 
 export type CompetitionRouteSection =
@@ -70,10 +104,7 @@ export type CompetitionRouteSection =
   | 'participants'
   | 'tradebook'
   | 'performance'
-  | 'head-to-head'
-  | 'mini-challenge'
-  | 'competition-ai'
-  | 'audit-log';
+  | 'head-to-head';
 
 const VALID_SECTIONS: CompetitionRouteSection[] = [
   'overview',
@@ -82,10 +113,7 @@ const VALID_SECTIONS: CompetitionRouteSection[] = [
   'participants',
   'tradebook',
   'performance',
-  'head-to-head',
-  'mini-challenge',
-  'competition-ai',
-  'audit-log'
+  'head-to-head'
 ];
 
 const FEATURE_NAV: {
@@ -105,7 +133,7 @@ const FEATURE_NAV: {
   {
     slug: 'leaderboard',
     title: 'Leaderboard & Rankings',
-    description: 'Real-time trader scorecards & podium race',
+    description: 'Official scorecards, podium race & prize pool',
     icon: Trophy,
     tone: 'gold'
   },
@@ -143,39 +171,7 @@ const FEATURE_NAV: {
     description: 'Side-by-side analytical trader comparison',
     icon: Swords,
     tone: 'pink'
-  },
-  {
-    slug: 'mini-challenge',
-    title: 'Mini Challenge',
-    description: 'Discipline contests, sprints & target duels',
-    icon: Target,
-    tone: 'orange'
-  },
-  {
-    slug: 'competition-ai',
-    title: 'Competition AI',
-    description: 'Automated trade inspection & anomaly analyst',
-    icon: BrainCircuit,
-    tone: 'violet'
-  },
-  {
-    slug: 'audit-log',
-    title: 'Audit Log',
-    description: 'Tamper-proof compliance & rule revision history',
-    icon: ClipboardList,
-    tone: 'grey'
   }
-];
-
-const RANK_OPTIONS = [
-  { value: 'totalR', label: 'Total R' },
-  { value: 'pnl', label: 'P&L' },
-  { value: 'roi', label: 'ROI (%)' },
-  { value: 'winRate', label: 'Win Rate (%)' },
-  { value: 'tradeCount', label: 'Trade Count' },
-  { value: 'avgR', label: 'Avg R' },
-  { value: 'maxDrawdown', label: 'Lowest Drawdown' },
-  { value: 'score', label: 'Composite Score' }
 ];
 
 export default function CompetitionDetailPage() {
@@ -201,7 +197,6 @@ export default function CompetitionDetailPage() {
   // Modals & local view controls
   const [isLogTradeOpen, setIsLogTradeOpen] = useState(false);
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
-  const [isChallengeModalOpen, setIsChallengeModalOpen] = useState(false);
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [compareInitialTraderId, setCompareInitialTraderId] = useState<string | undefined>(undefined);
   const [selectedTradeForDetail, setSelectedTradeForDetail] = useState<CompetitionTrade | null>(null);
@@ -209,10 +204,35 @@ export default function CompetitionDetailPage() {
   const [selectedMemberForDetail, setSelectedMemberForDetail] = useState<ArenaMember | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isEndConfirmOpen, setIsEndConfirmOpen] = useState(false);
+  const [isEndingCompetition, setIsEndingCompetition] = useState(false);
+  const [isEditPrizePoolOpen, setIsEditPrizePoolOpen] = useState(false);
+  const [isEditPosterOpen, setIsEditPosterOpen] = useState(false);
+  const [posterUploadValue, setPosterUploadValue] = useState<UploadedCompetitionImageValue | null>(null);
+  const [isPosterUploading, setIsPosterUploading] = useState(false);
+  const [savingPoster, setSavingPoster] = useState(false);
+  const [posterModalError, setPosterModalError] = useState<string | null>(null);
+  const [resolvedPosterUrl, setResolvedPosterUrl] = useState<string | null>(null);
+  const [isDisqualificationModalOpen, setIsDisqualificationModalOpen] = useState(false);
+  const [removingMember, setRemovingMember] = useState<ArenaMember | null>(null);
+  const [disqualifyingMember, setDisqualifyingMember] = useState<ArenaMember | null>(null);
+  const [isMutatingMember, setIsMutatingMember] = useState(false);
+  const [tradesLoaded, setTradesLoaded] = useState(false);
+  const reconciledAggregatesRef = useRef<Record<string, boolean>>({});
+  const [deletingTradeTarget, setDeletingTradeTarget] = useState<CompetitionTrade | null>(null);
+  const [isDeletingTrade, setIsDeletingTrade] = useState(false);
+  const [openTradeMenuId, setOpenTradeMenuId] = useState<string | null>(null);
+  const finalizedExpiredRef = useRef<Record<string, boolean>>({});
+  const [celebrationWinnerEvent, setCelebrationWinnerEvent] = useState<VerifiedWinnerEvent | null>(null);
+  const [isWinnerModalOpen, setIsWinnerModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  // Leaderboard rank selector
-  const [rankBy, setRankBy] = useState<string>('totalR');
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [joiningRestricted, setJoiningRestricted] = useState(false);
+  const [joinRestrictedError, setJoinRestrictedError] = useState<string | null>(null);
+  const [pendingVisibility, setPendingVisibility] = useState<'public' | 'private' | null>(null);
+  const [updatingVisibility, setUpdatingVisibility] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
 
   // Tradebook filters
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -241,6 +261,8 @@ export default function CompetitionDetailPage() {
   // Keep doc live from Firestore (survives hard refresh directly on sub-route)
   useEffect(() => {
     if (!competitionId) return;
+    setAccessDenied(false);
+    setPosterFailed(false);
     if (contextArena) setArenaDoc(contextArena);
     const ref = doc(db, 'arenas', competitionId);
     const unsub = onSnapshot(
@@ -248,12 +270,17 @@ export default function CompetitionDetailPage() {
       (snap) => {
         if (snap.exists()) {
           setArenaDoc({ ...(snap.data() as Arena), id: snap.id });
+          setAccessDenied(false);
         } else {
           setArenaDoc(null);
         }
         setLoadingArena(false);
       },
-      (err) => {
+      (err: any) => {
+        if (err?.code === 'permission-denied') {
+          setAccessDenied(true);
+          setArenaDoc(null);
+        }
         console.error('Failed loading competition:', err);
         setLoadingArena(false);
       }
@@ -264,6 +291,7 @@ export default function CompetitionDetailPage() {
   // Real-time trades subscription
   useEffect(() => {
     if (!competitionId) return;
+    setTradesLoaded(false);
     const tradesRef = collection(db, 'arenas', competitionId, 'shared_trades');
     const q = query(tradesRef, orderBy('date', 'desc'));
     const unsub = onSnapshot(
@@ -271,16 +299,129 @@ export default function CompetitionDetailPage() {
       (snap) => {
         const list: CompetitionTrade[] = [];
         snap.forEach((d) => {
-          list.push({ ...(d.data() as CompetitionTrade), id: d.id });
+          const data = d.data() as CompetitionTrade & Record<string, any>;
+          if (
+            data.isDeleted === true ||
+            (data.deletedAt !== undefined && data.deletedAt !== null && data.deletedAt !== false) ||
+            String(data.status || '').toLowerCase() === 'deleted'
+          ) {
+            return;
+          }
+          const tCompId = data.competitionId || data.arenaId;
+          if (tCompId && tCompId !== competitionId) {
+            return;
+          }
+          list.push({ ...data, id: d.id });
         });
         setTrades(list);
+        setTradesLoaded(true);
       },
       (err) => {
         console.error('Error loading competition trades:', err);
+        setTradesLoaded(true);
       }
     );
     return () => unsub();
   }, [competitionId]);
+
+  // One-time ref-guarded self-healing aggregate reconciliation from live eligible shared_trades
+  useEffect(() => {
+    if (!arenaDoc?.id || !user?.uid || !tradesLoaded) return;
+    if (reconciledAggregatesRef.current[arenaDoc.id]) return;
+
+    reconciledAggregatesRef.current[arenaDoc.id] = true;
+    reconcileCompetitionAggregatesIfNeeded(arenaDoc, trades, user.uid).catch(() => {
+      delete reconciledAggregatesRef.current[arenaDoc.id];
+    });
+  }, [arenaDoc?.id, tradesLoaded, user?.uid, trades.length]);
+
+  // Automatically finalize expired competitions (e.g. Highest Return at Competition End) once endDate passes
+  useEffect(() => {
+    if (!arenaDoc || !arenaDoc.id || !arenaDoc.endDate) return;
+    if (arenaDoc.endDate > Date.now()) return;
+    if (arenaDoc.winnerEvent && arenaDoc.state === 'ENDED') return;
+    if (arenaDoc.state === 'ARCHIVED' || arenaDoc.state === 'CANCELLED') return;
+    if (finalizedExpiredRef.current[arenaDoc.id]) return;
+
+    finalizedExpiredRef.current[arenaDoc.id] = true;
+    finalizeExpiredCompetitionIfNeeded(arenaDoc, trades).catch(() => {
+      delete finalizedExpiredRef.current[arenaDoc.id];
+    });
+  }, [arenaDoc?.id, arenaDoc?.endDate, arenaDoc?.state, arenaDoc?.winnerEvent?.eventId, trades.length]);
+
+  // Verified Final Winner Celebration popup — triggers ONLY once per verified winnerEventId per user
+  useEffect(() => {
+    const winnerEvent = arenaDoc?.winnerEvent;
+    if (!winnerEvent || !winnerEvent.eventId || !user?.uid) return;
+    let cancelled = false;
+
+    hasSeenWinnerCelebration(user.uid, winnerEvent.eventId).then((seen) => {
+      if (!cancelled && !seen) {
+        setCelebrationWinnerEvent(winnerEvent);
+        setIsWinnerModalOpen(true);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [arenaDoc?.winnerEvent?.eventId, user?.uid]);
+
+  // Resolve authorized poster URL cleanly for both public and private competitions
+  useEffect(() => {
+    if (!arenaDoc?.id) {
+      setResolvedPosterUrl(null);
+      return;
+    }
+    let cancelled = false;
+    resolveCompetitionImageAccess(
+      arenaDoc.id,
+      arenaDoc.posterStoragePath,
+      arenaDoc.posterUrl
+    )
+      .then((url) => {
+        if (!cancelled) {
+          setResolvedPosterUrl(url);
+          setPosterFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResolvedPosterUrl(
+            arenaDoc.posterUrl && !arenaDoc.posterUrl.startsWith('blob:') ? arenaDoc.posterUrl : null
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [arenaDoc?.id, arenaDoc?.posterStoragePath, arenaDoc?.posterUrl]);
+
+  // Auto-open disqualification / breach modal once per breach event in this session
+  useEffect(() => {
+    if (!arenaDoc?.id || !user?.uid) return;
+    const member = arenaDoc.members?.[user.uid];
+    const isDq = Boolean(member?.isDisqualified || member?.complianceStatus === 'DISQUALIFIED');
+    if (!isDq) {
+      setIsDisqualificationModalOpen(false);
+      return;
+    }
+    const breachKey =
+      member?.breachEventId ||
+      `${member?.disqualifiedRuleType || 'dq'}_${member?.disqualifiedAt || 0}`;
+    const storageKey = `tv_dq_seen_${arenaDoc.id}_${user.uid}_${breachKey}`;
+    try {
+      if (sessionStorage.getItem(storageKey) !== '1') {
+        setIsDisqualificationModalOpen(true);
+      }
+    } catch {
+      setIsDisqualificationModalOpen(true);
+    }
+  }, [
+    arenaDoc?.id,
+    user?.uid,
+    arenaDoc?.members,
+  ]);
 
   const arena = arenaDoc;
 
@@ -292,32 +433,9 @@ export default function CompetitionDetailPage() {
 
   const rankedMembers = useMemo(() => {
     if (!arena) return [];
-    const cap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
-    const list = Object.values(arena.members || {}).filter((m) => m.status === 'accepted');
-    return list.sort((a, b) => {
-      const sA = a.stats || ({} as any);
-      const sB = b.stats || ({} as any);
-      switch (rankBy) {
-        case 'pnl':
-          return (sB.netPnl || 0) - (sA.netPnl || 0);
-        case 'roi':
-          return ((sB.netPnl || 0) / cap) - ((sA.netPnl || 0) / cap);
-        case 'winRate':
-          return (sB.winRate || 0) - (sA.winRate || 0);
-        case 'tradeCount':
-          return (sB.tradeCount || 0) - (sA.tradeCount || 0);
-        case 'avgR':
-          return (sB.avgR || 0) - (sA.avgR || 0);
-        case 'maxDrawdown':
-          return (sA.maxDrawdown || 0) - (sB.maxDrawdown || 0);
-        case 'score':
-          return (sB.score || 0) - (sA.score || 0);
-        case 'totalR':
-        default:
-          return (sB.totalR || 0) - (sA.totalR || 0);
-      }
-    });
-  }, [arena, rankBy]);
+    const entries = computeOfficialLeaderboardRanks(arena, Object.values(arena.members || {}), trades);
+    return entries.map((e) => e.member);
+  }, [arena, trades]);
 
   useEffect(() => {
     if (rankedMembers.length > 0 && !headAId) {
@@ -377,25 +495,98 @@ export default function CompetitionDetailPage() {
     );
   }
 
-  if (!arena) {
+  const handleRestrictedJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user?.uid || !joinCodeInput.trim()) return;
+    setJoiningRestricted(true);
+    setJoinRestrictedError(null);
+    try {
+      const joined = await joinCompetition(
+        user.uid,
+        joinCodeInput.trim(),
+        {
+          profile: true,
+          performance: true,
+          tradeDetails: true,
+          research: true,
+          psychology: true,
+          screenshots: true,
+        },
+        {
+          fullName: user.displayName || 'Trader',
+          avatarUrl: user.photoURL || undefined,
+        }
+      );
+      setArenaDoc(joined);
+      setAccessDenied(false);
+      setJoinCodeInput('');
+      if (joined.id !== competitionId) {
+        navigate(`/competitions/${joined.id}/overview`);
+      }
+    } catch (err: any) {
+      setJoinRestrictedError(err?.message || 'Unable to join with that invitation code.');
+    } finally {
+      setJoiningRestricted(false);
+    }
+  };
+
+  if (!arena || accessDenied || !canViewCompetition(arena, user?.uid)) {
     return (
-      <div className="max-w-xl mx-auto py-16 text-center space-y-4">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-          Competition Not Found
-        </h2>
-        <p className="text-xs text-slate-500">
-          This competition may have been removed or you do not have access to view it.
-        </p>
-        <Button onClick={() => navigate('/arena')} variant="outline" className="gap-1.5 text-xs">
-          <ArrowLeft className="w-4 h-4" />
-          Back to Competition Arena
-        </Button>
+      <div className="max-w-lg mx-auto py-12 px-4">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1e1e1e] p-6 sm:p-8 text-center space-y-5 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
+            <Lock className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Private Competition or Unavailable
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              This competition is private to the creator and authorized joined participants, or it may have been removed. Enter an invitation code to join.
+            </p>
+          </div>
+
+          <form onSubmit={handleRestrictedJoin} className="space-y-3 text-left">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                placeholder="Enter 4-digit invite code"
+                maxLength={8}
+                className="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#242424] text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              />
+              <Button
+                type="submit"
+                disabled={joiningRestricted || !joinCodeInput.trim()}
+                className="h-10 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold text-xs px-4"
+              >
+                {joiningRestricted ? 'Joining...' : 'Join'}
+              </Button>
+            </div>
+            {joinRestrictedError && (
+              <p className="text-xs text-rose-600 dark:text-rose-400">
+                {joinRestrictedError}
+              </p>
+            )}
+          </form>
+
+          <Button onClick={() => navigate('/arena')} variant="outline" className="gap-1.5 text-xs">
+            <ArrowLeft className="w-4 h-4" />
+            Back to Competition Arena
+          </Button>
+        </div>
       </div>
     );
   }
 
-  // Redirect bare /competitions/:id to /competitions/:id/overview cleanly
-  if (!section && !subView) {
+  // Redirect bare /competitions/:id or removed legacy sub-routes cleanly to /competitions/:id/overview
+  if (
+    (!section && !subView) ||
+    section === 'mini-challenge' ||
+    section === 'competition-ai' ||
+    section === 'audit-log'
+  ) {
     return <Navigate to={`/competitions/${arena.id}/overview`} replace />;
   }
 
@@ -409,6 +600,7 @@ export default function CompetitionDetailPage() {
   const isUserDisqualified = Boolean(
     userMember?.isDisqualified || userMember?.complianceStatus === 'DISQUALIFIED'
   );
+  const userEligibility = userMember ? evaluateParticipantEligibility(arena, userMember, trades) : null;
 
   const navigateToSection = (slug: CompetitionRouteSection) => {
     if (slug === 'performance') {
@@ -424,12 +616,40 @@ export default function CompetitionDetailPage() {
     setTimeout(() => setCopiedInvite(false), 2000);
   };
 
-  const handleEndCompetition = async () => {
+  const minDaysRule = resolveMinimumTradingDaysRule(arena);
+  const isJoinedParticipant = Boolean(
+    user?.uid &&
+      (arena.ownerId === user.uid ||
+        arena.members?.[user.uid]?.status === 'accepted' ||
+        (arena.memberIds || []).includes(user.uid))
+  );
+
+  const handleConfirmDeleteExecutedTrade = async () => {
+    if (!user?.uid || !deletingTradeTarget || isDeletingTrade) return;
+    setIsDeletingTrade(true);
     setActionError(null);
     try {
+      await deleteExecutedCompetitionTrade(arena.id, deletingTradeTarget.id);
+      setDeletingTradeTarget(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Unable to delete executed trade.');
+      throw err;
+    } finally {
+      setIsDeletingTrade(false);
+    }
+  };
+
+  const handleEndCompetition = async () => {
+    setActionError(null);
+    setIsEndingCompetition(true);
+    try {
       await endCompetition(arena.id, user?.uid || '');
+      setIsEndConfirmOpen(false);
     } catch (err: any) {
       setActionError(err.message || 'Failed to conclude competition.');
+      throw err;
+    } finally {
+      setIsEndingCompetition(false);
     }
   };
 
@@ -441,8 +661,170 @@ export default function CompetitionDetailPage() {
       navigate('/arena');
     } catch (err: any) {
       setActionError(err.message || 'Failed to delete competition.');
+      throw err;
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleSavePrizePool = async (prizePool: PrizePoolConfig) => {
+    if (!user) return;
+    await updateCompetitionPrizePool(arena.id, user.uid, prizePool, {
+      displayName: user.displayName || 'Host'
+    });
+  };
+
+  const handleUpdatePrizeFulfillment = async (status: PrizeFulfillmentStatus) => {
+    if (!user) return;
+    await updatePrizeFulfillmentStatus(arena.id, user.uid, status, {
+      displayName: user.displayName || 'Host'
+    });
+  };
+
+  const handleConfirmRemoveParticipant = async () => {
+    if (!user || !removingMember) return;
+    setIsMutatingMember(true);
+    setActionError(null);
+    try {
+      await removeCompetitionParticipant(
+        arena.id,
+        removingMember.userId,
+        user.uid,
+        user.displayName || 'Host'
+      );
+      setRemovingMember(null);
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to remove participant.');
+      throw err;
+    } finally {
+      setIsMutatingMember(false);
+    }
+  };
+
+  const handleConfirmDisqualifyParticipant = async () => {
+    if (!user || !disqualifyingMember) return;
+    setIsMutatingMember(true);
+    setActionError(null);
+    try {
+      await disqualifyCompetitionParticipant(
+        arena.id,
+        disqualifyingMember.userId,
+        user.uid,
+        user.displayName || 'Host',
+        'Host governance disqualification'
+      );
+      setDisqualifyingMember(null);
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to disqualify participant.');
+      throw err;
+    } finally {
+      setIsMutatingMember(false);
+    }
+  };
+
+  const handleDismissWinnerModal = () => {
+    setIsWinnerModalOpen(false);
+    if (user?.uid && celebrationWinnerEvent?.eventId && arena?.id) {
+      markWinnerCelebrationSeen(user.uid, celebrationWinnerEvent.eventId, arena.id).catch(() => {});
+    }
+  };
+
+  const handleConfirmVisibilityChange = async () => {
+    if (!user?.uid || !pendingVisibility) return;
+    setUpdatingVisibility(true);
+    setActionError(null);
+    try {
+      await updateCompetitionVisibility(arena.id, user.uid, pendingVisibility, {
+        displayName: user.displayName || 'Host',
+      });
+      setArenaDoc((prev) => (prev ? { ...prev, visibility: pendingVisibility } : prev));
+      setPendingVisibility(null);
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to update competition visibility.');
+    } finally {
+      setUpdatingVisibility(false);
+    }
+  };
+
+  const handleJoinPublicArena = async () => {
+    if (!user?.uid || joiningRestricted) return;
+    setJoiningRestricted(true);
+    setActionError(null);
+    try {
+      const joined = await joinCompetition(
+        user.uid,
+        arena.code,
+        {
+          profile: true,
+          performance: true,
+          tradeDetails: true,
+          research: true,
+          psychology: true,
+          screenshots: true,
+        },
+        {
+          fullName: user.displayName || 'Trader',
+          avatarUrl: user.photoURL || undefined,
+        }
+      );
+      setArenaDoc(joined);
+    } catch (err: any) {
+      setActionError(err?.message || 'Unable to join competition.');
+    } finally {
+      setJoiningRestricted(false);
+    }
+  };
+
+  const handleDismissDisqualificationModal = () => {
+    setIsDisqualificationModalOpen(false);
+    if (arena?.id && user?.uid && userMember) {
+      const breachKey =
+        userMember.breachEventId ||
+        `${userMember.disqualifiedRuleType || 'dq'}_${userMember.disqualifiedAt || 0}`;
+      try {
+        sessionStorage.setItem(`tv_dq_seen_${arena.id}_${user.uid}_${breachKey}`, '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  };
+
+  const handleOpenEditPoster = () => {
+    setPosterModalError(null);
+    setPosterUploadValue(
+      resolvedPosterUrl || arena.posterUrl
+        ? {
+            url: resolvedPosterUrl || arena.posterUrl || '',
+            storagePath: arena.posterStoragePath,
+            meta: arena.posterMeta,
+          }
+        : null
+    );
+    setIsEditPosterOpen(true);
+  };
+
+  const handleSavePoster = async () => {
+    if (!user?.uid || isPosterUploading || savingPoster) return;
+    setSavingPoster(true);
+    setPosterModalError(null);
+    try {
+      await updateCompetitionPoster(
+        arena.id,
+        user.uid,
+        posterUploadValue
+          ? {
+              posterUrl: posterUploadValue.url,
+              posterStoragePath: posterUploadValue.storagePath,
+              posterMeta: posterUploadValue.meta,
+            }
+          : null,
+        { displayName: user.displayName || 'Host' }
+      );
+      setIsEditPosterOpen(false);
+    } catch (err: any) {
+      setPosterModalError(err?.message || 'Unable to update competition poster.');
+    } finally {
+      setSavingPoster(false);
     }
   };
 
@@ -460,10 +842,6 @@ export default function CompetitionDetailPage() {
         return `${trades.length}`;
       case 'performance':
         return '10 Curves';
-      case 'mini-challenge':
-        return (arena.challenges || []).length > 0 ? `${(arena.challenges || []).length}` : undefined;
-      case 'audit-log':
-        return `${(arena.auditTrail || []).length}`;
       default:
         return undefined;
     }
@@ -474,10 +852,35 @@ export default function CompetitionDetailPage() {
   const traderA = rankedMembers.find((m) => m.userId === headAId) || rankedMembers[0];
   const traderB = rankedMembers.find((m) => m.userId === headBId) || rankedMembers[1];
 
+  const visibility = resolveCompetitionVisibility(arena);
+
   return (
     <div className="max-w-7xl mx-auto space-y-5">
-      {/* Compact Header with Back Arrow */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3">
+      {/* Compact Header with Optional Poster & Back Arrow */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+        {resolvedPosterUrl && !resolvedPosterUrl.startsWith('blob:') && !posterFailed && (
+          <div className="relative h-36 sm:h-48 w-full bg-slate-950 overflow-hidden border-b border-slate-200 dark:border-slate-800">
+            <img
+              src={resolvedPosterUrl}
+              alt={arena.name}
+              onError={() => setPosterFailed(true)}
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-slate-950/20" />
+            {isOwner && (
+              <button
+                type="button"
+                onClick={handleOpenEditPoster}
+                className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 hover:bg-black/80 text-white border border-white/20 text-xs font-semibold backdrop-blur-sm cursor-pointer transition-colors"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Edit Poster</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="p-4 sm:p-5 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <Button
@@ -509,15 +912,19 @@ export default function CompetitionDetailPage() {
                 }`}>
                   {isCompleted ? 'Completed' : 'Live Battle'}
                 </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  {visibility === 'public' ? <Globe className="w-3 h-3 text-sky-500" /> : <Lock className="w-3 h-3 text-amber-500" />}
+                  {visibility === 'public' ? 'Public' : 'Private'}
+                </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
                   {activeFeatureMeta.title}
                 </span>
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2.5 flex-wrap mt-0.5">
                 <span>{rankedMembers.length} Traders</span>
-                <span>•</span>
+                <span>·</span>
                 <span>{isCompleted ? 'Ended' : `${daysRemaining} days left`}</span>
-                <span>•</span>
+                <span>·</span>
                 <span>{formatCurrencyWithSymbol(baseCap, currency, 0)} Capital</span>
               </div>
             </div>
@@ -535,12 +942,39 @@ export default function CompetitionDetailPage() {
               {copiedInvite ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />}
             </button>
 
+            {isOwner && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenEditPoster}
+                  className="text-xs h-9 gap-1.5"
+                  title="Upload or change competition poster"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>{resolvedPosterUrl ? 'Edit Poster' : 'Add Poster'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingVisibility(visibility === 'public' ? 'private' : 'public')}
+                  className="text-xs h-9 gap-1.5"
+                  title="Change competition visibility"
+                >
+                  {visibility === 'public' ? <Globe className="w-3.5 h-3.5 text-sky-500" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
+                  <span>Make {visibility === 'public' ? 'Private' : 'Public'}</span>
+                </Button>
+              </>
+            )}
+
             <Button variant="outline" size="sm" onClick={() => setIsRulesModalOpen(true)} className="text-xs h-9 gap-1.5">
               <Scale className="w-3.5 h-3.5" /> Rules
             </Button>
 
             {isOwner && !isCompleted && (
-              <Button variant="outline" size="sm" onClick={handleEndCompetition} className="text-xs h-9">
+              <Button variant="outline" size="sm" onClick={() => setIsEndConfirmOpen(true)} className="text-xs h-9">
                 End Competition
               </Button>
             )}
@@ -556,7 +990,19 @@ export default function CompetitionDetailPage() {
               </Button>
             )}
 
-            {!isCompleted && (
+            {!isCompleted && !isJoinedParticipant && visibility === 'public' && (
+              <Button
+                size="sm"
+                onClick={handleJoinPublicArena}
+                disabled={joiningRestricted}
+                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{joiningRestricted ? 'Joining...' : 'Join Competition'}</span>
+              </Button>
+            )}
+
+            {!isCompleted && isJoinedParticipant && (
               <Button
                 size="sm"
                 onClick={() => setIsLogTradeOpen(true)}
@@ -564,7 +1010,7 @@ export default function CompetitionDetailPage() {
                 className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5"
               >
                 {isUserDisqualified ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>{isUserDisqualified ? 'Locked' : 'Log Trade'}</span>
+                <span>{isUserDisqualified ? 'Locked' : 'Add Trade'}</span>
               </Button>
             )}
           </div>
@@ -575,6 +1021,7 @@ export default function CompetitionDetailPage() {
             {actionError}
           </div>
         )}
+        </div>
       </div>
 
       {/* Main 2-Column Dedicated Workspace (Vertical Navigation — Zero Horizontal Scrolling Tabs) */}
@@ -618,9 +1065,111 @@ export default function CompetitionDetailPage() {
           {/* 1. OVERVIEW ROUTE */}
           {activeSection === 'overview' && (
             <div className="space-y-5">
-              {/* Winner & Rule Violation Spotlights */}
-              <WinnerSpotlightCard arena={arena} rankedMembers={rankedMembers} trades={trades} />
-              <ViolationSpotlightCard arena={arena} members={rankedMembers} isHost={Boolean(isOwner)} />
+              {/* Prize Pool Banner + Verified Winner / Leader Spotlight */}
+              <PrizePoolCard
+                variant="banner"
+                arena={arena}
+                isHost={Boolean(isOwner)}
+                onEdit={() => setIsEditPrizePoolOpen(true)}
+                onUpdateFulfillment={handleUpdatePrizeFulfillment}
+              />
+
+              <WinnerSpotlightCard
+                arena={arena}
+                rankedMembers={rankedMembers}
+                trades={trades}
+              />
+
+              {/* Profit Target Achieved — Eligibility Pending Banner */}
+              {userEligibility &&
+                userEligibility.hasHitProfitTarget &&
+                !userEligibility.isEligibleForWin &&
+                !isUserDisqualified && (
+                  <div className="rounded-2xl border border-amber-300/60 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-950/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <div>
+                        <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                          Profit Target Achieved — Eligibility Pending
+                        </h3>
+                        <p className="text-xs text-amber-800 dark:text-amber-300/90 mt-0.5">
+                          You have reached the profit target, but winner qualification remains pending until all mandatory rules are completed
+                          {userEligibility.tradingDays.isEnabled && !userEligibility.tradingDays.isMet
+                            ? ` (${userEligibility.tradingDays.remainingTradingDays} more trading day${userEligibility.tradingDays.remainingTradingDays === 1 ? '' : 's'} needed)`
+                            : ''}
+                          {!userEligibility.meetsMinTrades
+                            ? ` (${Math.max(0, (arena.minTrades ?? 3) - userEligibility.tradeCount)} more trade${(arena.minTrades ?? 3) - userEligibility.tradeCount === 1 ? '' : 's'} needed)`
+                            : ''}.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigateToSection('leaderboard')}
+                      className="text-xs border-amber-400/60 text-amber-900 dark:text-amber-200 shrink-0"
+                    >
+                      View Standings
+                    </Button>
+                  </div>
+                )}
+
+              {/* Disqualified Participant Alert Strip */}
+              {isUserDisqualified && userMember && (
+                <div className="rounded-2xl border border-rose-300/70 dark:border-rose-500/45 bg-rose-50 dark:bg-rose-950/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
+                        {userMember.disqualifiedRuleType === 'MAX_DAILY_LOSS' ||
+                        userMember.resultStatus === 'daily_loss_breached'
+                          ? 'YOU ARE OUT OF THIS COMPETITION — Daily Loss Limit Breached'
+                          : 'MAXIMUM LOSS LIMIT REACHED — Account Disqualified'}
+                      </h3>
+                      <p className="text-xs text-rose-800 dark:text-rose-300/90 mt-0.5">
+                        {userMember.disqualificationReason ||
+                          'Your competition trading access has been locked due to a risk limit breach.'}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsDisqualificationModalOpen(true)}
+                    className="text-xs border-rose-400/60 text-rose-800 dark:text-rose-200 shrink-0"
+                  >
+                    View Breach Details
+                  </Button>
+                </div>
+              )}
+
+              {/* Four-Tab Redesigned Competition Overview Analytics Workspace */}
+              <CompetitionOverviewTabs
+                arena={arena}
+                trades={trades}
+                members={rankedMembers}
+                currentUserId={user?.uid}
+                isHost={Boolean(isOwner)}
+                onViewTrade={(t) => setSelectedTradeForDetail(t)}
+                onEditTrade={(t) => setEditingTrade(t)}
+                onDeleteTrade={(t) => setDeletingTradeTarget(t)}
+              />
+
+              <ViolationSpotlightCard
+                arena={arena}
+                members={rankedMembers}
+                isHost={Boolean(isOwner)}
+              />
+
+              <MinimumTradingDaysPanel
+                arena={arena}
+                trades={trades}
+                members={rankedMembers}
+                currentUserId={user?.uid}
+                isHost={Boolean(isOwner)}
+              />
 
               {/* Capital & Winning Rules Summary */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
@@ -698,88 +1247,16 @@ export default function CompetitionDetailPage() {
 
           {/* 2. LEADERBOARD ROUTE */}
           {activeSection === 'leaderboard' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Leaderboard & Rankings
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Requires minimum {arena.minTrades || 3} trades for podium qualification
-                  </p>
-                </div>
-                <select
-                  value={rankBy}
-                  onChange={(e) => setRankBy(e.target.value)}
-                  className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
-                >
-                  {RANK_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>Rank by: {opt.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase font-semibold">
-                      <th className="pb-3 pr-3">Rank</th>
-                      <th className="pb-3 pr-4">Trader</th>
-                      <th className="pb-3 pr-4 text-right">Return %</th>
-                      <th className="pb-3 pr-4 text-right">Total R</th>
-                      <th className="pb-3 pr-4 text-right">P&L</th>
-                      <th className="pb-3 pr-4 text-right">Win Rate</th>
-                      <th className="pb-3 pr-4 text-right">Trades</th>
-                      <th className="pb-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {rankedMembers.map((m, idx) => {
-                      const s = m.stats;
-                      const pnl = s?.netPnl || 0;
-                      const retPct = baseCap > 0 ? (pnl / baseCap) * 100 : 0;
-                      return (
-                        <tr
-                          key={m.userId}
-                          onClick={() => setSelectedMemberForDetail(m)}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
-                        >
-                          <td className="py-3.5 pr-3 font-bold">#{idx + 1}</td>
-                          <td className="py-3.5 pr-4 font-bold text-slate-900 dark:text-slate-100">
-                            {m.displayName || 'Trader'} {m.userId === user?.uid && '(You)'}
-                          </td>
-                          <td className={`py-3.5 pr-4 text-right font-mono font-bold ${retPct >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                            {retPct >= 0 ? `+${retPct.toFixed(2)}%` : `${retPct.toFixed(2)}%`}
-                          </td>
-                          <td className="py-3.5 pr-4 text-right font-bold">{s?.totalR || 0}R</td>
-                          <td className="py-3.5 pr-4 text-right font-mono">{formatCurrencyWithSymbol(pnl, currency)}</td>
-                          <td className="py-3.5 pr-4 text-right">{s?.winRate || 0}%</td>
-                          <td className="py-3.5 pr-4 text-right">{s?.tradeCount || 0}</td>
-                          <td className="py-3.5 text-right">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              m.isDisqualified
-                                ? 'bg-rose-100 text-rose-700'
-                                : (s?.tradeCount || 0) >= (arena.minTrades || 3)
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-amber-100 text-amber-700'
-                            }`}>
-                              {m.isDisqualified ? 'Disqualified' : (s?.tradeCount || 0) >= (arena.minTrades || 3) ? 'Qualified' : 'In Progress'}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {rankedMembers.length === 0 && (
-                      <tr>
-                        <td colSpan={8} className="py-8 text-center text-slate-400">
-                          No participants registered yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <CompetitionLeaderboardView
+              arena={arena}
+              members={rankedMembers}
+              trades={trades}
+              currentUserId={user?.uid}
+              isHost={Boolean(isOwner)}
+              onEditPrizePool={() => setIsEditPrizePoolOpen(true)}
+              onUpdatePrizeFulfillment={handleUpdatePrizeFulfillment}
+              onInspectTrader={(m) => setSelectedMemberForDetail(m)}
+            />
           )}
 
           {/* 3. RULES ROUTE */}
@@ -795,34 +1272,76 @@ export default function CompetitionDetailPage() {
                 <p className="text-xs text-slate-500">Select a trader card to inspect detailed competition analytics.</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {rankedMembers.map((member, idx) => (
-                  <div
-                    key={member.userId}
-                    onClick={() => setSelectedMemberForDetail(member)}
-                    className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] cursor-pointer transition-all space-y-3"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                        {member.displayName || 'Trader'}
+                {rankedMembers.map((member, idx) => {
+                  const elig = evaluateParticipantEligibility(arena, member, trades);
+                  const canHostManage = Boolean(isOwner && member.userId !== arena.ownerId);
+                  return (
+                    <div
+                      key={member.userId}
+                      onClick={() => setSelectedMemberForDetail(member)}
+                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] cursor-pointer transition-all space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+                            {member.displayName || 'Trader'}
+                            {member.userId === arena.ownerId && (
+                              <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">HOST</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {elig.eligibilityStatus}
+                            {minDaysRule.enabled && ` • ${elig.tradingDays.completedTradingDays}/${minDaysRule.requiredDays} days`}
+                          </div>
+                        </div>
+                        <span className="text-xs font-bold text-[var(--accent)] shrink-0">Rank #{idx + 1}</span>
                       </div>
-                      <span className="text-xs font-bold text-[var(--accent)]">Rank #{idx + 1}</span>
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Total R</span>
+                          <strong>{member.stats?.totalR || 0}R</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Win Rate</span>
+                          <strong>{member.stats?.winRate || 0}%</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Trades</span>
+                          <strong>{member.stats?.tradeCount || 0}</strong>
+                        </div>
+                      </div>
+                      {canHostManage && (
+                        <div
+                          className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {!member.isDisqualified && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setDisqualifyingMember(member)}
+                              className="h-7 px-2.5 text-[11px] text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/60 hover:bg-amber-50 dark:hover:bg-amber-950/30 gap-1"
+                            >
+                              <Ban className="w-3 h-3" />
+                              Disqualify
+                            </Button>
+                          )}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setRemovingMember(member)}
+                            className="h-7 px-2.5 text-[11px] text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 gap-1"
+                          >
+                            <UserX className="w-3 h-3" />
+                            Remove
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl">
-                      <div>
-                        <span className="text-[10px] text-slate-400 block">Total R</span>
-                        <strong>{member.stats?.totalR || 0}R</strong>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-400 block">Win Rate</span>
-                        <strong>{member.stats?.winRate || 0}%</strong>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-400 block">Trades</span>
-                        <strong>{member.stats?.tradeCount || 0}</strong>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -886,51 +1405,144 @@ export default function CompetitionDetailPage() {
               </div>
 
               <div className="space-y-2.5">
-                {filteredTrades.map((trade) => (
-                  <div
-                    key={trade.id}
-                    onClick={() => setSelectedTradeForDetail(trade)}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] flex flex-wrap items-center justify-between gap-3 cursor-pointer text-xs"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="font-bold text-slate-900 dark:text-slate-100">
-                        {trade.userDisplayName || 'Trader'} • {trade.market} ({trade.direction})
+                {filteredTrades.map((trade) => {
+                  const isOwnTrade = Boolean(user && trade.userId === user.uid);
+                  const isMT5 = Boolean(
+                    trade.tradeSource === 'competition_mt5' ||
+                    trade.tradeSource === 'mt5' ||
+                    trade.tradingAccountId ||
+                    trade.mt5AccountId
+                  );
+                  const canEditRow = isOwnTrade && !isCompleted && !isUserDisqualified;
+                  const canDeleteRow = isOwnTrade && !isCompleted && !isUserDisqualified && !isMT5;
+                  const menuOpen = openTradeMenuId === trade.id;
+
+                  return (
+                    <div
+                      key={trade.id}
+                      onClick={() => setSelectedTradeForDetail(trade)}
+                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer text-xs relative"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {trade.userDisplayName || 'Trader'} • {trade.market} ({trade.direction})
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {format(new Date(trade.date || trade.createdAt), 'MMM d, yyyy')} {trade.time || ''} • {trade.session || 'Session'}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        {format(new Date(trade.date || trade.createdAt), 'MMM d, yyyy')} {trade.time || ''} • {trade.session || 'Session'}
+
+                      <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className={`font-bold tabular-nums ${(trade.rMultiple || 0) >= 0 ? 'text-[#2FC8AE]' : 'text-[#F05252]'}`}>
+                            {(trade.rMultiple || 0) >= 0 ? `+${trade.rMultiple}R` : `${trade.rMultiple}R`}
+                          </span>
+                          {trade.pnl !== undefined && (
+                            <span className={`font-mono font-semibold tabular-nums ${trade.pnl >= 0 ? 'text-[#2FC8AE]' : 'text-[#F05252]'}`}>
+                              {formatCurrencyWithSymbol(trade.pnl, currency)}
+                            </span>
+                          )}
+                          {trade.hasViolation ? (
+                            <span className="text-[#F05252] font-bold flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5" /> Breach
+                            </span>
+                          ) : (
+                            <span className="text-[#2FC8AE] font-semibold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Verified
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Responsive Desktop & Mobile Action Menu */}
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTradeForDetail(trade)}
+                            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>View Trade</span>
+                          </button>
+
+                          {canEditRow && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingTrade(trade)}
+                              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--accent-border)] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-semibold"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit Tradebook</span>
+                            </button>
+                          )}
+
+                          {canDeleteRow && (
+                            <button
+                              type="button"
+                              onClick={() => setDeletingTradeTarget(trade)}
+                              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-semibold"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Delete Executed Trade</span>
+                            </button>
+                          )}
+
+                          {/* Mobile Compact Menu Button (Zero horizontal overflow) */}
+                          <div className="sm:hidden relative">
+                            <button
+                              type="button"
+                              aria-label="Trade actions"
+                              onClick={() => setOpenTradeMenuId(menuOpen ? null : trade.id)}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                            {menuOpen && (
+                              <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl z-30 py-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenTradeMenuId(null);
+                                    setSelectedTradeForDetail(trade);
+                                  }}
+                                  className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  View Trade
+                                </button>
+                                {canEditRow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenTradeMenuId(null);
+                                      setEditingTrade(trade);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-xs font-semibold text-[var(--accent)] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    Edit Tradebook
+                                  </button>
+                                )}
+                                {canDeleteRow && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenTradeMenuId(null);
+                                      setDeletingTradeTarget(trade);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    Delete Executed Trade
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className={`font-bold ${(trade.rMultiple || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {(trade.rMultiple || 0) >= 0 ? `+${trade.rMultiple}R` : `${trade.rMultiple}R`}
-                      </span>
-                      {trade.pnl !== undefined && (
-                        <span className="font-mono font-semibold">{formatCurrencyWithSymbol(trade.pnl, currency)}</span>
-                      )}
-                      {trade.hasViolation ? (
-                        <span className="text-rose-600 font-bold flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> Breach
-                        </span>
-                      ) : (
-                        <span className="text-emerald-600 font-semibold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verified
-                        </span>
-                      )}
-                      {user && trade.userId === user.uid && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingTrade(trade);
-                          }}
-                          className="px-2 py-1 rounded border border-[var(--accent-border)] text-[var(--accent)] font-semibold"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {filteredTrades.length === 0 && (
                   <div className="py-10 text-center text-xs text-slate-400">
                     No verified competition trades logged yet.
@@ -1016,92 +1628,6 @@ export default function CompetitionDetailPage() {
             </div>
           )}
 
-          {/* 8. MINI CHALLENGE ROUTE */}
-          {activeSection === 'mini-challenge' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Mini Challenges
-                  </h2>
-                  <p className="text-xs text-slate-500">Focused discipline & return sprints inside {arena.name}</p>
-                </div>
-                {!isCompleted && (
-                  <Button
-                    size="sm"
-                    onClick={() => setIsChallengeModalOpen(true)}
-                    className="bg-amber-600 hover:bg-amber-700 text-white text-xs gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Launch Challenge
-                  </Button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {(arena.challenges || []).map((ch) => (
-                  <div key={ch.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">{ch.title}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                        {ch.expiresAt && ch.expiresAt < Date.now() ? 'Ended' : 'Active'}
-                      </span>
-                    </div>
-                    <p>Metric: <strong>{ch.metric}</strong> • Min Trades: <strong>{ch.minTrades}</strong></p>
-                  </div>
-                ))}
-                {(!arena.challenges || arena.challenges.length === 0) && (
-                  <div className="col-span-full py-10 text-center text-xs text-slate-400">
-                    No mini-challenges created yet.
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 9. COMPETITION AI ROUTE */}
-          {activeSection === 'competition-ai' && (
-            <CompetitionAiAnalyst
-              arena={arena}
-              trades={trades}
-              currentUserId={user?.uid || ''}
-              onFilterEvidence={(criteria) => {
-                if (criteria.traderId) setFilterTraderId(criteria.traderId);
-                if (criteria.market) setFilterMarket(criteria.market);
-                if (criteria.session) setFilterSession(criteria.session);
-                navigateToSection('tradebook');
-              }}
-            />
-          )}
-
-          {/* 10. AUDIT LOG ROUTE */}
-          {activeSection === 'audit-log' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                  Fair-Play Audit Log
-                </h2>
-                <p className="text-xs text-slate-500">Chronological trail of competition creation, rule edits, trades & compliance checks.</p>
-              </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                {(arena.auditTrail || []).map((log) => (
-                  <div key={log.id} className="py-3 flex items-start gap-3">
-                    <Shield className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">{log.action}</span>
-                        <span className="text-[10px] text-slate-400">{format(new Date(log.timestamp), 'MMM d, yyyy HH:mm')}</span>
-                      </div>
-                      <p className="text-slate-600 dark:text-slate-400 mt-0.5 break-words">{log.details}</p>
-                      <span className="text-[10px] text-slate-400">By {log.userName}</span>
-                    </div>
-                  </div>
-                ))}
-                {(!arena.auditTrail || arena.auditTrail.length === 0) && (
-                  <div className="py-8 text-center text-slate-400">No audit trail events recorded yet.</div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -1116,12 +1642,6 @@ export default function CompetitionDetailPage() {
         arena={arena}
         isOpen={isRulesModalOpen}
         onClose={() => setIsRulesModalOpen(false)}
-      />
-      <MiniChallengeModal
-        arena={arena}
-        isOpen={isChallengeModalOpen}
-        onClose={() => setIsChallengeModalOpen(false)}
-        onChallengeCreated={() => {}}
       />
       <CompareTradersModal
         arena={arena}
@@ -1151,6 +1671,7 @@ export default function CompetitionDetailPage() {
           isOpen={Boolean(editingTrade)}
           onClose={() => setEditingTrade(null)}
           onTradeUpdated={() => setEditingTrade(null)}
+          onTradeDeleted={() => setEditingTrade(null)}
         />
       )}
       <TraderDetailModal
@@ -1193,29 +1714,296 @@ export default function CompetitionDetailPage() {
         availableMarkets={arena.allowedMarkets || []}
       />
 
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-rose-200 dark:border-rose-900/40 p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Delete Competition</h3>
-            <p className="text-xs text-slate-500">
-              Permanently remove <strong>{arena.name}</strong> and its tradebook? This cannot be undone.
-            </p>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setIsDeleteModalOpen(false)} disabled={isDeleting}>
+      {/* Host Edit Prize Pool Modal */}
+      <EditPrizePoolModal
+        isOpen={isEditPrizePoolOpen}
+        arena={arena}
+        onClose={() => setIsEditPrizePoolOpen(false)}
+        onSave={handleSavePrizePool}
+      />
+
+      {/* Host Edit Poster Modal */}
+      {isEditPosterOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-poster-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#17191D] p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 id="edit-poster-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Competition Poster Banner
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Stored securely in Firebase Storage with validated image MIME bytes.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isPosterUploading && !savingPoster && setIsEditPosterOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="Close poster modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <CompetitionImageUploader
+              competitionId={arena.id}
+              kind="poster"
+              userId={user?.uid}
+              label="Poster Image"
+              helperText="JPG, JPEG, PNG, or WebP up to 5 MB. Stored separately from any prize image."
+              value={posterUploadValue}
+              onChange={setPosterUploadValue}
+              onPendingUploadChange={setIsPosterUploading}
+              aspect="banner"
+              imageVersion={arena.posterImageVersion || 1}
+            />
+
+            {posterModalError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+                {posterModalError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPosterUploading || savingPoster}
+                onClick={() => setIsEditPosterOpen(false)}
+              >
                 Cancel
               </Button>
               <Button
+                type="button"
                 size="sm"
-                onClick={handleConfirmDelete}
-                disabled={isDeleting}
-                className="bg-rose-600 hover:bg-rose-700 text-white"
+                disabled={isPosterUploading || savingPoster}
+                onClick={handleSavePoster}
+                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold"
               >
-                {isDeleting ? 'Deleting...' : 'Delete Competition'}
+                {savingPoster ? 'Saving...' : isPosterUploading ? 'Uploading...' : 'Save Poster'}
               </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Disqualification / Risk Limit Breach Modal */}
+      {isDisqualificationModalOpen && userMember && isUserDisqualified && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="dq-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-[#14151A] text-slate-900 dark:text-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-500/20 border border-rose-200 dark:border-rose-400/40 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black uppercase tracking-wider text-white mb-1">
+                    {userMember.resultStatus || 'disqualified'}
+                  </span>
+                  <h3 id="dq-modal-title" className="text-lg font-black text-slate-900 dark:text-white">
+                    {userMember.disqualifiedRuleType === 'MAX_DAILY_LOSS' ||
+                    userMember.resultStatus === 'daily_loss_breached'
+                      ? 'YOU ARE OUT OF THIS COMPETITION'
+                      : 'MAXIMUM LOSS LIMIT REACHED'}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleDismissDisqualificationModal}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white cursor-pointer"
+                aria-label="Close disqualification dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-rose-800 dark:text-rose-100/90 leading-relaxed">
+              {userMember.disqualifiedRuleType === 'MAX_DAILY_LOSS' ||
+              userMember.resultStatus === 'daily_loss_breached'
+                ? 'You have reached the configured Daily Loss Limit. Your competition trading access has been disabled.'
+                : "You have breached the competition's maximum drawdown rule. You are no longer eligible to continue trading in this competition."}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl bg-rose-50/70 dark:bg-black/45 border border-rose-200/80 dark:border-white/10 p-3.5 text-xs tabular-nums">
+              <div>
+                <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Rule Violated</span>
+                <span className="font-bold text-rose-700 dark:text-rose-300">
+                  {userMember.disqualifiedRuleName || 'Capital Risk Limit'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Breach Timestamp</span>
+                <span className="font-mono text-slate-800 dark:text-slate-200">
+                  {userMember.disqualifiedAt
+                    ? format(new Date(userMember.disqualifiedAt), 'MMM d, yyyy HH:mm')
+                    : 'Recorded'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Actual Loss</span>
+                <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                  {userMember.disqualifiedActualValue !== undefined
+                    ? formatCurrencyWithSymbol(Number(userMember.disqualifiedActualValue), currency)
+                    : 'Breached'}
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Configured Limit</span>
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                  {userMember.disqualifiedLimitValue !== undefined
+                    ? formatCurrencyWithSymbol(Number(userMember.disqualifiedLimitValue), currency)
+                    : '—'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  handleDismissDisqualificationModal();
+                  navigateToSection('rules');
+                }}
+                className="border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                View Competition Rules
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  handleDismissDisqualificationModal();
+                  navigateToSection('leaderboard');
+                }}
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold"
+              >
+                View Leaderboard
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Verified Final Winner Celebration Modal */}
+      <WinnerCelebrationModal
+        isOpen={isWinnerModalOpen}
+        winnerEvent={celebrationWinnerEvent}
+        onClose={handleDismissWinnerModal}
+      />
+
+      {/* Confirmation Dialogs */}
+      <ConfirmDialog
+        isOpen={isEndConfirmOpen}
+        onClose={() => setIsEndConfirmOpen(false)}
+        onConfirm={handleEndCompetition}
+        title="End this competition?"
+        description={`Concluding "${arena.name}" will finalize standings, evaluate Minimum Trading Days & winning criteria, and declare the official winner if eligible.`}
+        confirmLabel="End Competition"
+        variant="warning"
+        isLoading={isEndingCompetition}
+        details={[
+          { label: 'Competition', value: arena.name },
+          { label: 'Participants', value: `${rankedMembers.length}` },
+          { label: 'Winning Criteria', value: arena.winningCriteria || 'Profit Target' },
+          ...(minDaysRule.enabled
+            ? [{ label: 'Min Trading Days', value: `${minDaysRule.requiredDays} unique day(s)` }]
+            : [])
+        ]}
+      />
+
+      <ConfirmDialog
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={handleConfirmDelete}
+        title="Delete this competition?"
+        description={`Permanently remove "${arena.name}" and its competition tradebook? This action cannot be undone.`}
+        confirmLabel="Delete Competition"
+        variant="danger"
+        isLoading={isDeleting}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(removingMember)}
+        onClose={() => setRemovingMember(null)}
+        onConfirm={handleConfirmRemoveParticipant}
+        title="Remove this participant?"
+        description={
+          removingMember
+            ? `Remove ${removingMember.displayName || 'this trader'} from "${arena.name}"? They will lose access to submit trades in this competition.`
+            : ''
+        }
+        confirmLabel="Remove Participant"
+        variant="danger"
+        isLoading={isMutatingMember}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(disqualifyingMember)}
+        onClose={() => setDisqualifyingMember(null)}
+        onConfirm={handleConfirmDisqualifyParticipant}
+        title="Disqualify this participant?"
+        description={
+          disqualifyingMember
+            ? `Disqualify ${disqualifyingMember.displayName || 'this trader'}? Their trading privileges will be locked and they will be ineligible to win.`
+            : ''
+        }
+        confirmLabel="Disqualify Participant"
+        variant="danger"
+        isLoading={isMutatingMember}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingVisibility)}
+        onClose={() => setPendingVisibility(null)}
+        onConfirm={handleConfirmVisibilityChange}
+        title={pendingVisibility === 'public' ? 'Make competition Public?' : 'Make competition Private?'}
+        description={
+          pendingVisibility === 'public'
+            ? `"${arena.name}" will become visible to all TradeVault users in the Competition Arena directory, and anyone can join directly.`
+            : `"${arena.name}" will become private and hidden from non-participants. New traders will need the invitation code (${arena.code}) to join.`
+        }
+        confirmLabel={pendingVisibility === 'public' ? 'Make Public' : 'Make Private'}
+        variant={pendingVisibility === 'public' ? 'default' : 'warning'}
+        isLoading={updatingVisibility}
+      />
+      <ConfirmDialog
+        isOpen={Boolean(deletingTradeTarget)}
+        onClose={() => {
+          if (!isDeletingTrade) setDeletingTradeTarget(null);
+        }}
+        onConfirm={handleConfirmDeleteExecutedTrade}
+        title="Delete Executed Trade?"
+        description="Are you sure you want to delete this executed trade from the competition? Your competition performance, leaderboard, drawdown, and trading-day statistics will be recalculated."
+        confirmLabel="Delete Trade"
+        variant="danger"
+        isLoading={isDeletingTrade}
+        details={
+          deletingTradeTarget
+            ? [
+                { label: 'Market', value: `${deletingTradeTarget.market} (${deletingTradeTarget.direction})` },
+                { label: 'Result', value: deletingTradeTarget.result || 'OPEN' },
+                {
+                  label: 'P&L',
+                  value: formatCurrencyWithSymbol(deletingTradeTarget.pnl || 0, currency),
+                },
+              ]
+            : undefined
+        }
+      />
     </div>
   );
 }

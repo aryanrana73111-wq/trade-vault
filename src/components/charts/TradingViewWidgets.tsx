@@ -152,15 +152,15 @@ export function TradingViewMarketSummary({
 
   return (
     <div
-      className={`relative w-full rounded-2xl bg-[#0b0f19] border border-white/[0.08] overflow-hidden min-h-[52px] ${className}`}
+      className={`relative w-full rounded-2xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-white/[0.08] overflow-hidden min-h-[52px] shadow-xs dark:shadow-none ${className}`}
       style={{ contain: 'paint' }}
       data-testid="tv-market-summary-container"
     >
       <div ref={containerRef} className="w-full h-full min-h-[52px]" />
 
       {isLoading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#0b0f19]/80 backdrop-blur-xs z-10">
-          <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-400">
+        <div className="absolute inset-0 flex items-center justify-center bg-white/85 dark:bg-[#0b0f19]/80 backdrop-blur-xs z-10">
+          <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
             <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
             <span>Loading Market Summary...</span>
           </div>
@@ -168,15 +168,15 @@ export function TradingViewMarketSummary({
       )}
 
       {loadError && !isLoading && (
-        <div className="absolute inset-0 flex items-center justify-between px-4 py-3 bg-[#0b0f19] text-xs z-10">
-          <div className="flex items-center gap-2 text-amber-400">
+        <div className="absolute inset-0 flex items-center justify-between px-4 py-3 bg-white dark:bg-[#0b0f19] text-xs z-10">
+          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span className="text-slate-300">Market Summary unavailable ({loadError})</span>
+            <span className="text-slate-700 dark:text-slate-300">Market Summary unavailable ({loadError})</span>
           </div>
           <button
             type="button"
             onClick={handleRetry}
-            className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold flex items-center gap-1.5 cursor-pointer text-xs transition"
+            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-bold flex items-center gap-1.5 cursor-pointer text-xs transition"
           >
             <RefreshCw className="w-3 h-3" />
             <span>Retry</span>
@@ -282,15 +282,15 @@ export function TradingViewMarketOverview({
 
   return (
     <div
-      className={`relative w-full rounded-2xl bg-[#0b0f19] border border-white/[0.08] overflow-hidden min-h-[500px] flex flex-col ${className}`}
+      className={`relative w-full rounded-2xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-white/[0.08] overflow-hidden min-h-[500px] flex flex-col shadow-xs dark:shadow-none ${className}`}
       style={{ contain: 'paint' }}
       data-testid="tv-market-overview-container"
     >
-      <div className="px-5 py-3.5 border-b border-white/[0.06] bg-slate-900/60 flex items-center justify-between shrink-0">
+      <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <BarChart3 className="w-4 h-4 text-[var(--accent)]" />
-          <h3 className="font-bold text-sm text-white tracking-wide">Market Overview</h3>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">• Indices, Tech Stocks & Crypto</span>
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white tracking-wide">Market Overview</h3>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">• Indices, Tech Stocks & Crypto</span>
         </div>
         <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] font-semibold">
           Official Feed
@@ -300,21 +300,21 @@ export function TradingViewMarketOverview({
       <div ref={containerRef} className="w-full flex-1 min-h-[460px]" />
 
       {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f19]/85 backdrop-blur-xs z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 dark:bg-[#0b0f19]/85 backdrop-blur-xs z-10">
           <div className="w-8 h-8 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin mb-3" />
-          <span className="text-xs font-semibold text-slate-300">Loading Market Overview...</span>
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Loading Market Overview...</span>
         </div>
       )}
 
       {loadError && !isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#0b0f19] z-10">
-          <AlertTriangle className="w-10 h-10 text-amber-400 mb-2.5" />
-          <h4 className="text-sm font-bold text-white mb-1">Market Overview Unavailable</h4>
-          <p className="text-xs text-slate-400 max-w-sm mb-4">{loadError}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-[#0b0f19] z-10">
+          <AlertTriangle className="w-10 h-10 text-amber-500 dark:text-amber-400 mb-2.5" />
+          <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Market Overview Unavailable</h4>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-4">{loadError}</p>
           <button
             type="button"
             onClick={handleRetry}
-            className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-lg"
+            className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry Connection</span>
@@ -445,17 +445,17 @@ export function TradingViewMarketData({
 
   return (
     <div
-      className={`relative w-full rounded-2xl bg-[#0b0f19] border border-white/[0.08] overflow-hidden min-h-[520px] flex flex-col ${className}`}
+      className={`relative w-full rounded-2xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-white/[0.08] overflow-hidden min-h-[520px] flex flex-col shadow-xs dark:shadow-none ${className}`}
       style={{ contain: 'paint' }}
       data-testid="tv-market-data-container"
     >
-      <div className="px-5 py-3.5 border-b border-white/[0.06] bg-slate-900/60 flex items-center justify-between shrink-0">
+      <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <Layers className="w-4 h-4 text-emerald-400" />
-          <h3 className="font-bold text-sm text-white tracking-wide">Cross-Asset Market Data</h3>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">• Indices, Futures, Bonds & Forex</span>
+          <Layers className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white tracking-wide">Cross-Asset Market Data</h3>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">• Indices, Futures, Bonds & Forex</span>
         </div>
-        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold">
           Multi-Asset Table
         </span>
       </div>
@@ -463,21 +463,21 @@ export function TradingViewMarketData({
       <div ref={containerRef} className="w-full flex-1 min-h-[480px] overflow-x-auto" />
 
       {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f19]/85 backdrop-blur-xs z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 dark:bg-[#0b0f19]/85 backdrop-blur-xs z-10">
           <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3" />
-          <span className="text-xs font-semibold text-slate-300">Loading Cross-Asset Market Data...</span>
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Loading Cross-Asset Market Data...</span>
         </div>
       )}
 
       {loadError && !isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#0b0f19] z-10">
-          <AlertTriangle className="w-10 h-10 text-amber-400 mb-2.5" />
-          <h4 className="text-sm font-bold text-white mb-1">Market Data Table Unavailable</h4>
-          <p className="text-xs text-slate-400 max-w-sm mb-4">{loadError}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-[#0b0f19] z-10">
+          <AlertTriangle className="w-10 h-10 text-amber-500 dark:text-amber-400 mb-2.5" />
+          <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">Market Data Table Unavailable</h4>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-4">{loadError}</p>
           <button
             type="button"
             onClick={handleRetry}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-lg"
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry Connection</span>
@@ -561,17 +561,17 @@ export function TradingViewWorldMarketSummary({
 
   return (
     <div
-      className={`relative w-full rounded-2xl bg-[#0b0f19] border border-white/[0.08] overflow-hidden min-h-[600px] flex flex-col ${className}`}
+      className={`relative w-full rounded-2xl bg-white dark:bg-[#0b0f19] border border-slate-200 dark:border-white/[0.08] overflow-hidden min-h-[600px] flex flex-col shadow-xs dark:shadow-none ${className}`}
       style={{ contain: 'paint' }}
       data-testid="tv-world-market-summary-container"
     >
-      <div className="px-5 py-3.5 border-b border-white/[0.06] bg-slate-900/60 flex items-center justify-between shrink-0">
+      <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
-          <Globe className="w-4 h-4 text-cyan-400" />
-          <h3 className="font-bold text-sm text-white tracking-wide">World Market Summary</h3>
-          <span className="text-[11px] text-slate-400 hidden sm:inline">• Global Equities, Currencies & Commodities Map</span>
+          <Globe className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white tracking-wide">World Market Summary</h3>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">• Global Equities, Currencies & Commodities Map</span>
         </div>
-        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-semibold">
+        <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20 font-semibold">
           Interactive World Map
         </span>
       </div>
@@ -579,21 +579,21 @@ export function TradingViewWorldMarketSummary({
       <div ref={containerRef} className="w-full flex-1 min-h-[550px]" />
 
       {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b0f19]/85 backdrop-blur-xs z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/85 dark:bg-[#0b0f19]/85 backdrop-blur-xs z-10">
           <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mb-3" />
-          <span className="text-xs font-semibold text-slate-300">Loading World Market Summary...</span>
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Loading World Market Summary...</span>
         </div>
       )}
 
       {loadError && !isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-[#0b0f19] z-10">
-          <AlertTriangle className="w-10 h-10 text-amber-400 mb-2.5" />
-          <h4 className="text-sm font-bold text-white mb-1">World Market Summary Unavailable</h4>
-          <p className="text-xs text-slate-400 max-w-sm mb-4">{loadError}</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-white dark:bg-[#0b0f19] z-10">
+          <AlertTriangle className="w-10 h-10 text-amber-500 dark:text-amber-400 mb-2.5" />
+          <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">World Market Summary Unavailable</h4>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mb-4">{loadError}</p>
           <button
             type="button"
             onClick={handleRetry}
-            className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-lg"
+            className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-sm"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Retry Connection</span>

@@ -14,8 +14,8 @@ import {
   Target, 
   BookOpenCheck,
   Settings,
-  ChevronLeft,
-  ChevronRight,
+  Pin,
+  PinOff,
   ChevronDown,
   Plus,
   Zap,
@@ -44,12 +44,14 @@ import { UnsavedChangesModal } from '@/components/navigation/UnsavedChangesModal
 import { MobileSlideOutDrawer } from '@/components/navigation/MobileSlideOutDrawer';
 import { useSmartNavigation, ROUTE_TITLE_MAP } from '@/contexts/NavigationHistoryContext';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { useNotifications } from '@/contexts/NotificationContext';
 
 // Desktop Sidebar Navigation Items
 const navItems = [
   { icon: LayoutGrid, label: 'All Features', path: '/features' },
   { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
   { icon: CandlestickChart, label: 'Charts', path: '/charts' },
+  { icon: Sparkles, label: 'Investment Center', path: '/investment' },
   { icon: Cpu, label: 'Command Center', path: '/command-center' },
   { icon: Swords, label: 'Competition Arena', path: '/arena' },
   { icon: Newspaper, label: 'News Intelligence', path: '/news' },
@@ -66,16 +68,16 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile, activeDashboard, dashboards, setActiveDashboard, isAdmin } = useAuth();
+  const { unreadCount } = useNotifications();
   const { theme, setTheme } = useTheme();
   const isOwnerAdmin = isAdmin || user?.email?.toLowerCase() === 'aryanrana73111@gmail.com';
   const [showDashboardMenu, setShowDashboardMenu] = useState(false);
   
-  // Tablet/Desktop collapsible sidebar state (default to compact on tablet screens)
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
+  // Desktop sidebar pin preference (defaults unpinned so hover-expand works out of the box; transient hover is pure CSS)
+  const [isSidebarPinned, setIsSidebarPinned] = useState(() => {
     try {
-      const saved = localStorage.getItem('tradevault_sidebar_collapsed');
-      if (saved !== null) return saved === 'true';
-      return typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1024;
+      const saved = localStorage.getItem('tradevault_sidebar_pinned');
+      return saved === 'true';
     } catch {
       return false;
     }
@@ -147,11 +149,11 @@ export default function Layout() {
     };
   }, [isMobileDrawerOpen]);
 
-  const toggleSidebar = () => {
-    setIsSidebarCollapsed(prev => {
+  const toggleSidebarPin = () => {
+    setIsSidebarPinned(prev => {
       const next = !prev;
       try {
-        localStorage.setItem('tradevault_sidebar_collapsed', String(next));
+        localStorage.setItem('tradevault_sidebar_pinned', String(next));
       } catch {}
       return next;
     });
@@ -171,78 +173,59 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex h-screen h-[100dvh] min-h-[100dvh] bg-[#ffffff] dark:bg-[#212121] font-sans text-[#171717] dark:text-[#f5f5f5] overflow-hidden relative">
+    <div className="flex h-screen h-[100dvh] min-h-[100dvh] bg-[#F5F7FA] dark:bg-[#212121] font-sans text-[#172033] dark:text-[#f5f5f5] overflow-hidden relative">
       {/* Subtle ambient light refractions */}
-      <div className="fixed -top-10 -left-10 w-[500px] h-[500px] rounded-full bg-[var(--accent-soft)] opacity-45 blur-[140px] pointer-events-none z-0" />
-      <div className="fixed bottom-0 -left-10 w-[450px] h-[450px] rounded-full bg-[var(--accent-soft)] opacity-35 blur-[140px] pointer-events-none z-0" />
+      <div className="fixed -top-10 -left-10 w-[500px] h-[500px] rounded-full bg-[var(--accent-soft)] opacity-30 dark:opacity-45 blur-[140px] pointer-events-none z-0" />
+      <div className="fixed bottom-0 -left-10 w-[450px] h-[450px] rounded-full bg-[var(--accent-soft)] opacity-25 dark:opacity-35 blur-[140px] pointer-events-none z-0" />
 
-      {/* Desktop Sidebar (ChatGPT Surface Styling: #f7f7f8 in light, #171717 in dark) */}
-      <aside className={`hidden lg:flex ${isSidebarCollapsed ? 'w-20' : 'w-64'} flex-shrink-0 border-r border-[#e5e7eb] dark:border-[#333333] bg-[#f7f7f8] dark:bg-[#171717] flex-col z-20 transition-all duration-200`}>
-        <div 
-          className={`h-16 flex items-center ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'} border-b border-[#e5e7eb] dark:border-[#333333] bg-transparent`}
-        >
-          {!isSidebarCollapsed ? (
-            <>
-              <Link to="/home" className="flex items-center gap-2.5 text-[var(--accent)] font-bold text-lg tracking-tight overflow-hidden hover:opacity-90 transition-opacity">
-                <div className="w-8 h-8 bg-[var(--accent)] rounded-xl flex items-center justify-center shrink-0 shadow-sm shadow-[var(--accent-soft)]">
-                  <svg className="w-5 h-5 text-[var(--accent-foreground)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
-                </div>
-                <span className="tracking-tight font-bold text-[var(--accent)]">TradeVault</span>
-              </Link>
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/40 dark:hover:bg-white/[0.08] transition-all cursor-pointer group"
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
-              >
-                <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className="p-2 rounded-xl text-slate-400 hover:text-[var(--accent)] hover:bg-slate-200/40 dark:hover:bg-white/[0.08] transition-all cursor-pointer group"
-              title="Expand sidebar"
-              aria-label="Expand sidebar"
-            >
-              <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-          )}
+      {/* Desktop Auto-Hover Sidebar (68px resting -> 260px on hover/focus/pinned) */}
+      <aside
+        data-pinned={isSidebarPinned ? 'true' : 'false'}
+        className="app-sidebar hidden lg:flex flex-shrink-0 border-r border-[#D8DEE8] dark:border-[#333333] bg-[#FFFFFF] dark:bg-[#171717] flex-col z-20"
+      >
+        <div className="h-16 flex items-center justify-between px-4 border-b border-[#E7EBF2] dark:border-[#333333] bg-transparent">
+          <Link to="/home" className="flex items-center gap-3 text-[var(--accent)] font-bold text-lg tracking-tight overflow-hidden hover:opacity-90 transition-opacity min-w-0">
+            <div className="w-8 h-8 bg-[var(--accent)] rounded-xl flex items-center justify-center shrink-0 shadow-sm shadow-[var(--accent-soft)]">
+              <svg className="w-5 h-5 text-[var(--accent-foreground)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+            </div>
+            <span className="sidebar-label tracking-tight font-bold text-[var(--accent)]">TradeVault</span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebarPin}
+            className="sidebar-expanded-only p-1.5 rounded-lg text-slate-400 hover:text-[var(--accent)] hover:bg-slate-200/40 dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+            title={isSidebarPinned ? 'Unpin sidebar (auto-collapse on mouse leave)' : 'Pin sidebar open'}
+            aria-label={isSidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'}
+            aria-pressed={isSidebarPinned}
+          >
+            {isSidebarPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+          </button>
         </div>
 
         {/* Active Journal dropdown */}
-        <div 
-          className={`py-3 relative ${isSidebarCollapsed ? 'px-2' : 'px-4'} bg-transparent`}
-        >
-          <button 
+        <div className="py-3 px-2.5 relative bg-transparent">
+          <button
             onClick={() => setShowDashboardMenu(!showDashboardMenu)}
-            className={`w-full flex items-center ${isSidebarCollapsed ? 'justify-center p-2' : 'justify-between px-3 py-2'} bg-white/20 dark:bg-white/[0.06] backdrop-blur-md border border-slate-200/40 dark:border-white/[0.08] rounded-xl hover:border-[var(--accent-border)] hover:bg-white/30 dark:hover:bg-white/[0.12] transition-all group shadow-2xs`}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 bg-white/20 dark:bg-white/[0.06] backdrop-blur-md border border-slate-200/40 dark:border-white/[0.08] rounded-xl hover:border-[var(--accent-border)] hover:bg-white/30 dark:hover:bg-white/[0.12] transition-all group shadow-2xs cursor-pointer"
             title={activeDashboard?.name || 'Active Journal'}
           >
-            {isSidebarCollapsed ? (
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">
-                {(activeDashboard?.name || 'J').slice(0, 2)}
-              </span>
-            ) : (
-              <>
-                <div className="flex flex-col items-start text-left truncate">
-                  <span className="text-[10px] text-slate-400 font-semibold tracking-wider uppercase">Active Journal</span>
-                  <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[140px]">{activeDashboard?.name || 'Select Dashboard'}</span>
-                </div>
-                <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] transition-transform" />
-              </>
-            )}
+            <span className="sidebar-collapsed-only w-full text-center text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">
+              {(activeDashboard?.name || 'J').slice(0, 2)}
+            </span>
+            <div className="sidebar-expanded-only flex flex-col items-start text-left truncate min-w-0 flex-1">
+              <span className="sidebar-section-header text-[10px] text-slate-400 font-semibold tracking-wider uppercase">Active Journal</span>
+              <span className="sidebar-label text-sm font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[160px]">{activeDashboard?.name || 'Select Dashboard'}</span>
+            </div>
+            <ChevronDown className="sidebar-expanded-only w-4 h-4 text-slate-400 group-hover:text-[var(--accent)] transition-transform shrink-0" />
           </button>
-          
+
           {showDashboardMenu && (
-            <div className={`absolute top-full ${isSidebarCollapsed ? 'left-2 w-52' : 'left-4 right-4'} mt-1.5 glass-dropdown rounded-2xl shadow-xl py-1 z-50 overflow-hidden border border-slate-200/80 dark:border-white/[0.1]`}>
+            <div className="absolute top-full left-3 w-56 mt-1.5 glass-dropdown rounded-2xl shadow-xl py-1 z-50 overflow-hidden border border-slate-200/80 dark:border-white/[0.1]">
               <div className="max-h-48 overflow-y-auto py-1">
                 {dedupById(dashboards).map(d => (
-                  <button 
+                  <button
                     key={d.id}
                     onClick={() => handleDashboardSwitch(d)}
                     className={`w-full text-left px-4 py-2 text-sm transition-colors ${d.id === activeDashboard?.id ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'}`}
@@ -252,7 +235,7 @@ export default function Layout() {
                 ))}
               </div>
               <div className="border-t border-slate-200/60 dark:border-white/[0.08] mt-1 space-y-0.5">
-                <button 
+                <button
                   onClick={() => { setShowDashboardMenu(false); navigate('/settings?tab=accounts'); }}
                   className="w-full flex items-center justify-between px-4 py-2 text-sm text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors"
                 >
@@ -264,7 +247,7 @@ export default function Layout() {
                     Auto-Sync
                   </span>
                 </button>
-                <button 
+                <button
                   onClick={() => { setShowDashboardMenu(false); navigate('/settings?tab=dashboards'); }}
                   className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[var(--accent)] font-medium hover:bg-[var(--accent-soft)] transition-colors"
                 >
@@ -276,9 +259,7 @@ export default function Layout() {
         </div>
 
         {/* Navigation list */}
-        <nav 
-          className={`flex-1 ${isSidebarCollapsed ? 'px-2' : 'px-3'} pb-4 space-y-1 overflow-y-auto bg-transparent`}
-        >
+        <nav className="flex-1 px-2.5 pb-4 space-y-1 overflow-y-auto overflow-x-hidden bg-transparent">
           {navItems.map((item) => {
             const isItemActive = (item.path === '/' || item.path === '/dashboard')
               ? (location.pathname === '/' || location.pathname === '/dashboard')
@@ -292,9 +273,9 @@ export default function Layout() {
               <NavLink
                 key={item.path}
                 to={item.path}
-                title={isSidebarCollapsed ? item.label : undefined}
+                title={item.label}
                 className={() =>
-                  `flex items-center ${isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'} rounded-xl text-sm font-medium transition-all duration-150 ${
+                  `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                     isItemActive
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold border border-[var(--accent-border)] shadow-2xs backdrop-blur-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:bg-white/20 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
@@ -302,140 +283,140 @@ export default function Layout() {
                 }
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
-                {!isSidebarCollapsed && <span>{item.label}</span>}
+                <span className="sidebar-label">{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
         {/* Sidebar Footer */}
-        <div 
-          className={`p-3 border-t border-slate-200/30 dark:border-white/[0.08] space-y-1.5 bg-transparent`}
-        >
-          {isSidebarCollapsed ? (
-            <button
-              onClick={() => navigate('/settings?tab=profile')}
-              className="w-full flex justify-center p-1.5 rounded-xl hover:bg-slate-200/40 dark:hover:bg-white/[0.06] transition-colors"
-              title={profile?.fullName || 'Profile Settings'}
-            >
+        <div className="p-2.5 border-t border-slate-200/30 dark:border-white/[0.08] space-y-1.5 bg-transparent">
+          <button
+            onClick={() => navigate('/settings?tab=profile')}
+            className="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-slate-200/40 dark:hover:bg-white/[0.06] cursor-pointer transition-colors text-left group"
+            title={profile?.fullName || 'Profile & Settings'}
+          >
+            <div className="shrink-0">
               <UserAvatar avatarUrl={profile?.avatarUrl} size="sm" />
-            </button>
-          ) : (
-            <button
-              onClick={() => navigate('/settings?tab=profile')}
-              className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-slate-200/40 dark:hover:bg-white/[0.06] cursor-pointer transition-colors text-left group"
-              title="Profile & Settings"
-            >
-              <UserAvatar avatarUrl={profile?.avatarUrl} size="sm" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate group-hover:text-[var(--accent)] transition-colors">
-                  {profile?.fullName || user?.displayName || user?.email?.split('@')[0] || 'Trader'}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                  {profile?.tradingStyle || 'Trading Profile'}
-                </p>
-              </div>
-            </button>
-          )}
+            </div>
+            <div className="sidebar-label flex-1 min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate group-hover:text-[var(--accent)] transition-colors">
+                {profile?.fullName || user?.displayName || user?.email?.split('@')[0] || 'Trader'}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {profile?.tradingStyle || 'Trading Profile'}
+              </p>
+            </div>
+          </button>
 
           <NavLink
             to="/settings"
-            title={isSidebarCollapsed ? 'Settings' : undefined}
+            title={unreadCount > 0 ? `Settings (${unreadCount} unread notifications)` : 'Settings'}
             className={({ isActive }) =>
-              `flex items-center ${isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2.5'} rounded-xl text-sm font-medium transition-all duration-150 ${
+              `relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                 isActive
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold border border-[var(--accent-border)] shadow-2xs backdrop-blur-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/40 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
               }`
             }
           >
-            <Settings className="w-5 h-5" />
-            {!isSidebarCollapsed && <span>Settings</span>}
+            <span className="relative inline-flex shrink-0">
+              <Settings className="w-5 h-5" />
+              {unreadCount > 0 && (
+                <span
+                  className="sidebar-collapsed-only absolute -top-0.5 -right-0.5 w-[9px] h-[9px] rounded-full bg-[#ef4444]"
+                  aria-label={`${unreadCount} unread notifications`}
+                />
+              )}
+            </span>
+            <span className="sidebar-label flex-1">Settings</span>
+            {unreadCount > 0 && (
+              <span
+                className="sidebar-badge w-[9px] h-[9px] rounded-full bg-[#ef4444] shrink-0"
+                aria-label={`${unreadCount} unread notifications`}
+              />
+            )}
           </NavLink>
 
           {/* Theme Mode Quick Switcher (Light / Dark / System) */}
-          {isSidebarCollapsed ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (theme === 'light') setTheme('dark');
+              else if (theme === 'dark') setTheme('system');
+              else setTheme('light');
+            }}
+            className="sidebar-collapsed-only w-full flex justify-center p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-[#333333] transition-colors cursor-pointer"
+            title={`Theme: ${theme} (click to toggle)`}
+          >
+            {theme === 'light' ? (
+              <Sun className="w-4 h-4 text-amber-500" />
+            ) : theme === 'dark' ? (
+              <Moon className="w-4 h-4 text-[var(--accent)]" />
+            ) : (
+              <Laptop className="w-4 h-4 text-[var(--accent)]" />
+            )}
+          </button>
+
+          <div className="sidebar-expanded-only p-1 rounded-xl bg-slate-200/50 dark:bg-[#2b2b2b] border border-slate-200/80 dark:border-[#414141] grid grid-cols-3 gap-1">
             <button
               type="button"
-              onClick={() => {
-                if (theme === 'light') setTheme('dark');
-                else if (theme === 'dark') setTheme('system');
-                else setTheme('light');
-              }}
-              className="w-full flex justify-center p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-[#333333] transition-colors cursor-pointer"
-              title={`Theme: ${theme} (click to toggle)`}
+              onClick={() => setTheme('light')}
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                theme === 'light'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Light theme"
             >
-              {theme === 'light' ? (
-                <Sun className="w-4 h-4 text-amber-500" />
-              ) : theme === 'dark' ? (
-                <Moon className="w-4 h-4 text-[var(--accent)]" />
-              ) : (
-                <Laptop className="w-4 h-4 text-[var(--accent)]" />
-              )}
+              <Sun className="w-3 h-3" />
+              <span>Light</span>
             </button>
-          ) : (
-            <div className="p-1 rounded-xl bg-slate-200/50 dark:bg-[#2b2b2b] border border-slate-200/80 dark:border-[#414141] grid grid-cols-3 gap-1">
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                  theme === 'light'
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title="Light theme"
-              >
-                <Sun className="w-3 h-3" />
-                <span>Light</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                  theme === 'dark'
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title="Dark theme"
-              >
-                <Moon className="w-3 h-3" />
-                <span>Dark</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('system')}
-                className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                  theme === 'system'
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-                title="System theme"
-              >
-                <Laptop className="w-3 h-3" />
-                <span>Auto</span>
-              </button>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setTheme('dark')}
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Dark theme"
+            >
+              <Moon className="w-3 h-3" />
+              <span>Dark</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme('system')}
+              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                theme === 'system'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="System theme"
+            >
+              <Laptop className="w-3 h-3" />
+              <span>Auto</span>
+            </button>
+          </div>
 
           {/* Owner Admin Navigation — strictly hidden for normal users */}
           {isOwnerAdmin && (
             <div className="pt-2 mt-1 border-t border-slate-200/50 dark:border-white/[0.06] space-y-1">
-              {!isSidebarCollapsed && (
-                <div className="px-3 py-1 flex items-center justify-between">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-[var(--accent)] font-mono">
-                    Admin
-                  </span>
-                  <span className="text-[9px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] px-1 py-0.5 rounded font-mono">
-                    Owner
-                  </span>
-                </div>
-              )}
+              <div className="sidebar-section-header px-3 py-1 flex items-center justify-between">
+                <span className="text-[10px] font-bold tracking-wider uppercase text-[var(--accent)] font-mono">
+                  Admin
+                </span>
+                <span className="sidebar-badge text-[9px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] px-1 py-0.5 rounded font-mono">
+                  Owner
+                </span>
+              </div>
 
               <NavLink
                 to="/admin/users"
-                title={isSidebarCollapsed ? "Users (Admin)" : undefined}
+                title="Users (Admin)"
                 className={({ isActive }) =>
-                  `flex items-center ${isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2'} rounded-xl text-sm font-medium transition-all duration-150 ${
+                  `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
                     isActive
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold border border-[var(--accent-border)] shadow-2xs backdrop-blur-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/40 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
@@ -443,14 +424,14 @@ export default function Layout() {
                 }
               >
                 <Users className="w-5 h-5 flex-shrink-0" />
-                {!isSidebarCollapsed && <span>Users</span>}
+                <span className="sidebar-label">Users</span>
               </NavLink>
 
               <NavLink
                 to="/admin?tab=activity"
-                title={isSidebarCollapsed ? "Activity (Admin)" : undefined}
+                title="Activity (Admin)"
                 className={({ isActive }) =>
-                  `flex items-center ${isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-3 px-3 py-2'} rounded-xl text-sm font-medium transition-all duration-150 ${
+                  `flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
                     isActive
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold border border-[var(--accent-border)] shadow-2xs backdrop-blur-xs'
                       : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/40 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
@@ -458,16 +439,14 @@ export default function Layout() {
                 }
               >
                 <Activity className="w-5 h-5 flex-shrink-0" />
-                {!isSidebarCollapsed && <span>Activity</span>}
+                <span className="sidebar-label">Activity</span>
               </NavLink>
             </div>
           )}
 
-          {!isSidebarCollapsed && (
-            <div className="mb-1">
-              <PWAInstallButton />
-            </div>
-          )}
+          <div className="sidebar-expanded-only mb-1">
+            <PWAInstallButton />
+          </div>
         </div>
       </aside>
 
@@ -492,7 +471,7 @@ export default function Layout() {
 
       {/* Main Content Area (Maximum screen real estate with clearance for the compact hamburger icon) */}
       <main 
-        className="flex-1 flex flex-col min-w-0 overflow-y-auto no-scrollbar pt-[calc(env(safe-area-inset-top,0px)+10px)] lg:pt-0 pb-8 sm:pb-10 md:pb-12 lg:pb-8 relative bg-[#ffffff] dark:bg-[#212121] text-[#171717] dark:text-[#f5f5f5] transition-colors duration-200 overscroll-y-contain"
+        className="flex-1 flex flex-col min-w-0 overflow-y-auto no-scrollbar pt-[calc(env(safe-area-inset-top,0px)+10px)] lg:pt-0 pb-8 sm:pb-10 md:pb-12 lg:pb-8 relative bg-[#F5F7FA] dark:bg-[#212121] text-[#172033] dark:text-[#f5f5f5] transition-colors duration-200 overscroll-y-contain"
         style={{ 
           WebkitOverflowScrolling: 'touch',
           scrollPaddingTop: 'calc(3.5rem + env(safe-area-inset-top, 0px))',

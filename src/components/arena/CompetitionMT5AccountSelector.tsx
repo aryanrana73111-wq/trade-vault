@@ -105,7 +105,7 @@ export function CompetitionMT5AccountSelector({
   };
 
   return (
-    <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-slate-100 shadow-sm space-y-3">
+    <div className="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 shadow-sm space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] flex items-center justify-center font-bold">
@@ -113,14 +113,14 @@ export function CompetitionMT5AccountSelector({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Competition Trading Account
               </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                 Rule-Scoped
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
               Select your MT5 account to automatically sync verified executions into this arena
             </p>
           </div>
@@ -142,7 +142,7 @@ export function CompetitionMT5AccountSelector({
                 handleSelectAccount(val);
               }
             }}
-            className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-200 focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[var(--accent)] cursor-pointer"
           >
             <option value="MANUAL">Manual Journal Logging</option>
             {accounts.map(acc => (
@@ -175,7 +175,7 @@ export function CompetitionMT5AccountSelector({
               setModalTab('connect');
               setIsModalOpen(true);
             }}
-            className="h-8 px-2.5 text-xs text-slate-300 border-slate-700 hover:bg-slate-800 rounded-xl"
+            className="h-8 px-2.5 text-xs text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
             title="Open MT5 Account Center"
           >
             <Zap className="w-3.5 h-3.5 text-[var(--accent)] mr-1" />
@@ -186,21 +186,21 @@ export function CompetitionMT5AccountSelector({
 
       {/* Selected Account Status Pill & Sync Banner */}
       {selectedAccount && (
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800/80 text-xs">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="font-semibold text-slate-200">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse"></span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">
               {selectedAccount.server} ({selectedAccount.accountNumber})
             </span>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
               • Balance: ${Number(selectedAccount.balance || 0).toLocaleString()} {selectedAccount.currency}
             </span>
-            <span className="text-[11px] text-slate-400 hidden sm:inline">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
               • {selectedAccount.lastSyncAt ? `Last sync ${formatDistanceToNow(new Date(selectedAccount.lastSyncAt), { addSuffix: true })}` : 'Live bridge'}
             </span>
           </div>
 
-          <div className="text-[11px] text-emerald-400 font-mono flex items-center gap-1">
+          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Strict Read-Only Synchronization</span>
           </div>
@@ -208,15 +208,15 @@ export function CompetitionMT5AccountSelector({
       )}
 
       {syncStatus && (
-        <div className="p-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-100 text-xs flex items-center gap-2 animate-in fade-in">
+        <div className="p-2 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-slate-800 dark:text-slate-100 text-xs flex items-center gap-2 animate-in fade-in">
           <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--accent)] shrink-0" />
           <span>{syncStatus}</span>
         </div>
       )}
 
       {isDisqualified && (
-        <div className="p-2.5 rounded-xl bg-rose-950/40 border border-rose-900/60 text-rose-300 text-xs flex items-center gap-2">
-          <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+        <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+          <Lock className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
           <span>Trading locked: You are disqualified from logging or syncing new trades in this competition.</span>
         </div>
       )}

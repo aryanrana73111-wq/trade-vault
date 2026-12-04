@@ -119,6 +119,22 @@ export const NAVIGATION_CONFIG: NavSection[] = [
     ]
   },
   {
+    id: 'investment',
+    label: 'Investment Center',
+    path: '/investment',
+    icon: PieChart,
+    badge: '60+ Features',
+    description: 'Indian & US equities, crypto, mutual funds, SIP calculators & market research',
+    keywords: ['investment', 'stocks', 'mutual funds', 'sip', 'crypto', 'gold', 'forex', 'calculator', 'research'],
+    children: [
+      { id: 'inv-indian', label: 'Indian Equities (NSE/BSE)', path: '/investment', icon: LineChart, keywords: ['nifty', 'reliance', 'tcs', 'stocks'] },
+      { id: 'inv-us', label: 'US & Global Equities', path: '/investment', icon: LineChart, keywords: ['apple', 'nvidia', 'tesla', 'sp500'] },
+      { id: 'inv-mf', label: 'Mutual Funds & SIP', path: '/investment', icon: PieChart, keywords: ['mutual funds', 'sip', 'amfi', 'nav'] },
+      { id: 'inv-crypto', label: 'Crypto & Digital Assets', path: '/investment', icon: Zap, keywords: ['btc', 'eth', 'sol', 'doge'] },
+      { id: 'inv-calc', label: 'SIP & Return Calculators', path: '/investment', icon: Calculator, keywords: ['sip calculator', 'swp', 'cagr'] },
+    ]
+  },
+  {
     id: 'add-trade',
     label: 'Add Trade',
     path: '/add',

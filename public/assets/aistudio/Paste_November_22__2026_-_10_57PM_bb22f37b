@@ -1,0 +1,1471 @@
+# TRADEVAULT — MASTER UPDATE
+## Minimum Trading Days + Mandatory Account Onboarding + Safe Account Deletion + Action Confirmations + Competition Notifications + Custom Prize Pool + Winner Celebration + Dashboard Settings
+
+Act as a Principal Full-Stack Engineer, Firebase Architect, Trading Competition Platform Developer, and Senior UI/UX Designer with 15+ years of experience.
+
+You are upgrading my existing TradeVault application.
+
+I want to implement the following improvements without breaking existing functionality.
+
+IMPORTANT:
+
+This update must affect only the specified account management, Competition Arena, Dashboard Preferences, and notification workflows.
+
+Do not modify the Investment Center.
+
+Do not rebuild the entire application.
+
+First inspect the existing React components, Firebase Authentication, Firestore schema, Competition Arena data model, account management, Dashboard settings, and notification architecture.
+
+Reuse existing systems wherever possible.
+
+Do not create duplicate account collections or notification systems.
+
+---
+
+# PART 1 — MINIMUM TRADING DAYS RULE IN COMPETITION ARENA
+
+Add a new rule called:
+
+**Minimum Trading Days**
+
+This rule must be available when a host creates a competition and when an authorized host edits competition rules, subject to the existing rule-locking policy.
+
+## A. Rule configuration
+
+Inside the Competition Creation page and Rules & Limits page, add:
+
+Minimum Trading Days:
+
+- Enable / Disable toggle.
+- Required number of trading days.
+- Competition timezone.
+- Live completion progress.
+
+Example:
+
+Minimum Trading Days: 5
+
+Participant progress:
+
+3 / 5 Trading Days Completed
+
+2 More Trading Days Required
+
+Allow the host to configure the number of required days.
+
+Validation:
+- Minimum trading days must be a positive whole number.
+- Required days must be compatible with the competition duration.
+- Explain invalid configurations before saving.
+
+## B. What counts as one trading day?
+
+This is extremely important.
+
+Do not count the number of trades.
+
+Count unique eligible calendar dates on which a participant has submitted at least one valid competition trade.
+
+Example:
+
+| Date | Number of valid trades | Trading days counted |
+|---|---:|---:|
+| 1 November | 5 | 1 |
+| 2 November | 3 | 1 |
+| 3 November | 1 | 1 |
+| 4 November | 0 | 0 |
+| 5 November | 4 | 1 |
+
+Total trading days = 4.
+
+Even if a participant executes 20 valid trades on the same date, that counts as only one trading day.
+
+## C. Qualifying trade rules
+
+Only count trades that:
+
+- Belong to the correct competition.
+- Belong to the participant.
+- Have a valid confirmed execution/entry timestamp.
+- Have been accepted by the competition system.
+- Are eligible under the competition rules.
+- Are not cancelled, rejected, draft, or duplicate records.
+
+Do not count:
+- Draft trades.
+- Failed submissions.
+- Cancelled trades.
+- Rejected trades.
+- Duplicate records.
+- Trades outside the competition period.
+- Trades belonging to another competition.
+- Trades added after the competition has ended.
+
+If the existing trade model supports open and closed trade states, follow its actual eligibility rules.
+
+Use the valid execution/entry date for trading-day counting, not the date when someone merely edited a record.
+
+Do not require a trade to be closed solely for trading-day counting unless the existing competition rules explicitly require completed trades.
+
+## D. Timezone handling
+
+The competition must have one authoritative timezone for determining trading days.
+
+Use:
+- Competition timezone.
+- IANA timezone identifiers.
+- Correct date boundaries.
+- Daylight Saving Time where applicable.
+
+Do not count days using the participant's local device timezone.
+
+Do not count one trading date twice because of multiple trades or timezone conversion.
+
+## E. Backend calculation
+
+Calculate minimum trading days from actual eligible competition trade records.
+
+Use a server-side calculation.
+
+Example:
+
+```ts
+export function getTradingDateKey(
+  timestamp: number,
+  timeZone: string
+): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+
+  const year = parts.find(p => p.type === "year")?.value;
+  const month = parts.find(p => p.type === "month")?.value;
+  const day = parts.find(p => p.type === "day")?.value;
+
+  if (!year || !month || !day) {
+    throw new Error("Unable to determine trading date");
+  }
+
+  return `${year}-${month}-${day}`;
+}
+
+export function calculateMinimumTradingDays(
+  trades: Array<{
+    competitionId: string;
+    participantUid: string;
+    executedAt: number;
+    status: string;
+    eligibleForCompetition: boolean;
+  }>,
+  competitionId: string,
+  participantUid: string,
+  timeZone: string
+) {
+  const uniqueDays = new Set<string>();
+
+  for (const trade of trades) {
+    if (trade.competitionId !== competitionId) continue;
+    if (trade.participantUid !== participantUid) continue;
+    if (trade.status === "cancelled") continue;
+    if (trade.status === "rejected") continue;
+    if (!trade.eligibleForCompetition) continue;
+
+    if (!Number.isFinite(trade.executedAt)) continue;
+
+    const dateKey = getTradingDateKey(
+      trade.executedAt,
+      timeZone
+    );
+
+    uniqueDays.add(dateKey);
+  }
+
+  return {
+    completedDays: uniqueDays.size,
+    qualifyingDates: [...uniqueDays].sort(),
+  };
+}
+```
+
+This is reference logic.
+
+Adapt it to the actual existing competition trade schema, accepted statuses, timestamp format, and authoritative server-side records.
+
+Never trust a client-submitted value such as `completedTradingDays = 5`.
+
+Recalculate the result from actual eligible trade records on the backend.
+
+## F. Participant eligibility
+
+Display:
+
+- Required Trading Days.
+- Completed Trading Days.
+- Remaining Trading Days.
+- Qualifying dates.
+- Eligibility status.
+
+Statuses:
+
+- Not Started.
+- In Progress.
+- Completed.
+- Insufficient Trading Days.
+- Under Review.
+
+A participant must not be declared eligible for the final winner position merely because they reached the profit target if mandatory trading days remain incomplete.
+
+Examples:
+
+Profit target achieved, but minimum trading days incomplete:
+**Target Achieved — Eligibility Pending**
+
+Minimum trading days completed and all other rules satisfied:
+**Eligible**
+
+Competition ended with insufficient trading days:
+**Not Eligible — Minimum Trading Days Not Completed**
+
+## G. Winner calculation integration
+
+Integrate minimum trading days with the existing winning criteria.
+
+Preserve all existing winning methods:
+
+1. Profit Target.
+2. Highest Return at Competition End.
+3. Profit Target + Risk Compliance.
+
+The final eligibility check must include:
+
+- Winning criteria.
+- Profit target where applicable.
+- Maximum drawdown compliance.
+- Daily drawdown compliance.
+- Minimum trading days.
+- Minimum trade count.
+- Other configured competition rules.
+
+Do not modify the original scoring calculation.
+
+Do not manually mark a participant as eligible.
+
+## H. Host and participant UI
+
+Host should see:
+
+- Minimum Trading Days configured.
+- Participant-wise progress.
+- Eligible participants.
+- Participants below the requirement.
+
+Participants should see their own progress clearly.
+
+Do not expose private trading records unnecessarily.
+
+---
+
+# PART 2 — MANDATORY FIRST ACCOUNT CREATION FOR NEW USERS
+
+This is the second priority.
+
+When a new user registers on TradeVault, they must create at least one trading account before using the main trading workspace.
+
+The account creation step must not be skippable.
+
+IMPORTANT:
+
+This requirement applies only to:
+- Newly registered users without an account.
+- Existing users who currently have no usable account.
+
+It must NOT appear for users who already have a valid account.
+
+## A. Account verification
+
+After authentication:
+
+1. Read the authenticated user's UID.
+2. Fetch their existing account records.
+3. Check whether at least one usable account exists.
+4. If an account exists, continue normally.
+5. If no usable account exists, redirect to mandatory account onboarding.
+
+Do not show onboarding to users merely because their account query is still loading.
+
+Do not mistake a temporary Firestore error for an empty account list.
+
+If the account query fails, show an error and Retry option.
+
+Do not create duplicate accounts.
+
+## B. Mandatory onboarding screen
+
+Create a separate full-page onboarding screen.
+
+Title:
+
+**Create Your First Trading Account**
+
+Description:
+
+"Set up your trading account before adding trades to your journal."
+
+Provide the existing supported account fields, based on the current account creation model.
+
+Typical fields may include:
+
+- Account Name.
+- Account Type.
+- Broker or Prop Firm, if applicable.
+- Account Currency.
+- Initial Balance, if supported.
+- Account Description, if applicable.
+
+Do not introduce unnecessary required fields.
+
+Do not insert fake balance values.
+
+Do not automatically assign a fictional account.
+
+## C. No Skip button
+
+The new-account onboarding page must not have:
+
+- Skip.
+- Maybe Later.
+- Continue Without Account.
+- Close and Enter Dashboard.
+
+The user must complete account creation.
+
+Allow them to sign out normally.
+
+After account creation succeeds:
+
+1. Save the account under the authenticated user's UID.
+2. Verify the saved record.
+3. Update the active-account context.
+4. Redirect to Dashboard.
+5. Allow Add Trade and Journal workflows normally.
+
+## D. Global route protection
+
+If a user has no usable account:
+
+- Prevent access to Add Trade.
+- Prevent opening the Journal trade creation workflow.
+- Prevent other account-dependent features.
+- Redirect to the mandatory account creation page.
+
+Allow essential authentication and sign-out functionality.
+
+Do not lock a user out of Settings unnecessarily.
+
+If the user deletes or removes their final usable account later, require another account to be created before account-dependent trading workflows can continue.
+
+## E. Existing user compatibility
+
+For users with at least one existing usable account:
+
+- Do not show onboarding.
+- Do not recreate accounts.
+- Do not change their selected account.
+- Do not change their existing balances.
+- Do not interrupt their normal navigation.
+
+Never force a user to recreate an account merely because a new onboarding flag is missing.
+
+Determine account existence using the actual user-owned account records.
+
+---
+
+# PART 3 — SIMPLE ACCOUNT DELETION CONFIRMATION
+
+The existing account deletion flow requires the user to type text to confirm deletion.
+
+I do not want that.
+
+Location:
+
+Settings → Dashboards / Account Management.
+
+## Required behavior
+
+1. User opens account management.
+2. User selects an account.
+3. User clicks Delete Account.
+4. A simple confirmation popup appears.
+5. User sees account name and relevant warning.
+6. User clicks Cancel or Confirm Delete.
+
+No typing is required.
+
+Do not ask the user to type:
+- DELETE.
+- Account Name.
+- Confirmation text.
+- Any phrase.
+
+## Confirmation UI example
+
+Title:
+
+**Delete this account?**
+
+Message:
+
+"Are you sure you want to remove [Account Name] from your active accounts?"
+
+Actions:
+
+- Cancel.
+- Delete Account.
+
+Use a clear but restrained danger style.
+
+Prevent accidental double-clicks.
+
+Show loading during deletion.
+
+Report success only after the backend confirms the operation.
+
+## Historical data protection
+
+Deleting an account must not silently destroy historical Journal trades.
+
+Inspect the current account references before implementing deletion.
+
+Where historical trades reference the account:
+
+- Preserve those trade records.
+- Preserve the original account name/currency snapshot where available.
+- Use the existing archive/soft-delete approach where suitable.
+- Prevent new trades from using the removed account.
+- Update the active account selection safely.
+
+If hard deletion would orphan historical trade records, use a safe soft-delete mechanism.
+
+Do not silently cascade-delete trades, screenshots, Journal entries, or Competition records.
+
+## Final account behavior
+
+If the deleted account was the user's last usable account:
+
+- Return the user to mandatory account onboarding.
+- Require creation of another account before Add Trade is available.
+
+If other accounts exist:
+
+- Switch to another valid active account where appropriate.
+- Do not reset account data.
+
+---
+
+# PART 4 — GLOBAL SESSIONS SHOW/HIDE SETTING IN DASHBOARD PREFERENCES
+
+I want a setting to enable or disable the Global Market Sessions panel on the Dashboard.
+
+Location:
+
+Settings → Dashboards / Dashboard Layout.
+
+Add:
+
+**Global Market Sessions**
+
+Description:
+
+"Show or hide the global trading session timeline on your Dashboard."
+
+Control:
+
+- ON.
+- OFF.
+
+When ON:
+- Display Global Market Sessions on the Dashboard.
+
+When OFF:
+- Hide only the Global Sessions panel.
+- Do not delete its underlying component.
+- Do not disable session calculations.
+- Do not affect other market-session features.
+
+The user must be able to switch it back ON anytime.
+
+## Default for new users
+
+IMPORTANT:
+
+For new users, all existing Dashboard features and layout options should be enabled by default.
+
+The Global Market Sessions option must default to ON.
+
+Do not create a new-user configuration with hidden Dashboard features.
+
+## Existing users
+
+Preserve their previously saved Dashboard preferences.
+
+If a newly introduced setting is missing from an older user's preferences, apply the default value of ON.
+
+Do not overwrite preferences that users already selected.
+
+## Centralized preference example
+
+```ts
+export interface DashboardPreferences {
+  showGlobalSessions: boolean;
+}
+
+export const DEFAULT_DASHBOARD_PREFERENCES: DashboardPreferences = {
+  showGlobalSessions: true,
+};
+
+export function normalizeDashboardPreferences(
+  stored?: Partial<DashboardPreferences> | null
+): DashboardPreferences {
+  return {
+    ...DEFAULT_DASHBOARD_PREFERENCES,
+    ...stored,
+  };
+}
+```
+
+Adapt this to the existing preference schema.
+
+Apply the same default-merging principle to new Dashboard visibility preferences where required, without resetting saved user choices.
+
+## Dashboard behavior
+
+- Toggle updates the Dashboard immediately.
+- Preference persists after refresh.
+- Works in Light Theme.
+- Works in Dark Theme.
+- Works in System Theme.
+- Works on mobile, tablet, and desktop.
+
+Do not store a separate conflicting setting inside the Dashboard component.
+
+---
+
+# PART 5 — CONFIRMATION POPUPS FOR ADD, DELETE AND END TRADE ACTIONS
+
+I want a consistent confirmation system for important Competition Arena actions.
+
+Also apply appropriate confirmations to existing destructive account actions.
+
+The user should never accidentally add, delete, or end something important.
+
+## A. Competition Arena confirmation actions
+
+Add confirmation before:
+
+- Add Trade to Arena.
+- End Trade.
+- Delete Trade.
+- Delete Competition.
+- Add Participant where applicable.
+- Remove Participant.
+- Add or change important Competition Rules.
+- Edit Winning Criteria.
+- Change Prize Pool.
+- Disqualify Participant.
+- End Competition.
+- Restart or reset Competition where supported.
+
+Do not show duplicate confirmation dialogs.
+
+## B. Add Trade confirmation
+
+When the participant clicks Add Trade:
+
+1. Validate the trade.
+2. Display a compact confirmation summary.
+3. Show instrument, direction, entry, stop loss, take profit, account, and competition.
+4. Provide Cancel and Confirm Add Trade.
+5. Save only after confirmation.
+6. Prevent duplicate submission.
+7. Show success/failure.
+
+Change the user-facing label:
+
+**Add Trade**
+
+Do not show "Log Trade" for this action.
+
+## C. End Trade confirmation
+
+Before ending a trade:
+
+Display:
+
+**End this trade?**
+
+Show:
+- Instrument.
+- Current trade status.
+- Available exit price or user-entered exit value.
+- Relevant consequences.
+
+Actions:
+- Cancel.
+- Confirm End Trade.
+
+Do not execute the action until confirmed.
+
+Do not end a trade twice.
+
+Do not create duplicate closing records.
+
+## D. Delete confirmation
+
+For deletions, show:
+
+- Record name.
+- Action being performed.
+- Whether historical data is preserved.
+- Cancel.
+- Delete.
+
+No typed confirmation is required.
+
+## E. Reusable confirmation component
+
+Create one reusable confirmation dialog.
+
+Example:
+
+```tsx id="i76p4m"
+import React from "react";
+
+type ConfirmDialogProps = {
+  open: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+export function ConfirmDialog({
+  open,
+  title,
+  description,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  destructive = false,
+  loading = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="confirm-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !loading) {
+          onCancel();
+        }
+      }}
+    >
+      <section
+        className="confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-description"
+      >
+        <h2 id="confirm-title">{title}</h2>
+
+        <p id="confirm-description">{description}</p>
+
+        <div className="confirm-actions">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={loading}
+          >
+            {cancelLabel}
+          </button>
+
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            data-destructive={destructive}
+          >
+            {loading ? "Processing..." : confirmLabel}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+```
+
+This is an integration reference.
+
+Complete production behavior with:
+- Focus trapping.
+- Focus restoration.
+- Escape-key handling.
+- Accessible labels.
+- Mobile responsive sizing.
+- Double-submission protection.
+- Correct loading and error states.
+
+Do not use browser `window.confirm()` as the main design.
+
+## F. Do not over-confirm harmless actions
+
+Do not require a confirmation popup for:
+- Search.
+- Filters.
+- Sorting.
+- Opening pages.
+- Changing tabs.
+- Selecting Dashboard date ranges.
+
+Use confirmation only for meaningful add, delete, end, or rule-changing actions.
+
+---
+
+# PART 6 — COMPETITION ACTIVITY NOTIFICATIONS
+
+This is a major feature.
+
+When an event happens inside a Competition Arena, the other joined participants should receive notifications if they opted in to that competition.
+
+Do not broadcast notifications to all TradeVault users.
+
+## A. Competition-level notification preference
+
+At the top of the Competition detail page, add this option:
+
+**Do you want notifications of any activity in this competition?**
+
+Description:
+
+"Get notified when trades, rules, participants, prizes, or competition results change."
+
+Provide:
+- Toggle ON.
+- Toggle OFF.
+
+The preference must belong to each individual participant.
+
+Example:
+
+Participant A: Notifications ON.
+
+Participant B: Notifications OFF.
+
+Participant C: Notifications ON.
+
+When a competition event happens:
+
+- A receives notification.
+- B does not receive notification.
+- C receives notification.
+
+This setting is independent for each competition.
+
+A user may enable notifications for one competition and disable them for another.
+
+## B. Default preference
+
+Use an explicit opt-in preference.
+
+For a participant who has never selected an option:
+- Default to OFF.
+- Clearly explain that enabling it will deliver competition activity notifications.
+
+When a user changes the switch:
+- Save their preference.
+- Show a confirmation/status.
+- Preserve it after refresh.
+
+Do not confuse this preference with the Dashboard rule that new users should see all Dashboard widgets enabled by default.
+
+## C. Notification events
+
+Send notifications for these events:
+
+### Trade events
+- Participant adds a competition trade.
+- Participant ends a competition trade.
+- Participant edits a competition trade where allowed.
+- Trade is rejected.
+- Trade is approved or becomes eligible.
+
+### Participant events
+- New participant joins.
+- Participant leaves.
+- Host removes a participant.
+- Participant account is disabled.
+- Participant becomes disqualified.
+- Participant is reinstated where allowed.
+
+### Rules and competition events
+- Competition rules are edited.
+- Winning criteria are changed where permitted.
+- Minimum trading days are changed where permitted.
+- Prize Pool is added or edited.
+- Competition starts.
+- Competition is paused.
+- Competition resumes.
+- Competition ends.
+- Competition is extended where supported.
+
+### Performance events
+- Participant hits profit target.
+- Participant qualifies under winning criteria.
+- A provisional winner is identified.
+- Final winner is declared.
+- A verified rule breach occurs.
+
+### General events
+- Important competition announcements.
+- Host updates.
+- Eligibility changes.
+- Other important state changes.
+
+Only send notifications for actual successful changes.
+
+Do not notify users about failed submissions.
+
+## D. Who receives the notification?
+
+Recipients:
+
+- Only users who are currently joined participants or eligible competition members.
+- Only users whose competition notification preference is ON.
+- Include the host if the host is a participant and has opted in.
+- Normally exclude the actor who performed the action to avoid notifying a user about their own action.
+- For participant removal or account disable, also notify the affected user where policy permits.
+
+Do not expose confidential audit evidence to unauthorized recipients.
+
+## E. Notification content examples
+
+Trade added:
+
+"Rahul added a new competition trade in XAU/USD."
+
+Trade ended:
+
+"Aryan ended a competition trade in BTC/USD."
+
+Rules edited:
+
+"The competition host updated the competition rules."
+
+Prize Pool updated:
+
+"The competition prize pool has been updated."
+
+Account disabled:
+
+"A participant's competition account status has changed."
+
+Winner:
+
+"Aryan has reached the competition's winning criteria!"
+
+Always display accurate event information.
+
+Do not insert fake names, profits, or performance values.
+
+## F. In-app notification center
+
+Create or extend the existing notification system.
+
+Each notification should contain:
+
+```ts id="a3xuv8"
+export type CompetitionNotification = {
+  id: string;
+  competitionId: string;
+
+  recipientUid: string;
+  actorUid: string | null;
+
+  eventType: string;
+  title: string;
+  message: string;
+
+  entityId?: string | null;
+
+  createdAt: number;
+
+  readAt?: number | null;
+};
+```
+
+Requirements:
+
+- Unread indicator.
+- Read/unread state.
+- Notification timestamp.
+- Competition link.
+- Relevant event link where permitted.
+- Mark as read.
+- Mark all as read.
+- Pagination.
+
+## G. Backend event architecture
+
+Do not create competition notifications directly from untrusted frontend code.
+
+Use trusted backend logic or Firebase Cloud Functions.
+
+Suggested workflow:
+
+```text id="3fifju"
+Competition action succeeds
+          ↓
+Trusted backend validates action
+          ↓
+Competition data is committed
+          ↓
+A unique event record is created
+          ↓
+Notification recipient preferences are checked
+          ↓
+Eligible joined participants are identified
+          ↓
+Notifications are created
+          ↓
+Users receive in-app notification
+```
+
+Use idempotency so one event cannot create duplicate notifications.
+
+Do not send notifications before the original action has been committed successfully.
+
+Use Firestore Security Rules to ensure each recipient can read only their own notifications.
+
+## H. Browser push notifications
+
+If TradeVault already supports PWA/browser push notifications:
+
+- Offer push permission separately.
+- Respect browser permissions.
+- Do not automatically display browser permission prompts on registration.
+- Fall back to in-app notifications if push is unavailable.
+
+Do not claim push notifications work if the backend delivery infrastructure is not configured.
+
+---
+
+# PART 7 — COMPETITION PRIZE POOL
+
+Add a new feature during Competition Creation:
+
+**Prize Pool 🏆**
+
+The host should be able to define any prize.
+
+Examples:
+
+- $100.
+- ₹5,000.
+- Pizza.
+- Burger.
+- Gaming headphones.
+- Trading book.
+- Custom reward.
+- Cash + custom reward.
+
+Do not restrict the host to only monetary rewards.
+
+## A. Prize Pool form
+
+Allow:
+
+- Prize title.
+- Prize description.
+- Prize type.
+- Optional amount.
+- Optional currency.
+- Optional number of winners.
+- Optional rank allocation.
+- Optional prize image.
+
+Prize types:
+
+1. Cash.
+2. Physical Item.
+3. Food / Gift.
+4. Recognition.
+5. Custom.
+
+Examples:
+
+Prize Title: Winner Reward.
+
+Prize Description: Pizza + Burger.
+
+Or:
+
+Prize Title: First Place.
+
+Amount: $100.
+
+Currency: USD.
+
+## B. Prize Pool display
+
+Display the prize pool near the top of the Competition detail page.
+
+Use a premium gold striped card.
+
+Show:
+- Trophy icon.
+- Prize title.
+- Prize description.
+- Amount if provided.
+- Number of winning positions if configured.
+
+Do not invent prize amounts.
+
+## C. Prize editing
+
+Allow the authorized host to edit the Prize Pool.
+
+Requirements:
+- Edit button.
+- Existing values loaded correctly.
+- Save confirmation.
+- Cancel.
+- Update persistence.
+- Update timestamp.
+- Audit record.
+
+Do not allow unauthorized participants to edit the Prize Pool.
+
+After competition start, follow the existing rule-amendment policy.
+
+For a material prize change after start:
+- Record the change.
+- Notify subscribed participants.
+- Preserve the previous prize version in the audit history.
+
+## D. Prize fulfillment
+
+Prize creation is a declaration of an intended reward.
+
+Do not pretend TradeVault has transferred money or physically delivered an item.
+
+Allow the host to record:
+- Awarded.
+- Pending.
+- Fulfilled.
+
+Only mark fulfilled after the host confirms actual fulfillment.
+
+---
+
+# PART 8 — WINNER CELEBRATION: SOUND + FLOWERS + WINNER POPUP
+
+When a participant legitimately wins the competition, create a premium celebration experience.
+
+The celebration should appear on the competition page when a verified final-winner event occurs.
+
+## A. Winner celebration popup
+
+Show:
+
+A full-screen or responsive modal with:
+
+- Trophy animation.
+- Winner's actual profile picture.
+- Winner's name.
+- Competition name.
+- Verified winning result.
+- Winning criteria satisfied.
+- Prize Pool if configured.
+- Celebration message.
+
+Example:
+
+🏆 CONGRATULATIONS!
+
+Aryan Rana
+
+YOU ARE THE WINNER!
+
+Competition: October Trade Battle
+
+Verified Result: +5.2%
+
+Prize: $100
+
+Use the actual user and competition data.
+
+## B. Flower animation
+
+Display tasteful flower/confetti effects around the winner's name and avatar.
+
+Use:
+- Flower petals.
+- Small confetti.
+- Gold sparkles.
+- Trophy animation.
+- Subtle background glow.
+
+Do not flood the entire screen with animations.
+
+Keep the winner's name and result readable.
+
+Respect `prefers-reduced-motion`.
+
+## C. Winner sound
+
+Play a short celebratory sound.
+
+Requirements:
+- Only play after a verified winner event.
+- Respect browser autoplay restrictions.
+- Trigger audio after permitted user interaction or a valid playback permission.
+- Provide a mute/disable option.
+- Do not repeat sound on every page reload.
+- Do not play sound for provisional leaders or unverified claims.
+- Do not autoplay if browser policies prevent it.
+
+## D. Winner verification
+
+Do not declare a winner merely because a user manually entered a profit value.
+
+Wait for the trusted competition eligibility and final-winner calculation.
+
+Distinguish:
+- Target Achieved.
+- Provisional Leader.
+- Final Winner.
+
+Only Final Winner triggers the full celebration.
+
+## E. One-time celebration
+
+Store the unique winner event ID and processed timestamp.
+
+Ensure:
+- One final winner event creates one celebration event.
+- Duplicate backend events do not duplicate celebrations.
+- Reopening the page does not replay a completed celebration.
+- Other joined participants can see the winner celebration once if eligible.
+
+Where the participant hits the target before minimum trading days are complete, display the target achievement state, not the final-winner celebration.
+
+---
+
+# PART 9 — WORDING UPDATE: LOG TRADE → ADD TRADE
+
+Search the entire existing user interface for user-facing wording:
+
+"Log Trade"
+
+Replace it with:
+
+**Add Trade**
+
+Apply this wherever it refers to creating a trade, including:
+
+- Competition Arena.
+- Competition Detail.
+- Trade Entry actions.
+- Trade creation buttons.
+- Tooltips.
+- Empty-state actions.
+- Mobile navigation shortcuts.
+- Confirmation dialogs.
+
+Do not rename:
+- Internal database fields unnecessarily.
+- Existing route paths.
+- Historical event names.
+- Function names unless required.
+
+Only change user-facing labels and messages.
+
+Do not break existing Add Trade functionality.
+
+---
+
+# PART 10 — GLOBAL CONFIRMATION AND SAFETY RULES
+
+Preserve the reusable confirmation system.
+
+For Competition Arena:
+- Confirm adding a trade.
+- Confirm ending a trade.
+- Confirm deleting a trade.
+- Confirm deleting a competition.
+- Confirm removing a participant.
+- Confirm disqualification.
+- Confirm rule edits where consequential.
+- Confirm prize changes.
+- Confirm other important add/delete actions.
+
+For account deletion:
+- Use the simple confirm/cancel popup.
+- No typing requirement.
+
+Do not show unnecessary confirmation popups for ordinary navigation, filters, or harmless preference changes.
+
+For every critical action:
+- Validate permissions.
+- Prevent duplicate submission.
+- Show loading state.
+- Persist on the backend.
+- Show success/error feedback.
+- Record the appropriate audit event.
+
+---
+
+# PART 11 — RESPONSIVE DESIGN
+
+All new features must work on:
+
+- 360px mobile.
+- 375px mobile.
+- 390px mobile.
+- 430px mobile.
+- 768px tablet.
+- 1024px tablet.
+- 1366px desktop.
+- 1920px desktop.
+
+Mobile:
+- Responsive account onboarding.
+- Compact confirmation dialogs.
+- Readable minimum trading days progress.
+- Mobile notification toggle.
+- Prize Pool card.
+- Winner celebration modal.
+- Accessible notification center.
+
+Desktop:
+- Balanced competition overview.
+- Clear participant progress.
+- Organized rule summaries.
+- Full-width prize display where suitable.
+- Proper notification panel.
+
+Preserve existing TradeVault:
+- Sidebar navigation.
+- Appearance.
+- Accent Color.
+- Global themes.
+- Dashboard layout.
+- Journal functionality.
+- Investment Center.
+- Existing routes.
+
+Do not redesign unrelated pages.
+
+---
+
+# PART 12 — FIREBASE SECURITY AND DATA INTEGRITY
+
+Inspect and update existing Firestore Security Rules as required.
+
+Requirements:
+
+1. Account records are owned by the correct UID.
+2. Users cannot create accounts for another user.
+3. Minimum trading days are calculated from server-validated competition trades.
+4. Participants cannot edit competition rules.
+5. Only authorized hosts can edit Prize Pool.
+6. Only trusted backend logic can finalize winner status.
+7. Notifications are readable only by their intended recipients.
+8. Users cannot modify other participants' notification preferences.
+9. Users cannot forge notification events.
+10. Winner celebration is based on a verified event.
+11. Account deletion does not cascade-delete unrelated Journal records.
+12. Important add/delete actions are audited.
+
+Use backend transactions or atomic writes where appropriate.
+
+Do not trust client-side competition eligibility fields.
+
+Do not reset existing Firestore collections.
+
+Do not delete genuine user records.
+
+Use migrations carefully and retain backward compatibility with older competitions and accounts.
+
+---
+
+# PART 13 — REQUIRED FUNCTIONAL TESTING
+
+## Minimum Trading Days
+
+Test:
+- Five trades on one day = one trading day.
+- Trades on five unique dates = five trading days.
+- Rejected trades do not count.
+- Cancelled trades do not count.
+- Draft trades do not count.
+- Duplicate trade does not add a new day.
+- Correct competition timezone.
+- Competition date boundaries.
+- Minimum-day progress.
+- Winner eligibility.
+- Insufficient trading days at competition end.
+
+## Mandatory Account Onboarding
+
+Test:
+- New user with no account is redirected to onboarding.
+- Onboarding cannot be skipped.
+- Successful account creation opens Dashboard.
+- Account creation persists.
+- New account is selectable.
+- Existing user with an account is not redirected.
+- Existing user with no usable account is redirected.
+- Temporary Firestore error does not create a fake empty-account result.
+- Deleting final account returns user to onboarding.
+
+## Account Deletion
+
+Test:
+- Confirmation popup appears.
+- No typing field exists.
+- Cancel preserves account.
+- Confirm deletes/removes account.
+- Historical Journal trades remain.
+- Active account updates correctly.
+- Final account deletion triggers onboarding.
+
+## Confirmation Actions
+
+Test:
+- Add Trade confirmation.
+- End Trade confirmation.
+- Delete Trade confirmation.
+- Competition deletion confirmation.
+- Participant removal confirmation.
+- Double-click prevention.
+- Cancel behavior.
+- Failed save behavior.
+
+## Notifications
+
+Test:
+- User with notifications ON receives activity.
+- User with notifications OFF does not receive activity.
+- Another competition's preference remains independent.
+- Trade-added event.
+- Trade-ended event.
+- Participant joins.
+- Participant account disabled.
+- Rule edited.
+- Prize Pool edited.
+- Target achieved.
+- Final winner.
+- Duplicate notification prevention.
+- Unauthorized notification access rejection.
+
+## Prize Pool
+
+Test:
+- Cash prize.
+- Physical reward.
+- Custom reward.
+- Edit prize.
+- Save prize.
+- Audit record.
+- Notification to opted-in participants.
+- Award pending/fulfilled states.
+
+## Winner Celebration
+
+Test:
+- Verified final winner triggers celebration.
+- Provisional leader does not trigger final celebration.
+- Minimum trading days prevents premature winner declaration.
+- Flower effect displays.
+- Sound respects browser permission.
+- Mute preference works.
+- Reload does not replay the event.
+- Winner data matches actual participant records.
+
+## Dashboard Preferences
+
+Test:
+- Global Sessions ON displays the panel.
+- OFF hides only the panel.
+- ON again restores it.
+- New users see all Dashboard sections enabled by default.
+- Existing user preferences remain unchanged.
+- Preference persists after reload.
+
+---
+
+# PART 14 — FINAL IMPLEMENTATION REPORT
+
+After completing the update, provide an honest report.
+
+Include:
+
+1. Minimum Trading Days rule implemented.
+2. Distinct trading-day calculation verified.
+3. Competition timezone verified.
+4. Winner eligibility integration.
+5. New-user mandatory account onboarding.
+6. Existing-user account detection.
+7. Simple account deletion confirmation.
+8. Historical Journal records preserved.
+9. Global Sessions Dashboard toggle.
+10. New-user Dashboard defaults.
+11. Add/Delete/End Trade confirmations.
+12. Add Trade wording updated.
+13. Competition notification opt-in implemented.
+14. Competition activity event coverage.
+15. Notification backend architecture.
+16. Four-digit or other existing invite functionality preserved.
+17. Prize Pool creation and editing.
+18. Winner Celebration.
+19. Sound and animation permission behavior.
+20. Firebase Security Rules changes.
+21. Regression test results.
+22. Known limitations.
+
+Use honest implementation statuses:
+- Fully implemented.
+- Partially implemented.
+- Requires backend configuration.
+- Requires user permission.
+- Not implemented.
+
+Never mark a feature complete just because its UI exists.
+
+FINAL NON-NEGOTIABLE REQUIREMENTS:
+
+1. Minimum Trading Days must count actual unique eligible trading dates, not trade quantity.
+2. New users without an account cannot skip initial account creation.
+3. Existing users with accounts must not be disturbed.
+4. Account deletion must use a simple confirmation popup without typed confirmation.
+5. Dashboard Global Sessions must be independently enabled/disabled.
+6. New users must have all existing Dashboard features enabled by default.
+7. Important Competition Arena add/delete/end actions must require confirmation.
+8. All user-facing "Log Trade" labels must become "Add Trade".
+9. Competition notifications must reach only joined participants who opted in.
+10. Prize Pool must support cash, products, food, and custom rewards.
+11. Winner celebration must be triggered only by a verified final-winner event.
+12. Existing TradeVault functionality and user records must remain intact.
+
+Build these improvements carefully, with correct backend enforcement and professional mobile/desktop UX.

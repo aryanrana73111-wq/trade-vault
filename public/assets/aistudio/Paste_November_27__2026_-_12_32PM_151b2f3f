@@ -1,0 +1,1347 @@
+TRADEVAULT — COMPETITION ARENA COMPLETE UPGRADE V3
+
+Image Upload Repair + Premium Leaderboard & Rankings + Four Trading Objective Cards + Participant Trade Isolation + Automatic Disqualification + Winner Spotlight + Sidebar Hover Collapse
+
+Act as a Principal FinTech Software Architect, Senior Firebase Developer, Competition Platform Engineer, Trading Risk Management Specialist, and Premium UI/UX Designer with 15+ years of experience.
+
+I am upgrading the existing TradeVault Competition Arena.
+
+I have provided two screenshots showing the current Competition interface and Tradebook.
+
+Study these references before changing anything.
+
+The current Competition Arena has these problems:
+
+1. Competition poster image upload does not work correctly.
+2. Winner/prize-related images are not being displayed properly.
+3. Leaderboard and Rankings are not informative enough.
+4. Participants' ranking, profit target progress, number of trades, win/loss status and eligibility are not clearly displayed.
+5. Only two large trading objective cards are displayed.
+6. Profit Target and Minimum Trades objective cards are missing.
+7. Competition Tradebook and personal Trading History must maintain separate data scopes.
+8. Rule breaches do not consistently produce the correct participant result.
+9. Disqualified participants can still potentially access Add Trade.
+10. Winner recognition and celebration need proper integration with actual winning criteria.
+11. The Competition Arena has unnecessary visible sections.
+12. The desktop sidebar takes too much space and needs automatic hover collapse/expand behavior.
+
+I want a complete but controlled update.
+
+IMPORTANT:
+
+- Do not rebuild the entire TradeVault application.
+- Do not modify Investment Center.
+- Do not delete existing accounts or trade records.
+- Do not change unrelated Dashboard, Journal or News functionality.
+- Preserve the existing Public/Private Competition system.
+- Preserve existing Add Trade functionality.
+- Preserve existing Minimum Trading Days and Winning Criteria.
+- Preserve existing Competition Rules.
+- Preserve Edit Tradebook and Delete Executed Trade functionality.
+- First audit the existing implementation, then fix it.
+
+---
+
+PRIORITY 1 — FIX COMPETITION POSTER, PRIZE IMAGE AND WINNER IMAGE UPLOAD
+
+This is the first task.
+
+Currently, the Competition poster image upload is not working correctly.
+
+The uploaded poster and prize/winner images must actually upload, persist and display.
+
+Do not solve this by simply accepting an image URL or displaying a local preview that disappears after refresh.
+
+A. Identify the existing image problems
+
+Inspect:
+
+- Competition creation form.
+- Existing poster image upload component.
+- Firebase Storage configuration.
+- Upload request.
+- Upload response.
+- Firestore competition document.
+- Storage paths.
+- Download URL retrieval.
+- Image access rules.
+- Image preview.
+- Image replacement.
+- Image removal.
+- Competition card rendering.
+- Competition profile rendering.
+- Winner celebration rendering.
+
+Find the actual root cause.
+
+Do not recreate the same broken upload functionality in another component.
+
+B. Implement three distinct image fields
+
+These images must have different purposes.
+
+1. Competition Poster
+
+This is the main image uploaded by the creator while creating or editing a competition.
+
+Display it in:
+
+- Competition Arena outer listing.
+- Competition profile.
+- Competition overview.
+- Competition marketplace card.
+
+Allow:
+
+- Upload.
+- Preview.
+- Replace.
+- Remove.
+
+2. Prize Pool Image
+
+This is an optional image showing the actual prize.
+
+Examples:
+
+- Trophy.
+- Cash prize poster.
+- Pizza.
+- Burger.
+- Headphones.
+- Gift.
+- Custom reward.
+
+Display it in:
+
+- Prize Pool section.
+- Competition overview.
+- Leaderboard page prize banner.
+- Winner celebration, where appropriate.
+
+Keep the prize image separate from the Competition Poster.
+
+3. Winner Profile Image
+
+When a participant becomes the verified winner:
+
+- Retrieve the actual winner's profile picture from their user profile.
+- Display it prominently in the Winner Spotlight.
+- Display winner name and ranking.
+- Display actual verified result.
+
+Do not use the competition creator's profile picture as the winner image.
+
+Do not use a random image or the prize image as the winner's face.
+
+If the user's profile picture is unavailable, use a neutral initials/avatar fallback.
+
+Optionally allow the competition creator to upload a separate winner celebration/banner graphic, but the actual winner's avatar and name must remain the primary identity.
+
+C. Upload workflow
+
+Use the existing Firebase Storage architecture.
+
+Suggested storage paths:
+
+competitions/{competitionId}/poster/{fileId}
+competitions/{competitionId}/prizes/{fileId}
+users/{uid}/profile/avatar
+
+Use stable storage paths rather than relying only on temporary browser URLs.
+
+Support:
+
+- JPG.
+- JPEG.
+- PNG.
+- WebP.
+
+Maximum upload size: 5 MB by default, configurable.
+
+Validate:
+
+- MIME type.
+- File size.
+- Actual supported image content.
+- Authenticated owner.
+- Competition ownership.
+- File upload success.
+
+Do not accept arbitrary executable files disguised as images.
+
+D. Persistent image data
+
+After successful upload, store the image metadata in the correct competition document:
+
+- Storage path.
+- File type.
+- Original file name.
+- File size.
+- Owner UID.
+- Uploaded timestamp.
+
+For public competitions, serve the image through an approved image URL.
+
+For private competitions, enforce authorized image access. Do not make private competition poster or prize images publicly accessible simply because a download URL exists.
+
+Use suitable authorized download URLs or a secure backend image delivery method.
+
+Do not store base64 image data inside Firestore.
+
+E. Image display and failures
+
+Use image preview and proper rendering.
+
+Requirements:
+
+- Preserve image aspect ratio.
+- Use responsive "object-fit: cover".
+- Allow a suitable poster focal point where practical.
+- Handle image load errors.
+- Handle expired/invalid URLs.
+- Provide a branded fallback image.
+- Do not use random stock images.
+- Do not show another competition's poster.
+- Do not display a prize image as a poster without a clear fallback rule.
+
+When an old poster is replaced, remove the old Storage object only after confirming the replacement has uploaded and saved successfully.
+
+Do not leave Firestore pointing to an upload that failed.
+
+Do not delete historical competition image records unnecessarily.
+
+F. Image testing
+
+Test:
+
+1. Android gallery upload.
+2. Android file picker.
+3. Desktop file picker.
+4. Image preview.
+5. Image replacement.
+6. Image removal.
+7. Successful storage upload.
+8. Persistence after page refresh.
+9. Competition poster display.
+10. Prize image display.
+11. Winner avatar display.
+12. Missing-avatar fallback.
+13. Private competition image access.
+14. Upload failure.
+15. Oversized file rejection.
+
+---
+
+PRIORITY 2 — COMPLETELY UPGRADE LEADERBOARD & RANKINGS
+
+This is the second major task.
+
+The current Leaderboard is too basic.
+
+I want it to become a premium competition leaderboard with detailed participant cards.
+
+Do not show only rank and P&L.
+
+Every participant card should tell the user how that participant is performing and how close they are to the competition target.
+
+A. Prize Pool Banner at the Top
+
+At the top of Leaderboard & Rankings, add a large premium Prize Pool banner.
+
+Display:
+
+- Prize Pool image uploaded by creator.
+- Prize title.
+- Prize description.
+- Amount and currency, if monetary.
+- Number of winners, if configured.
+- Reward status: Pending / Awarded / Fulfilled.
+
+Examples:
+
+- $100 Cash Prize.
+- ₹5,000 Prize Pool.
+- Pizza + Burger.
+- Custom Reward.
+
+Do not fabricate reward information.
+
+If a prize has not been configured, show "No Prize Pool Configured".
+
+The Prize Pool must appear above the leaderboard rankings.
+
+Use a premium gold striped card with subtle trophy artwork.
+
+B. Current Ranking Cards
+
+Create large participant cards.
+
+Use the uploaded competition styling:
+
+- Dark navy/charcoal surface.
+- Subtle diagonal stripes.
+- Fine border.
+- Semantic performance colours.
+- Large readable name.
+- Profile photograph.
+- Large rank badge.
+
+Display:
+
+Participant identity
+
+- Current rank.
+- Real profile photo.
+- Full participant name.
+- Username where available.
+- Joined date where permitted.
+- Participant status.
+
+Performance
+
+- Current P&L.
+- Return percentage.
+- Current R-multiple if supported.
+- Total eligible trades.
+- Winning trades.
+- Losing trades.
+- Breakeven trades.
+- Win Rate.
+- Profit Factor, where sufficient data exists.
+
+Profit Target Progress
+
+- Required target.
+- Achieved amount.
+- Remaining amount.
+- Percentage completed.
+- Progress bar.
+
+Example:
+
+Profit Target: $500
+
+Achieved: $350
+
+Remaining: $150
+
+Progress: 70%
+
+Use actual values and the configured competition winning rule.
+
+Trading progress
+
+- Minimum Trading Days completed.
+- Minimum Trading Days required.
+- Minimum Trades completed.
+- Minimum Trades required.
+- Rule compliance status.
+- Current eligibility.
+
+Participant status
+
+Use clear states:
+
+- Active.
+- Leading.
+- Target Achieved.
+- Eligibility Pending.
+- Qualified.
+- Disqualified.
+- Eliminated.
+- Competition Completed.
+
+Do not use "Winner" until the winner has been finally verified.
+
+C. Top Three Podium Design
+
+Create a premium Top 3 display:
+
+1. Rank #1 — Gold.
+2. Rank #2 — Silver.
+3. Rank #3 — Bronze.
+
+Show:
+
+- Real participant profile picture.
+- Name.
+- Current P&L.
+- Return.
+- Target progress.
+
+The Rank #1 card should be the most prominent.
+
+Do not use a podium if fewer than the required participants have eligible rankings.
+
+D. All Participants Ranking List
+
+Below the Top 3, display every eligible participant in ranking order.
+
+Each row/card should include:
+
+- Rank.
+- Avatar.
+- Name.
+- P&L.
+- Percentage return.
+- Number of trades.
+- Wins.
+- Losses.
+- Win rate.
+- Target progress.
+- Eligibility.
+- Current status.
+
+Provide sorting where supported:
+
+- Current Rank.
+- Highest P&L.
+- Highest Return.
+- Win Rate.
+- Total Trades.
+- Target Progress.
+
+Sorting must not silently change the official competition winner calculation.
+
+Clearly distinguish official rank from the currently selected display sort.
+
+E. Participant Trade Performance Details
+
+When the user clicks a participant card, open an expandable details panel or participant performance page.
+
+Display:
+
+- Total trades.
+- Winning trades.
+- Losing trades.
+- Breakeven trades.
+- Recent trade outcomes.
+- Instrument-wise activity.
+- Session performance.
+- Daily P&L.
+- Minimum trading days.
+- Target progress.
+- Rule compliance.
+
+Show each trade outcome as:
+
+- Win.
+- Loss.
+- Breakeven.
+
+Display trade symbol, direction, timestamp and P&L according to the competition's existing participant data visibility policy.
+
+Do not expose private records outside the competition's permitted visibility.
+
+F. Ranking calculation
+
+Do not invent rank values.
+
+Use the configured winning criteria and official competition scoring calculation.
+
+For equal scores:
+
+- Apply the existing tiebreak rule.
+- If no tie rule exists, display a tied rank instead of arbitrarily assigning a winner.
+
+Disqualified/eliminated participants should not appear as eligible winners.
+
+They may remain visible in the competition participant list with a clearly labelled status, depending on existing visibility rules.
+
+Do not mix personal Dashboard statistics with leaderboard totals.
+
+---
+
+PRIORITY 3 — ADD FOUR LARGE TRADING OBJECTIVE CARDS
+
+Currently, Competition Overview has:
+
+1. Daily Drawdown Level.
+2. Maximum Drawdown Level.
+
+Keep both.
+
+Add two more cards:
+
+3. Profit Target Level.
+4. Minimum Trades Required.
+
+All four must appear prominently near the top of Account Overview.
+
+A. Daily Drawdown Level
+
+Display:
+
+- Daily drawdown limit.
+- Daily drawdown used.
+- Remaining allowance.
+- Percentage consumed.
+- Progress bar.
+- Rule status.
+
+Follow the actual competition drawdown model.
+
+B. Maximum Drawdown Level
+
+Display:
+
+- Maximum drawdown limit.
+- Current total drawdown.
+- Remaining allowance.
+- Percentage consumed.
+- Progress bar.
+- Compliance status.
+
+Support the currently configured static/trailing/other supported model.
+
+C. Profit Target Level
+
+Display:
+
+- Configured profit target.
+- Achieved eligible profit.
+- Remaining profit.
+- Percentage completed.
+- Target status.
+
+Example:
+
+Required Target: $500
+
+Current Eligible Profit: $350
+
+Remaining: $150
+
+Progress: 70%
+
+Use the actual winning/scoring basis.
+
+If the competition uses percentage targets, convert the target using the original starting capital and the configured currency.
+
+Do not use current balance as original starting capital.
+
+Do not mix gross and net P&L.
+
+If the competition's winning criteria require additional checks, display:
+
+"Target Achieved — Eligibility Pending"
+
+until all mandatory conditions are fulfilled.
+
+D. Minimum Trades Required
+
+Display:
+
+- Required minimum trades.
+- Completed eligible trades.
+- Remaining trades.
+- Completion percentage.
+- Eligibility status.
+
+Example:
+
+Required Trades: 10
+
+Completed: 7
+
+Remaining: 3
+
+Progress: 70%
+
+Count only valid qualifying competition trades.
+
+Exclude:
+
+- Draft.
+- Rejected.
+- Cancelled.
+- Deleted.
+- Duplicate.
+- Invalid trades.
+
+Do not count the same trade multiple times.
+
+E. Minimum Trading Days
+
+Preserve the existing Minimum Trading Days progress panel.
+
+Keep it separate from Minimum Trades.
+
+Example:
+
+Minimum Trading Days: 5
+
+Completed: 3
+
+Remaining: 2
+
+A participant can complete many trades in one day, but that counts as one trading day.
+
+F. Objective card design
+
+Use four large premium cards.
+
+Desktop:
+
+- Four cards across where enough width exists.
+- Otherwise two-by-two.
+
+Mobile:
+
+- Two-column cards when labels and values remain readable.
+- Single-column only when necessary.
+
+Use:
+
+- Daily Drawdown: red/orange risk tone.
+- Maximum Drawdown: blue/teal risk tone.
+- Profit Target: green/gold positive tone.
+- Minimum Trades: violet/blue progress tone.
+
+Use diagonal stripes and subtle semantic glow.
+
+Never display a full progress bar for unavailable data.
+
+---
+
+PRIORITY 4 — CORRECT COMPETITION TRADEBOOK AND PERSONAL TRADING HISTORY SEPARATION
+
+I want two distinct data experiences.
+
+A. Competition Tradebook
+
+The Competition Tradebook must show all eligible executed trades belonging to all participants in the current competition, according to the competition's visibility rules.
+
+This is the shared competition tradebook.
+
+Display:
+
+- Participant name.
+- Instrument.
+- Direction.
+- Trade timestamp.
+- Actual P&L.
+- R-multiple where available.
+- Verified status.
+- View Trade.
+- Edit Tradebook for authorized owner.
+- Delete Executed Trade for authorized owner.
+
+Preserve existing search and filters:
+
+- All Traders.
+- Selected Trader.
+- All Markets.
+- Selected Market.
+- All Outcomes.
+- Wins.
+- Losses.
+- Breakeven.
+
+The total trade count must reflect the actual filtered result.
+
+Do not combine trades from other competitions.
+
+B. Personal Trading History
+
+When the user opens Trading History inside Competition Overview, display only the currently authenticated user's own competition trades.
+
+Required filters:
+
+- Current participant UID.
+- Current competition ID.
+- Current account context where applicable.
+- Valid trade status.
+- Not deleted.
+
+Do not display:
+
+- Friend's trades.
+- Another participant's personal history.
+- Trades from another competition.
+
+The current user should see:
+
+- Their own trades.
+- Their win/loss outcomes.
+- Their own P&L.
+- Their own trade dates.
+- Their own execution records.
+
+C. Shared data rules
+
+Keep separate queries for:
+
+- Shared Competition Tradebook.
+- Personal Trading History.
+- Individual Participant Analytics.
+- Aggregate Leaderboard.
+
+Do not reuse a shared "All Participants" array for personal history.
+
+Do not use the same cached aggregate object for all participants.
+
+Enforce data access in the backend and Firestore Security Rules.
+
+---
+
+PRIORITY 5 — AUTOMATIC COMPETITION RESULT AND RULE-BREACH SYSTEM
+
+This is a critical functional requirement.
+
+When a participant reaches a mandatory competition limit or winning target, the system must display the correct result automatically.
+
+A. Daily Loss Limit Reached
+
+When a participant reaches or breaches the configured daily loss limit:
+
+1. Recalculate using authoritative competition account data.
+2. Validate the configured daily drawdown model.
+3. Determine the competition-local date.
+4. Persist the rule event.
+5. Update participant status.
+6. Lock future Add Trade actions for that competition where the rule specifies elimination.
+7. Display a result popup.
+
+Popup:
+
+YOU ARE OUT OF THIS COMPETITION
+
+Message:
+
+"You have reached the configured Daily Loss Limit. Your competition trading access has been disabled."
+
+Show:
+
+- Actual daily loss.
+- Configured daily loss limit.
+- Breach timestamp.
+- Rule violated.
+- Participant status.
+
+Provide:
+
+- View Leaderboard.
+- View Competition Rules.
+
+Do not allow Add Trade after a confirmed permanent disqualification.
+
+B. Maximum Loss Limit Reached
+
+Use the same process for Maximum Drawdown / Maximum Loss.
+
+Popup:
+
+MAXIMUM LOSS LIMIT REACHED
+
+"You have breached the competition's maximum drawdown rule. You are no longer eligible to continue trading in this competition."
+
+Show actual values and rule.
+
+C. Important rule distinction
+
+Inspect the existing competition rule consequence.
+
+If the competition has an explicit permanent-elimination rule, set the status to:
+
+"disqualified"
+
+If it has a different configured consequence, enforce that consequence.
+
+Do not implement an arbitrary daily lock if the competition rules say permanent elimination.
+
+For the requested default behavior, a confirmed daily loss or maximum loss breach must remove the participant from active competition trading.
+
+Do not trigger a result merely because a display value is rounded to the threshold.
+
+Use the underlying precise numeric values.
+
+D. Profit Target Achieved
+
+When the participant reaches the configured profit target:
+
+1. Validate actual eligible profit.
+2. Check winning criteria.
+3. Check minimum trades.
+4. Check minimum trading days.
+5. Check drawdown compliance.
+6. Check other mandatory competition rules.
+
+If every required condition is met:
+
+- Mark the participant qualified or final winner according to the configured winning method.
+- Show the Winner Spotlight.
+- Display the winner avatar.
+- Display the winner name.
+- Display result and prize.
+- Trigger celebration once.
+
+If other mandatory conditions remain incomplete:
+
+PROFIT TARGET ACHIEVED — ELIGIBILITY PENDING
+
+Show exactly which requirements remain.
+
+Do not prematurely declare the final winner.
+
+E. Add Trade lock
+
+If a participant becomes permanently disqualified/eliminated:
+
+- Disable Add Trade for that competition.
+- Hide or disable the trade submission form.
+- Prevent direct API submissions.
+- Preserve their existing historical trades.
+- Keep Competition Overview readable.
+- Keep Leaderboard accessible.
+- Keep Competition Tradebook accessible according to permissions.
+- Keep Rules & Fair Play accessible.
+- Keep personal Trading History accessible.
+
+This lock must apply only to that competition.
+
+It must not disable:
+
+- TradeVault account.
+- Personal Journal.
+- Other competitions.
+- Other active accounts.
+- Dashboard.
+
+F. Result status persistence
+
+Create or reuse a trusted participant result model.
+
+Suggested statuses:
+
+- active.
+- target_achieved.
+- eligibility_pending.
+- qualified.
+- winner.
+- daily_loss_breached.
+- maximum_loss_breached.
+- disqualified.
+- completed.
+
+Use authoritative backend calculations.
+
+Do not trust frontend-submitted status fields.
+
+Record:
+
+- Competition ID.
+- Participant UID.
+- Rule triggered.
+- Actual value.
+- Configured threshold.
+- Event timestamp.
+- Status change.
+- Finalization source.
+
+Prevent duplicate rule events.
+
+Allow recalculation only through a trusted correction/admin workflow if underlying trade data is legitimately corrected.
+
+---
+
+PRIORITY 6 — WINNER POSTER AND PREMIUM WINNER SPOTLIGHT
+
+When a participant becomes the verified winner under the configured winning criteria, display a large visual Winner Spotlight.
+
+Place it prominently in:
+
+- Competition Overview.
+- Leaderboard & Rankings.
+- Competition completed view.
+
+A. Winner Spotlight content
+
+Display:
+
+- Winner's actual profile photo.
+- Winner's full name.
+- Official rank.
+- Winning result.
+- Return percentage if supported.
+- Winning criterion.
+- Actual configured Prize Pool.
+- Prize image if uploaded.
+
+The visual should feel like a premium competition championship poster.
+
+Use:
+
+- Large image.
+- Gold trophy.
+- Gold/light glow.
+- Flower petals.
+- Confetti.
+- Premium striped surround.
+
+B. Winner celebration
+
+When a final winner event is verified:
+
+- Open winner celebration modal.
+- Display name and actual profile picture.
+- Play celebratory sound if permitted.
+- Animate tasteful flowers/confetti.
+- Display prize.
+- Display verified winning result.
+
+Respect mute preference and reduced-motion settings.
+
+Do not play sound repeatedly on every reload.
+
+Use an idempotent winner event ID.
+
+Do not trigger celebration for:
+
+- Provisional leader.
+- Target achieved but eligibility pending.
+- Unverified client calculation.
+- Disqualified participant.
+
+C. More than one participant
+
+If the competition's configured rule permits multiple winners:
+
+- Display the actual number of winners.
+- Show the correct ranking and configured prizes.
+- Do not silently replace additional winners with one winner.
+
+Follow existing tie and winning criteria.
+
+---
+
+PRIORITY 7 — REMOVE THREE UNNECESSARY COMPETITION SECTIONS
+
+I want these visible Competition Arena sections removed because I do not use them:
+
+1. Competition AI.
+2. Mini Challenge.
+3. Audit Log.
+
+Remove these from:
+
+- Competition vertical sidebar.
+- Competition Overview workspace cards.
+- Main Competition navigation.
+- Feature counters.
+- Search/navigation index.
+- User-facing route list.
+
+Do not keep empty placeholder cards.
+
+Ensure the remaining sections use available space naturally.
+
+IMPORTANT DATA SAFETY
+
+Removing these sections from the interface does not mean deleting important historical or system records.
+
+- Preserve internal security/audit records required for authorization and data integrity.
+- Do not delete old competition trade records.
+- Do not delete historical user data.
+- Do not cascade-delete Firestore subcollections.
+- Do not break references from other modules.
+
+If the visible Audit Log page is removed, retain essential backend event records internally.
+
+Redirect old user-facing routes to Competition Overview or a suitable existing page.
+
+Do not expose a broken page or blank route.
+
+Keep all other existing Competition sections:
+
+- Competition Overview.
+- Leaderboard & Rankings.
+- Rules & Fair Play.
+- Participants.
+- Competition Tradebook.
+- Performance Curve.
+- Head-to-Head Compare.
+
+Do not remove these sections.
+
+---
+
+PRIORITY 8 — DESKTOP SIDEBAR AUTOMATIC HOVER COLLAPSE/EXPAND
+
+This behavior is for desktop users only.
+
+The existing TradeVault left sidebar currently occupies too much width.
+
+I want it to behave as follows:
+
+Normal collapsed state
+
+When the mouse cursor is outside the sidebar:
+
+- The sidebar collapses to a slim icon-only rail.
+- Keep the icons visible.
+- Preserve the selected section indicator.
+- Hide text labels without breaking navigation.
+- Main page content gains horizontal space.
+
+Expanded hover state
+
+When the mouse cursor enters the sidebar:
+
+- Expand smoothly to the original full width.
+- Show all navigation labels.
+- Show category headings.
+- Show badges and section names.
+- Preserve current navigation position.
+
+When the mouse leaves:
+
+- Collapse again smoothly.
+
+A. Desktop-only behavior
+
+Apply hover-collapse only on desktop devices supporting hover and a fine pointer.
+
+Do not use hover-collapse on:
+
+- Mobile.
+- Touchscreen-only tablets.
+
+For mobile/tablet:
+
+- Preserve the existing menu button and drawer behavior.
+- Do not make the sidebar impossible to open.
+
+B. Accessibility
+
+Also expand the sidebar when:
+
+- Keyboard focus enters the navigation.
+- User activates a dedicated pin/lock option.
+
+Provide an optional Pin Sidebar button:
+
+- Unpinned: automatic hover collapse.
+- Pinned: remain expanded.
+
+Default:
+
+- Unpinned on desktop.
+- Existing mobile drawer default preserved.
+
+C. Smooth animation
+
+Use a restrained transition:
+
+- Width.
+- Label opacity.
+- Icon position.
+- Main content spacing.
+
+Avoid abrupt layout jumps.
+
+Keep the content aligned.
+
+Do not cause charts to resize repeatedly in a jarring way.
+
+Respect "prefers-reduced-motion".
+
+D. Sidebar state
+
+Do not store hover state as a permanent user preference.
+
+The Pin preference may persist per user/browser as appropriate.
+
+Do not modify navigation routes.
+
+Do not break active page state.
+
+---
+
+PRIORITY 9 — PREMIUM RESPONSIVE DESIGN
+
+Use the existing TradeVault premium striped design system.
+
+Do not create a different visual language.
+
+Color system
+
+Use semantic colors:
+
+- Daily Drawdown: Red/Orange.
+- Maximum Drawdown: Blue/Teal.
+- Profit Target: Green/Gold.
+- Minimum Trades: Violet/Blue.
+- Rank #1: Gold.
+- Rank #2: Silver.
+- Rank #3: Bronze.
+- Winning P&L: Teal.
+- Losing P&L: Red.
+- Disqualified: Red.
+- Active: Green.
+- Pending: Amber.
+
+Premium styling
+
+Use:
+
+- Dark navy and charcoal surfaces.
+- Subtle diagonal stripes.
+- Thin borders.
+- Restrained glow.
+- Clear section headers.
+- Large numerical metrics.
+- Tabular numeric typography.
+- Readable progress bars.
+- Balanced spacing.
+
+Do not make every card glow in the same color.
+
+Do not place stripes over important poster imagery in a way that makes the image unreadable.
+
+Desktop layout
+
+Leaderboard:
+
+- Large winner/prize banner.
+- Top 3 podium.
+- Participant ranking cards.
+- Participant detail expansion.
+
+Competition Overview:
+
+- Four objective cards near the top.
+- Minimum Trading Days strip.
+- Trading Stats.
+- Performance chart.
+- Account summary.
+
+Mobile layout
+
+- Single-column ranking cards where required.
+- Winner poster responsive.
+- Four objective cards arranged in two columns where readable.
+- Full-width Add Trade action.
+- Compact participant stats.
+- No horizontal page overflow.
+- Comfortable touch targets.
+- No clipped action buttons.
+- No tables that require page-wide horizontal scrolling.
+
+Tablet layout
+
+- Adaptive two-column cards.
+- Appropriate sidebar drawer.
+- Responsive participant ranking.
+- Readable progress and status.
+
+---
+
+PRIORITY 10 — DATA ACCURACY AND OWNERSHIP
+
+This must work with the existing participant data model.
+
+Every participant's personal statistics must be scoped to the participant UID.
+
+The Competition Leaderboard can show all eligible participants.
+
+The Competition Tradebook can display all authorized competition trades.
+
+The personal Trading History must display only the authenticated user's own trades.
+
+The new Leaderboard card must calculate each participant's statistics independently.
+
+Do not use a combined global trade array for personal metrics.
+
+Do not calculate target progress using another participant's P&L.
+
+Do not calculate another user's drawdown from the current user's account.
+
+Do not use the frontend's selected filter as an authorization mechanism.
+
+Enforce all ownership and participant access rules through the trusted backend and Firestore Security Rules.
+
+---
+
+PRIORITY 11 — TESTING
+
+Image tests
+
+1. Competition poster upload.
+2. Prize image upload.
+3. Winner profile avatar retrieval.
+4. Winner poster display.
+5. Image persistence.
+6. Replace and remove.
+7. Private image access.
+8. Storage errors.
+9. Broken image fallback.
+
+Leaderboard tests
+
+1. One participant.
+2. Three participants.
+3. Top three podium.
+4. Profit target progress.
+5. Minimum trades progress.
+6. Minimum trading days progress.
+7. Win/loss statistics.
+8. Disqualified participant.
+9. Tied ranking.
+10. Prize Pool banner.
+11. Participant detail expansion.
+
+Objective card tests
+
+1. Daily Drawdown.
+2. Maximum Drawdown.
+3. Profit Target.
+4. Minimum Trades.
+5. No-data states.
+6. Actual currency.
+7. Percentage calculation.
+8. Threshold boundaries.
+9. Incorrect or missing data.
+
+Rule outcome tests
+
+1. Daily loss limit reached.
+2. Daily loss limit breached.
+3. Maximum drawdown reached.
+4. Profit target reached.
+5. Profit target reached with minimum trades incomplete.
+6. Profit target reached with trading days incomplete.
+7. Disqualified participant tries Add Trade.
+8. Participant views Leaderboard after disqualification.
+9. Participant can still open personal history.
+10. Rule event duplication prevention.
+
+Tradebook and history tests
+
+1. All participants visible in shared Tradebook.
+2. Only own trades visible in Trading History.
+3. Participant filters work.
+4. Market filters work.
+5. Outcome filters work.
+6. Edit Tradebook remains functional.
+7. Delete Executed Trade remains functional.
+8. Deletion recalculates affected participant analytics.
+
+Sidebar tests
+
+1. Desktop mouse outside collapses.
+2. Desktop mouse enters expands.
+3. Pointer leaves collapses.
+4. Keyboard focus expands.
+5. Pin prevents automatic collapse.
+6. Unpin restores hover behavior.
+7. Mobile drawer works.
+8. Tablet drawer works.
+9. Active navigation remains correct.
+10. Content does not jump or overflow.
+
+---
+
+PRIORITY 12 — IMPLEMENTATION SAFETY
+
+Before coding:
+
+1. Audit existing competition schema.
+2. Audit existing image-upload implementation.
+3. Audit Firebase Storage.
+4. Audit user profile avatar fields.
+5. Audit winner event calculation.
+6. Audit competition rule evaluation.
+7. Audit participant membership.
+8. Audit leaderboard calculation.
+9. Audit trade ownership.
+10. Audit Add Trade route protection.
+11. Audit existing sidebar architecture.
+
+Make a checkpoint before modifying.
+
+Do not overwrite existing competition records.
+
+Do not modify starting capital or trade history.
+
+Do not remove existing public/private competition functionality.
+
+Do not break four-digit invitation codes.
+
+Do not remove existing email or in-app notification functionality.
+
+Do not modify email notification settings in this update.
+
+---
+
+FINAL ACCEPTANCE CRITERIA
+
+The update is not complete until:
+
+1. Competition poster uploads and remains visible after refresh.
+2. Prize Pool image uploads and remains visible.
+3. Winner image uses the actual winner's profile picture.
+4. Winner Spotlight displays the right image, name and verified result.
+5. Prize Pool banner appears at the top of the Leaderboard.
+6. Leaderboard displays current ranking in detailed participant cards.
+7. Each participant card shows name, avatar, trades, wins, losses and target progress.
+8. Official ranks remain correct.
+9. Daily Drawdown card works.
+10. Maximum Drawdown card works.
+11. Profit Target card works.
+12. Minimum Trades card works.
+13. Minimum Trading Days remains accurate.
+14. Shared Competition Tradebook shows authorized participants' competition trades.
+15. Personal Trading History displays only the current user's trades.
+16. Daily loss breach creates a real backend status event.
+17. Maximum loss breach creates a real backend status event.
+18. Add Trade becomes unavailable after confirmed disqualification.
+19. Disqualified users can still view permitted competition information and Leaderboard.
+20. Profit Target achievement shows the correct target/eligibility state.
+21. Final winner triggers celebration only after verified winning criteria.
+22. Competition AI is removed from visible navigation.
+23. Mini Challenge is removed from visible navigation.
+24. Audit Log is removed from visible navigation while essential backend audit data is preserved.
+25. Existing Competition sections continue working.
+26. Desktop sidebar collapses outside its hover area and expands on hover.
+27. Pin and keyboard access work.
+28. Mobile and tablet navigation remain unchanged and usable.
+29. No original user data is lost.
+30. No fabricated statistics or fake winner records exist.
+
+---
+
+FINAL IMPLEMENTATION REPORT
+
+After completing, report:
+
+1. Image upload root cause.
+2. Poster upload verified.
+3. Prize image upload verified.
+4. Winner avatar display verified.
+5. Leaderboard changes.
+6. Participant card calculation results.
+7. Four objective cards verified.
+8. Participant trade separation verified.
+9. Personal Trading History verified.
+10. Rule breach and disqualification tests.
+11. Add Trade locking tests.
+12. Winner celebration tests.
+13. Sections removed from navigation.
+14. Backend audit data preserved.
+15. Desktop hover sidebar verified.
+16. Tablet/mobile navigation verified.
+17. Firebase Security Rules changes.
+18. Files/components modified.
+19. Remaining configuration requirements.
+
+Do not mark a feature complete just because its button or card exists.
+
+FINAL GOAL:
+
+Make the TradeVault Competition Arena a professional competition platform.
+
+Fix actual image uploads, create a premium participant leaderboard, show each user's real performance and ranking, add the Profit Target and Minimum Trades objective cards, separate shared Tradebook from personal Trading History, automatically enforce competition rules, celebrate verified winners, remove unused visible sections, and make desktop sidebar navigation intelligently collapse and expand.
+
+Preserve existing working functionality and user data.

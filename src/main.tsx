@@ -14,7 +14,10 @@ if (typeof window !== 'undefined') {
     }
 
     const combined = collectStrings.join(' ');
+    const isOpaqueCrossOriginScriptError =
+      msg === 'Script error.' && !source && !errorObj;
     return (
+      isOpaqueCrossOriginScriptError ||
       combined.includes('ResizeObserver') ||
       combined.includes('ResizeObserver loop completed with undelivered notifications') ||
       combined.includes('ResizeObserver loop limit exceeded') ||
@@ -120,13 +123,58 @@ import { ThemeProvider } from '@/components/ThemeProvider';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { DataProvider } from '@/contexts/DataContext';
 import { ArenaProvider } from '@/contexts/ArenaContext';
+import { NotificationProvider } from '@/contexts/NotificationContext';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { registerSW } from 'virtual:pwa-register';
 
-// Register service worker for PWA update management in production
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  registerSW({ immediate: true });
+// Register service worker only in production; in dev, clear any stale SW so module fetches are never intercepted
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  if (import.meta.env.PROD) {
+    import('virtual:pwa-register')
+      .then(({ registerSW }) => registerSW({ immediate: true }))
+      .catch(() => {});
+  } else {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+  }
+}
+
+async function loadAppWithRetry(retries = 2) {
+  let lastError: any;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const mod = await import('./App.tsx');
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('tv_boot_reload_count');
+      }
+      return mod;
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+      }
+    }
+  }
+
+  const msg = String(lastError?.message || lastError || '');
+  const isModuleFetchError =
+    msg.includes('Failed to fetch dynamically imported module') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('Importing a module script failed') ||
+    lastError?.name === 'ChunkLoadError';
+
+  if (isModuleFetchError && typeof window !== 'undefined') {
+    const count = parseInt(sessionStorage.getItem('tv_boot_reload_count') || '0', 10);
+    if (count < 2) {
+      sessionStorage.setItem('tv_boot_reload_count', String(count + 1));
+      window.location.reload();
+      await new Promise(() => {});
+    }
+  }
+
+  throw lastError;
 }
 
 async function mountTradeVault() {
@@ -138,7 +186,7 @@ async function mountTradeVault() {
 
   try {
     const [{ default: App }] = await Promise.all([
-      import('./App.tsx')
+      loadAppWithRetry(2)
     ]);
 
     createRoot(rootElement).render(
@@ -147,12 +195,14 @@ async function mountTradeVault() {
           <BrowserRouter>
             <ThemeProvider>
               <AuthProvider>
-                <DataProvider>
-                  <ArenaProvider>
-                    <OfflineIndicator />
-                    <App />
-                  </ArenaProvider>
-                </DataProvider>
+                <NotificationProvider>
+                  <DataProvider>
+                    <ArenaProvider>
+                      <OfflineIndicator />
+                      <App />
+                    </ArenaProvider>
+                  </DataProvider>
+                </NotificationProvider>
               </AuthProvider>
             </ThemeProvider>
           </BrowserRouter>

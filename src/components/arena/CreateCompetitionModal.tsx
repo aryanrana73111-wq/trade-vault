@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
-import { Arena, CompetitionScoringMode, PrivacyMode, FairPlayMode, WinningCriteria } from '@/types';
+import React, { useMemo, useState } from 'react';
+import { collection, doc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Arena, CompetitionScoringMode, CompetitionVisibility, PrivacyMode, FairPlayMode, WinningCriteria } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Input, Label, Textarea } from '@/components/ui/Input';
 import { createCompetition } from '@/lib/arenaService';
+import { getVisibilityDescription } from '@/lib/arenaVisibility';
+import {
+  CompetitionImageUploader,
+  type UploadedCompetitionImageValue
+} from '@/components/arena/CompetitionImageUploader';
 import {
   calculateCapitalPercentage,
   calculatePercentageFromAmount,
@@ -16,6 +23,7 @@ import {
   Copy,
   Check,
   Globe,
+  Lock,
   AlertCircle,
   ArrowRight,
   ShieldCheck,
@@ -41,6 +49,7 @@ export function CreateCompetitionModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const preGeneratedArenaId = useMemo(() => doc(collection(db, 'arenas')).id, [isOpen]);
 
   // Success state with generated code
   const [createdArena, setCreatedArena] = useState<Arena | null>(null);
@@ -49,10 +58,12 @@ export function CreateCompetitionModal({
   // Step 1: Basics & Capital
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [visibility, setVisibility] = useState<CompetitionVisibility>('private');
+  const [posterUpload, setPosterUpload] = useState<UploadedCompetitionImageValue | null>(null);
+  const [pendingPosterUpload, setPendingPosterUpload] = useState(false);
   const [durationDays, setDurationDays] = useState(14);
   const [startingBalance, setStartingBalance] = useState('5000');
   const [currency, setCurrency] = useState('USD');
-  const [maxMembers, setMaxMembers] = useState<number | undefined>(undefined);
   const [timezone, setTimezone] = useState(
     Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
   );
@@ -219,13 +230,23 @@ export function CreateCompetitionModal({
       return;
     }
 
+    if (pendingPosterUpload) {
+      setError('Please wait for your poster upload to complete.');
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
     try {
       const arena = await createCompetition({
+        id: preGeneratedArenaId,
         ownerId: user.uid,
         name: name.trim(),
         description: description.trim(),
+        visibility,
+        posterUrl: posterUpload?.url,
+        posterStoragePath: posterUpload?.storagePath,
+        posterMeta: posterUpload?.meta,
         durationDays,
         currency,
         startingBalance: parsedCapital,
@@ -247,7 +268,7 @@ export function CreateCompetitionModal({
         privacyMode,
         fairPlayMode,
         timezone,
-        maxMembers: maxMembers && Number(maxMembers) > 0 ? Number(maxMembers) : undefined,
+        maxMembers: undefined,
         minTrades: minTrades > 0 ? minTrades : 3,
         // No market or session restrictions: All markets and all sessions supported
         allowedMarkets: [],
@@ -504,18 +525,10 @@ export function CreateCompetitionModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Max Participants</Label>
-                  <select
-                    value={maxMembers || ''}
-                    onChange={(e) => setMaxMembers(e.target.value ? parseInt(e.target.value, 10) : undefined)}
-                    className="w-full h-10 px-3 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">Unlimited (Group)</option>
-                    <option value={2}>2 Traders (1-on-1 Duel)</option>
-                    <option value={5}>5 Traders (Small Circle)</option>
-                    <option value={10}>10 Traders (Inner Team)</option>
-                    <option value={25}>25 Traders (Trading Desk)</option>
-                  </select>
+                  <Label>Participants</Label>
+                  <div className="h-10 px-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center">
+                    Unlimited Participants
+                  </div>
                 </div>
               </div>
 
@@ -527,6 +540,59 @@ export function CreateCompetitionModal({
                   placeholder="e.g. Europe/London"
                 />
               </div>
+
+              <div className="space-y-2">
+                <Label>Visibility & Access Rules</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setVisibility('private')}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      visibility === 'private'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-ring)]'
+                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <Lock className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Private</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                      {getVisibilityDescription('private')}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVisibility('public')}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      visibility === 'public'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent-ring)]'
+                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                      <Globe className="w-3.5 h-3.5 text-sky-500" />
+                      <span>Public</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                      {getVisibilityDescription('public')}
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              <CompetitionImageUploader
+                competitionId={preGeneratedArenaId}
+                kind="poster"
+                userId={user?.uid}
+                label="Competition Poster Image (Optional)"
+                helperText="Recommended 16:9 banner. JPG, JPEG, PNG, or WebP up to 5 MB."
+                value={posterUpload}
+                onChange={setPosterUpload}
+                onPendingUploadChange={setPendingPosterUpload}
+                aspect="banner"
+              />
 
               {/* Informational Note on Universal Market & Session Support */}
               <div className="p-3.5 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200">
@@ -540,10 +606,10 @@ export function CreateCompetitionModal({
                 <Button
                   type="button"
                   onClick={() => setStep(2)}
-                  disabled={!name.trim()}
+                  disabled={!name.trim() || pendingPosterUpload}
                   className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)]"
                 >
-                  Continue to Scoring →
+                  {pendingPosterUpload ? 'Uploading Poster...' : 'Continue to Scoring →'}
                 </Button>
               </div>
             </div>
@@ -628,19 +694,19 @@ export function CreateCompetitionModal({
               </div>
 
               {/* Capital & Percentage Rules */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-4 shadow-xl">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
                       <Scale className="w-4 h-4 text-[var(--accent)]" />
-                      <h3 className="text-sm font-bold text-slate-100">Capital & Percentage Rules</h3>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Capital & Percentage Rules</h3>
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                       Percentages calculate automatically from starting capital ({formatCurrencyWithSymbol(parsedCapital, currency, 0)}).
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Starting:</span>
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Starting:</span>
                     <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)]">
                       {formatCurrencyWithSymbol(parsedCapital, currency, 0)}
                     </span>
@@ -648,35 +714,35 @@ export function CreateCompetitionModal({
                 </div>
 
                 {/* Instant Calculation Preview Box */}
-                <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                  <div className="p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                    <div className="text-[10px] uppercase font-bold text-slate-400">Starting Capital</div>
-                    <div className="text-sm font-mono font-black text-slate-100 mt-0.5">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                  <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400">Starting Capital</div>
+                    <div className="text-sm font-mono font-black text-slate-900 dark:text-slate-100 mt-0.5">
                       {formatCurrencyWithSymbol(parsedCapital, currency, 0)}
                     </div>
                   </div>
-                  <div className="p-2 rounded-lg bg-emerald-950/30 border border-emerald-800/40">
-                    <div className="text-[10px] uppercase font-bold text-emerald-400">Profit Target</div>
-                    <div className="text-sm font-mono font-black text-emerald-300 mt-0.5">
+                  <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40">
+                    <div className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400">Profit Target</div>
+                    <div className="text-sm font-mono font-black text-emerald-700 dark:text-emerald-300 mt-0.5">
                       {formatCurrencyWithSymbol(parseFloat(profitTargetAmount) || 0, currency, 2)}
                     </div>
-                    <div className="text-[10px] text-emerald-400/80 font-mono">({profitTargetPercent}%)</div>
+                    <div className="text-[10px] text-emerald-600 dark:text-emerald-400/80 font-mono">({profitTargetPercent}%)</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-rose-950/30 border border-rose-800/40">
-                    <div className="text-[10px] uppercase font-bold text-rose-400">Max Allowed Loss</div>
-                    <div className="text-sm font-mono font-black text-rose-300 mt-0.5">
+                  <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40">
+                    <div className="text-[10px] uppercase font-bold text-rose-700 dark:text-rose-400">Max Allowed Loss</div>
+                    <div className="text-sm font-mono font-black text-rose-700 dark:text-rose-300 mt-0.5">
                       {formatCurrencyWithSymbol(parseFloat(maxDrawdownAmount) || 0, currency, 2)}
                     </div>
-                    <div className="text-[10px] text-rose-400/80 font-mono">({maxDrawdownPercent}%)</div>
+                    <div className="text-[10px] text-rose-600 dark:text-rose-400/80 font-mono">({maxDrawdownPercent}%)</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-amber-950/30 border border-amber-800/40">
-                    <div className="text-[10px] uppercase font-bold text-amber-400">Daily Loss Limit</div>
+                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40">
+                    <div className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400">Daily Loss Limit</div>
                     {dailyDrawdownEnabled ? (
                       <>
-                        <div className="text-sm font-mono font-black text-amber-300 mt-0.5">
+                        <div className="text-sm font-mono font-black text-amber-700 dark:text-amber-300 mt-0.5">
                           {formatCurrencyWithSymbol(parseFloat(dailyDrawdownAmount) || 0, currency, 2)}
                         </div>
-                        <div className="text-[10px] text-amber-400/80 font-mono">({dailyDrawdownPercent}%)</div>
+                        <div className="text-[10px] text-amber-600 dark:text-amber-400/80 font-mono">({dailyDrawdownPercent}%)</div>
                       </>
                     ) : (
                       <div className="text-xs font-semibold text-slate-400 mt-2">Disabled</div>
@@ -686,25 +752,25 @@ export function CreateCompetitionModal({
 
                 {/* Validation Warnings */}
                 {isDailyDDInvalid && (
-                  <div className="p-2.5 rounded-lg bg-rose-950/50 border border-rose-800 text-rose-300 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+                  <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500 dark:text-rose-400" />
                     <span>Daily drawdown limit ({dailyDrawdownPercent}%) cannot exceed maximum total drawdown ({maxDrawdownPercent}%).</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {/* Profit Target */}
-                  <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800 space-y-2">
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-slate-200">Profit Target</Label>
-                      <div className="inline-flex rounded-md p-0.5 bg-slate-800 border border-slate-700">
+                      <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Profit Target</Label>
+                      <div className="inline-flex rounded-md p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                         <button
                           type="button"
                           onClick={() => setProfitTargetMode('percent')}
                           className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                             profitTargetMode === 'percent'
                               ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                              : 'text-slate-400 hover:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                           }`}
                         >
                           %
@@ -715,7 +781,7 @@ export function CreateCompetitionModal({
                           className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                             profitTargetMode === 'fixed'
                               ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                              : 'text-slate-400 hover:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                           }`}
                         >
                           {getCurrencySymbol(currency)}
@@ -749,26 +815,26 @@ export function CreateCompetitionModal({
                         />
                       </div>
                     )}
-                    <div className="text-[11px] text-slate-400 flex items-center justify-between">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
                       <span>Calculated Target:</span>
-                      <span className="font-mono font-semibold text-emerald-400">
+                      <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                         {formatCurrencyWithSymbol(parseFloat(profitTargetAmount) || 0, currency, 2)}
                       </span>
                     </div>
                   </div>
 
                   {/* Maximum Drawdown */}
-                  <div className="p-3 rounded-xl bg-slate-950/50 border border-slate-800 space-y-2">
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-slate-200">Max Total Drawdown</Label>
-                      <div className="inline-flex rounded-md p-0.5 bg-slate-800 border border-slate-700">
+                      <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Max Total Drawdown</Label>
+                      <div className="inline-flex rounded-md p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                         <button
                           type="button"
                           onClick={() => setMaxDrawdownMode('percent')}
                           className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                             maxDrawdownMode === 'percent'
                               ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                              : 'text-slate-400 hover:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                           }`}
                         >
                           %
@@ -779,7 +845,7 @@ export function CreateCompetitionModal({
                           className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                             maxDrawdownMode === 'fixed'
                               ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                              : 'text-slate-400 hover:text-slate-200'
+                              : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                           }`}
                         >
                           {getCurrencySymbol(currency)}
@@ -814,16 +880,16 @@ export function CreateCompetitionModal({
                         />
                       </div>
                     )}
-                    <div className="text-[11px] text-slate-400 flex items-center justify-between">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
                       <span>Max Allowed Loss:</span>
-                      <span className="font-mono font-semibold text-rose-400">
+                      <span className="font-mono font-semibold text-rose-600 dark:text-rose-400">
                         {formatCurrencyWithSymbol(parseFloat(maxDrawdownAmount) || 0, currency, 2)}
                       </span>
                     </div>
                   </div>
 
                   {/* Daily Drawdown */}
-                  <div className={`p-3 rounded-xl bg-slate-950/50 border transition-all space-y-2 ${dailyDrawdownEnabled ? 'border-slate-800' : 'border-slate-800/50 opacity-60'}`}>
+                  <div className={`p-3 rounded-xl bg-white dark:bg-slate-950/50 border transition-all space-y-2 ${dailyDrawdownEnabled ? 'border-slate-200 dark:border-slate-800' : 'border-slate-200/60 dark:border-slate-800/50 opacity-60'}`}>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <input
@@ -833,19 +899,19 @@ export function CreateCompetitionModal({
                           onChange={(e) => setDailyDrawdownEnabled(e.target.checked)}
                           className="rounded accent-[var(--accent)] focus:ring-[var(--accent)] w-3.5 h-3.5"
                         />
-                        <Label htmlFor="enable-daily-dd" className="text-xs font-semibold text-slate-200 cursor-pointer">
+                        <Label htmlFor="enable-daily-dd" className="text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
                           Daily Loss Limit
                         </Label>
                       </div>
                       {dailyDrawdownEnabled && (
-                        <div className="inline-flex rounded-md p-0.5 bg-slate-800 border border-slate-700">
+                        <div className="inline-flex rounded-md p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                           <button
                             type="button"
                             onClick={() => setDailyDrawdownMode('percent')}
                             className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                               dailyDrawdownMode === 'percent'
                                 ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                                : 'text-slate-400 hover:text-slate-200'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                             }`}
                           >
                             %
@@ -856,7 +922,7 @@ export function CreateCompetitionModal({
                             className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                               dailyDrawdownMode === 'fixed'
                                 ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-xs'
-                                : 'text-slate-400 hover:text-slate-200'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                             }`}
                           >
                             {getCurrencySymbol(currency)}
@@ -893,9 +959,9 @@ export function CreateCompetitionModal({
                             />
                           </div>
                         )}
-                        <div className="text-[11px] text-slate-400 flex items-center justify-between">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
                           <span>Daily Loss Limit:</span>
-                          <span className="font-mono font-semibold text-amber-400">
+                          <span className="font-mono font-semibold text-amber-600 dark:text-amber-400">
                             {formatCurrencyWithSymbol(parseFloat(dailyDrawdownAmount) || 0, currency, 2)}
                           </span>
                         </div>
@@ -909,7 +975,7 @@ export function CreateCompetitionModal({
                 </div>
 
                 {/* Optional Minimum Profit Target */}
-                <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -918,7 +984,7 @@ export function CreateCompetitionModal({
                       onChange={(e) => setMinProfitTargetEnabled(e.target.checked)}
                       className="rounded accent-[var(--accent)] focus:ring-[var(--accent)] w-3.5 h-3.5"
                     />
-                    <Label htmlFor="enable-min-target" className="cursor-pointer text-slate-300 font-medium">
+                    <Label htmlFor="enable-min-target" className="cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
                       Enable Minimum Profit Target Threshold
                     </Label>
                   </div>
@@ -936,7 +1002,7 @@ export function CreateCompetitionModal({
                         />
                         <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">%</span>
                       </div>
-                      <span className="text-[11px] font-mono text-emerald-400 font-semibold">
+                      <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
                         ≈ {formatCurrencyWithSymbol(parseFloat(minProfitTargetAmount) || 0, currency, 2)}
                       </span>
                     </div>
@@ -1074,6 +1140,12 @@ export function CreateCompetitionModal({
                   </div>
                 )}
                 <div className="flex justify-between">
+                  <span className="text-slate-500">Visibility</span>
+                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                    {visibility === 'public' ? 'Public (All TradeVault Users)' : 'Private (Invite Code Only)'}
+                  </span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-slate-500">Duration</span>
                   <span className="font-bold text-slate-900 dark:text-slate-100">{durationDays} Days</span>
                 </div>
@@ -1089,6 +1161,16 @@ export function CreateCompetitionModal({
                   <span className="text-slate-500">Fair Play Policy</span>
                   <span className="font-bold text-[var(--accent)]">{fairPlayMode}</span>
                 </div>
+                {posterUpload?.url && (
+                  <div className="pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <span className="text-slate-500 block mb-1.5">Competition Poster</span>
+                    <img
+                      src={posterUpload.url}
+                      alt={name || 'Poster preview'}
+                      className="w-full h-28 object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Default Sharing Permissions for Host */}
@@ -1126,10 +1208,10 @@ export function CreateCompetitionModal({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || pendingPosterUpload}
                   className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] min-w-[160px]"
                 >
-                  {isSubmitting ? 'Launching Arena...' : 'Create & Launch Arena 🚀'}
+                  {isSubmitting ? 'Launching Arena...' : 'Create & Launch Arena'}
                 </Button>
               </div>
             </div>

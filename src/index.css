@@ -14,12 +14,26 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   
   /* Core Light Mode Palette */
-  --background: #ffffff;
-  --foreground: #171717;
-  --surface: #f7f7f8;
-  --surface-secondary: #f0f0f1;
-  --muted: #6b7280;
-  --border: #e5e7eb;
+  --app-background: #F5F7FA;
+  --background: #F5F7FA;
+  --foreground: #172033;
+  --surface-primary: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-secondary: #F0F3F8;
+  --surface-elevated: #FFFFFF;
+  --text-primary: #172033;
+  --text-secondary: #536178;
+  --text-muted: #718096;
+  --muted: #64748B;
+  --border: #D8DEE8;
+  --border-primary: #D8DEE8;
+  --border-secondary: #E7EBF2;
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --chart-grid: #E2E8F0;
+  --chart-axis: #536178;
+  --chart-tooltip-bg: #FFFFFF;
+  --chart-tooltip-border: #D8DEE8;
+  --chart-tooltip-text: #172033;
   --accent: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.12);
@@ -31,33 +45,33 @@
   /* Form Control Tokens */
   --input-background: #ffffff;
   --input-bg: #ffffff;
-  --input-text: #171717;
-  --input-placeholder: #9ca3af;
-  --input-border: #e5e7eb;
+  --input-text: #172033;
+  --input-placeholder: #8B97AB;
+  --input-border: #D8DEE8;
   --input-border-hover: #cbd5e1;
   --input-focus: var(--accent);
   --input-focus-ring: rgba(var(--accent-rgb), 0.18);
-  --input-disabled-bg: #f7f7f8;
-  --input-disabled-text: #9ca3af;
-  --input-disabled-border: #e5e7eb;
+  --input-disabled-bg: #F0F3F8;
+  --input-disabled-text: #8B97AB;
+  --input-disabled-border: #D8DEE8;
   --input-caret: var(--accent);
   --input-selection-bg: rgba(var(--accent-rgb), 0.18);
-  --input-selection-text: #171717;
+  --input-selection-text: #172033;
 
-  /* Subtle Glassmorphism Tokens (Light Theme) */
-  --glass-card-bg: rgba(255, 255, 255, 0.88);
-  --glass-card-border: #e5e7eb;
-  --glass-card-border-hover: #cbd5e1;
-  --glass-card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
-  --glass-panel-bg: #f7f7f8;
-  --glass-panel-border: #e5e7eb;
-  --glass-modal-bg: #ffffff;
-  --glass-modal-border: #e5e7eb;
-  --glass-modal-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-  --glass-dropdown-bg: #ffffff;
-  --glass-dropdown-border: #e5e7eb;
-  --glass-nav-bg: rgba(255, 255, 255, 0.92);
-  --glass-nav-border: #e5e7eb;
+  /* Crisp Solid/Subtle Surface Tokens (Light Theme) */
+  --glass-card-bg: #FFFFFF;
+  --glass-card-border: #D8DEE8;
+  --glass-card-border-hover: #B8C4D4;
+  --glass-card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --glass-panel-bg: #F0F3F8;
+  --glass-panel-border: #D8DEE8;
+  --glass-modal-bg: #FFFFFF;
+  --glass-modal-border: #D8DEE8;
+  --glass-modal-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+  --glass-dropdown-bg: #FFFFFF;
+  --glass-dropdown-border: #D8DEE8;
+  --glass-nav-bg: rgba(255, 255, 255, 0.96);
+  --glass-nav-border: #E2E8F0;
 
   /* Android Mobile Layout Tokens (No fixed bottom nav) */
   --mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -69,12 +83,26 @@
   color-scheme: dark;
   
   /* Core Dark Mode Palette (deep charcoal, never pitch black) */
+  --app-background: #212121;
   --background: #212121;
   --foreground: #f5f5f5;
+  --surface-primary: #1b2232;
   --surface: #282c38;
   --surface-secondary: #313646;
+  --surface-elevated: #232b3e;
+  --text-primary: #f5f5f5;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
   --muted: #a3a8b8;
   --border: #3a4154;
+  --border-primary: rgba(255, 255, 255, 0.1);
+  --border-secondary: rgba(255, 255, 255, 0.06);
+  --card-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.35);
+  --chart-grid: rgba(255, 255, 255, 0.08);
+  --chart-axis: #94a3b8;
+  --chart-tooltip-bg: #171d2b;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.12);
+  --chart-tooltip-text: #f8fafc;
   --accent: #3b82f6;
   --accent-hover: #2563eb;
   --accent-soft: rgba(59, 130, 246, 0.18);
@@ -1272,3 +1300,537 @@ a.tv-premium-card:hover,
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   INVESTMENT CENTER REAL-TIME PRICE TICK FLASH ANIMATIONS
+   Tabular numerals, zero layout shift, respects prefers-reduced-motion
+   ========================================================================== */
+.market-price {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  transition: color 240ms ease, background-color 240ms ease;
+  border-radius: 6px;
+}
+
+.tick-up,
+.price-flash-up {
+  animation: tvPriceUp 700ms ease-out;
+}
+
+.tick-down,
+.price-flash-down {
+  animation: tvPriceDown 700ms ease-out;
+}
+
+@keyframes tvPriceUp {
+  0% {
+    background-color: rgba(22, 163, 74, 0.24);
+    color: #16a34a;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes tvPriceDown {
+  0% {
+    background-color: rgba(220, 38, 38, 0.24);
+    color: #dc2626;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.dark .tick-up,
+.dark .price-flash-up {
+  animation: tvPriceUpDark 700ms ease-out;
+}
+
+.dark .tick-down,
+.dark .price-flash-down {
+  animation: tvPriceDownDark 700ms ease-out;
+}
+
+@keyframes tvPriceUpDark {
+  0% {
+    background-color: rgba(34, 197, 94, 0.26);
+    color: #4ade80;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes tvPriceDownDark {
+  0% {
+    background-color: rgba(239, 68, 68, 0.26);
+    color: #f87171;
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .market-price,
+  .tick-up,
+  .tick-down,
+  .price-flash-up,
+  .price-flash-down {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Competition Analytics Overview Surface & Semantic Palette */
+:root {
+  --analytics-bg: #F8FAFC;
+  --analytics-card: #FFFFFF;
+  --analytics-card-elevated: #F1F5F9;
+  --analytics-border: #E2E8F0;
+  --analytics-text: #0F172A;
+  --analytics-muted: #64748B;
+  --analytics-loss: #F05252;
+  --analytics-profit: #2FC8AE;
+  --analytics-gold: #F5C451;
+  --analytics-blue: #4596F5;
+  --analytics-violet: #AD8BFA;
+  --analytics-grey: #77818D;
+}
+
+:root.dark,
+:root[data-resolved-theme="dark"],
+:root[data-theme="dark"]:not([data-resolved-theme="light"]) {
+  --analytics-bg: #090A0C;
+  --analytics-card: #17191D;
+  --analytics-card-elevated: #1C1F24;
+  --analytics-border: #262A30;
+  --analytics-text: #F5F6F8;
+  --analytics-muted: #9298A3;
+}
+
+.trade-overview-panel {
+  background: var(--analytics-card);
+  border: 1px solid var(--analytics-border);
+  color: var(--analytics-text);
+  border-radius: 16px;
+  padding: 18px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+:root.dark .trade-overview-panel,
+:root[data-resolved-theme="dark"] .trade-overview-panel,
+:root[data-theme="dark"]:not([data-resolved-theme="light"]) .trade-overview-panel {
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+}
+
+.trade-overview-panel--striped {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(15, 23, 42, 0.022) 0px,
+      rgba(15, 23, 42, 0.022) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+:root.dark .trade-overview-panel--striped,
+:root[data-resolved-theme="dark"] .trade-overview-panel--striped,
+:root[data-theme="dark"]:not([data-resolved-theme="light"]) .trade-overview-panel--striped {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 14px
+    );
+}
+
+.pnl-line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pnl-line--negative {
+  stroke: var(--analytics-loss);
+}
+
+.pnl-line--positive {
+  stroke: var(--analytics-profit);
+}
+
+.pnl-bar--loss {
+  fill: var(--analytics-loss);
+}
+
+.pnl-bar--win {
+  fill: var(--analytics-profit);
+}
+
+.pnl-value--loss {
+  color: var(--analytics-loss);
+}
+
+.pnl-value--win {
+  color: var(--analytics-profit);
+}
+
+.analytics-number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   DESKTOP AUTO-HOVER SIDEBAR (.app-sidebar)
+   Rests compact at 68px when unpinned and expands to 260px on hover/focus.
+   ========================================================================== */
+.app-sidebar {
+  width: 260px;
+  overflow-x: hidden;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-label,
+.sidebar-section-header,
+.sidebar-badge {
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity 150ms ease, max-width 200ms ease;
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .app-sidebar[data-pinned="false"] {
+    width: 68px;
+  }
+
+  .app-sidebar[data-pinned="false"]:hover,
+  .app-sidebar[data-pinned="false"]:focus-within,
+  .app-sidebar[data-pinned="true"] {
+    width: 260px;
+  }
+
+  .app-sidebar[data-pinned="false"]:not(:hover):not(:focus-within) .sidebar-label,
+  .app-sidebar[data-pinned="false"]:not(:hover):not(:focus-within) .sidebar-section-header,
+  .app-sidebar[data-pinned="false"]:not(:hover):not(:focus-within) .sidebar-badge {
+    opacity: 0;
+    max-width: 0;
+    pointer-events: none;
+  }
+
+  .app-sidebar[data-pinned="false"]:not(:hover):not(:focus-within) .sidebar-expanded-only {
+    display: none;
+  }
+
+  .app-sidebar[data-pinned="false"]:hover .sidebar-collapsed-only,
+  .app-sidebar[data-pinned="false"]:focus-within .sidebar-collapsed-only,
+  .app-sidebar[data-pinned="true"] .sidebar-collapsed-only {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (not ((hover: hover) and (pointer: fine))) {
+  /* Touch-first large screens default to compact unless pinned, without hover trap */
+  .app-sidebar[data-pinned="false"] {
+    width: 68px;
+  }
+  .app-sidebar[data-pinned="false"] .sidebar-label,
+  .app-sidebar[data-pinned="false"] .sidebar-section-header,
+  .app-sidebar[data-pinned="false"] .sidebar-badge {
+    opacity: 0;
+    max-width: 0;
+    pointer-events: none;
+  }
+  .app-sidebar[data-pinned="false"] .sidebar-expanded-only {
+    display: none;
+  }
+  .app-sidebar[data-pinned="true"] {
+    width: 260px;
+  }
+  .app-sidebar[data-pinned="true"] .sidebar-collapsed-only {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  .sidebar-label,
+  .sidebar-section-header,
+  .sidebar-badge {
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   INVESTMENT INTELLIGENCE CENTER — PREMIUM COLOURFUL FINTECH DESIGN SYSTEM
+   Supports Light Appearance (#F4F7FC / #FFFFFF) & Deep Navy Dark (#0B1020 / #151D32).
+   Zero zebra stripes, tabular numerals, natural vertical scroll, accessible contrast.
+   ========================================================================== */
+.tv-inv-fintech,
+.tv-inv-monochrome {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --inv-canvas: #f4f7fc;
+  --inv-secondary: #ebf0f8;
+  --inv-panel: #ffffff;
+  --inv-elevated: #f8fafd;
+  --inv-hover: #f1f5fb;
+  --inv-text: #17243a;
+  --inv-text-secondary: #475569;
+  --inv-text-muted: #64748b;
+  --inv-border: #dce4f0;
+  --inv-border-subtle: #eaf0f7;
+  --inv-primary: #2864d7;
+  --inv-primary-hover: #1d4ed8;
+  --inv-primary-soft: rgba(40, 100, 215, 0.11);
+  --inv-primary-border: rgba(40, 100, 215, 0.28);
+  --inv-gain: #07875e;
+  --inv-gain-soft: rgba(7, 135, 94, 0.11);
+  --inv-gain-border: rgba(7, 135, 94, 0.28);
+  --inv-loss: #d83e50;
+  --inv-loss-soft: rgba(216, 62, 80, 0.11);
+  --inv-loss-border: rgba(216, 62, 80, 0.28);
+  --inv-amber: #b45309;
+  --inv-amber-soft: rgba(217, 119, 6, 0.11);
+  --inv-amber-border: rgba(217, 119, 6, 0.28);
+  --inv-violet: #6d28d9;
+  --inv-violet-soft: rgba(109, 40, 217, 0.11);
+  --inv-violet-border: rgba(109, 40, 217, 0.28);
+  --inv-teal: #0d9488;
+  --inv-teal-soft: rgba(13, 148, 136, 0.11);
+  --inv-teal-border: rgba(13, 148, 136, 0.28);
+  --inv-rose: #db2777;
+  --inv-rose-soft: rgba(219, 39, 119, 0.11);
+  --inv-rose-border: rgba(219, 39, 119, 0.28);
+  --inv-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --inv-shadow-hover: 0 12px 28px -8px rgba(40, 100, 215, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+
+  --input-background: #ffffff;
+  --input-bg: #ffffff;
+  --input-text: #17243a;
+  --input-placeholder: #7c8ca3;
+  --input-border: #dce4f0;
+  --input-border-hover: #9fb0c8;
+  --input-focus: #2864d7;
+  --input-focus-ring: rgba(40, 100, 215, 0.18);
+  --input-caret: #2864d7;
+
+  --chart-grid: #e4ebf4;
+  --chart-axis: #5b6b84;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #dce4f0;
+  --chart-tooltip-text: #17243a;
+
+  background-color: var(--inv-canvas);
+  color: var(--inv-text);
+}
+
+.dark .tv-inv-fintech,
+.dark .tv-inv-monochrome,
+:root[data-resolved-theme="dark"] .tv-inv-fintech,
+:root[data-resolved-theme="dark"] .tv-inv-monochrome {
+  color-scheme: dark;
+  --inv-canvas: #0b1020;
+  --inv-secondary: #10172b;
+  --inv-panel: #151d32;
+  --inv-elevated: #1c2943;
+  --inv-hover: #21304f;
+  --inv-text: #f4f7ff;
+  --inv-text-secondary: #a8b3cf;
+  --inv-text-muted: #7a86a3;
+  --inv-border: rgba(148, 163, 184, 0.18);
+  --inv-border-subtle: rgba(148, 163, 184, 0.1);
+  --inv-primary: #4f8cff;
+  --inv-primary-hover: #3b7bff;
+  --inv-primary-soft: rgba(79, 140, 255, 0.16);
+  --inv-primary-border: rgba(79, 140, 255, 0.34);
+  --inv-gain: #20c997;
+  --inv-gain-soft: rgba(32, 201, 151, 0.15);
+  --inv-gain-border: rgba(32, 201, 151, 0.34);
+  --inv-loss: #ff6575;
+  --inv-loss-soft: rgba(255, 101, 117, 0.15);
+  --inv-loss-border: rgba(255, 101, 117, 0.34);
+  --inv-amber: #f5b942;
+  --inv-amber-soft: rgba(245, 185, 66, 0.15);
+  --inv-amber-border: rgba(245, 185, 66, 0.34);
+  --inv-violet: #9270ff;
+  --inv-violet-soft: rgba(146, 112, 255, 0.16);
+  --inv-violet-border: rgba(146, 112, 255, 0.34);
+  --inv-teal: #2dd4bf;
+  --inv-teal-soft: rgba(45, 212, 191, 0.15);
+  --inv-teal-border: rgba(45, 212, 191, 0.34);
+  --inv-rose: #f472b6;
+  --inv-rose-soft: rgba(244, 114, 182, 0.15);
+  --inv-rose-border: rgba(244, 114, 182, 0.34);
+  --inv-shadow: 0 10px 30px -10px rgba(2, 6, 23, 0.65);
+  --inv-shadow-hover: 0 18px 36px -12px rgba(2, 6, 23, 0.78), 0 0 0 1px rgba(79, 140, 255, 0.25);
+
+  --input-background: #0f1628;
+  --input-bg: #0f1628;
+  --input-text: #f4f7ff;
+  --input-placeholder: #7a86a3;
+  --input-border: rgba(148, 163, 184, 0.2);
+  --input-border-hover: rgba(148, 163, 184, 0.36);
+  --input-focus: #4f8cff;
+  --input-focus-ring: rgba(79, 140, 255, 0.24);
+  --input-caret: #4f8cff;
+
+  --chart-grid: rgba(148, 163, 184, 0.1);
+  --chart-axis: #94a3b8;
+  --chart-tooltip-bg: #151d32;
+  --chart-tooltip-border: rgba(148, 163, 184, 0.24);
+  --chart-tooltip-text: #f4f7ff;
+}
+
+.tv-inv-fintech .font-mono,
+.tv-inv-fintech .metric-value,
+.tv-inv-monochrome .font-mono,
+.tv-inv-monochrome .metric-value {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.tv-inv-fintech .financial-card,
+.tv-inv-monochrome .financial-card {
+  background: var(--inv-panel);
+  border: 1px solid var(--inv-border);
+  border-radius: 16px;
+  box-shadow: var(--inv-shadow);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.tv-inv-fintech .financial-card:hover,
+.tv-inv-monochrome .financial-card:hover {
+  border-color: var(--inv-primary-border);
+}
+
+/* Fintech surface & interactive button utilities */
+.inv-btn-primary {
+  background: linear-gradient(135deg, #2864d7, #4f8cff);
+  color: #ffffff !important;
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  box-shadow: 0 4px 14px -4px rgba(40, 100, 215, 0.45);
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+.inv-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -6px rgba(40, 100, 215, 0.55);
+}
+
+.inv-btn-secondary {
+  background: var(--inv-panel);
+  color: var(--inv-text);
+  border: 1px solid var(--inv-border);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.inv-btn-secondary:hover:not(:disabled) {
+  background: var(--inv-hover);
+  border-color: var(--inv-primary-border);
+}
+
+/* Responsive 6-Card Primary Investment Feature Grid */
+.investment-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1024px) {
+  .investment-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .investment-feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.investment-feature-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--inv-panel);
+  border: 1px solid var(--inv-border);
+  box-shadow: var(--inv-shadow);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.investment-feature-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--inv-primary-border);
+  box-shadow: var(--inv-shadow-hover);
+}
+
+/* Categorized Settings-style Feature Directory */
+.inv-directory-group {
+  background: var(--inv-panel);
+  border: 1px solid var(--inv-border);
+  border-radius: 16px;
+  box-shadow: var(--inv-shadow);
+  overflow: hidden;
+}
+
+.inv-directory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 18px;
+  background: var(--inv-panel);
+  border-bottom: 1px solid var(--inv-border-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.inv-directory-row:last-child {
+  border-bottom: 0;
+}
+
+.inv-directory-row:hover {
+  background: var(--inv-hover);
+}
+
+/* Remove all alternating zebra stripes from Investment tables */
+.tv-inv-fintech table tbody tr,
+.tv-inv-monochrome table tbody tr {
+  background-color: var(--inv-panel);
+}
+.tv-inv-fintech table tbody tr:hover,
+.tv-inv-monochrome table tbody tr:hover {
+  background-color: var(--inv-hover);
+}
+
+@media print {
+  .inv-no-print {
+    display: none !important;
+  }
+  .tv-inv-fintech,
+  .tv-inv-monochrome,
+  .inv-print-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .inv-print-sheet * {
+    color: #000000 !important;
+    border-color: #d4d4d4 !important;
+    background: #ffffff !important;
+  }
+}
+
+

@@ -97,39 +97,39 @@ export function SimpleCalendarModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 dark:bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
       <div 
-        className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800/80 bg-slate-900/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-slate-100">Select Date</h2>
-              <p className="text-xs text-slate-400">View news and economic events for any specific trading day</p>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Select Date</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">View news and economic events for any specific trading day</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Shortcuts */}
-        <div className="p-4 bg-slate-950/40 border-b border-slate-800/60 grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="p-4 bg-slate-50 dark:bg-slate-950/40 border-b border-slate-200 dark:border-slate-800/60 grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button
             type="button"
             onClick={() => handlePick(todayDateStr)}
               className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate === todayDateStr
                   ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                  : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
               }`}
             >
               <span>Today</span>
@@ -142,7 +142,7 @@ export function SimpleCalendarModal({
               className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate === yesterdayStr
                   ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                  : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
               }`}
             >
               <span>Yesterday</span>
@@ -155,11 +155,11 @@ export function SimpleCalendarModal({
               className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate === '2026-09-24'
                   ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                  : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
               }`}
             >
               <span>Sep 24</span>
-              <span className="text-[10px] text-amber-400 font-normal">Jobless</span>
+              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-normal">Jobless</span>
             </button>
 
             <button
@@ -168,11 +168,11 @@ export function SimpleCalendarModal({
               className={`px-3 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 selectedDate === '2026-09-20'
                   ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-lg'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                  : 'bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700/60'
               }`}
           >
             <span>Sep 20</span>
-            <span className="text-[10px] text-emerald-400 font-normal">CPI</span>
+            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-normal">CPI</span>
           </button>
         </div>
 
@@ -181,24 +181,24 @@ export function SimpleCalendarModal({
           <button
             type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
-          <span className="text-sm font-semibold text-slate-200">
+          <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
             {format(currentMonth, 'MMMM yyyy')}
           </span>
           <button
             type="button"
             onClick={handleNextMonth}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
 
         {/* Weekday Labels */}
-        <div className="grid grid-cols-7 gap-1 px-6 text-center text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+        <div className="grid grid-cols-7 gap-1 px-6 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
           <span>Su</span>
           <span>Mo</span>
           <span>Tu</span>
@@ -226,10 +226,10 @@ export function SimpleCalendarModal({
                     : isTodayDate
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:opacity-90'
                     : !isCurrentMonth
-                    ? 'text-slate-600 hover:bg-slate-800/40'
+                    ? 'text-slate-400 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800/40'
                     : isFuture
-                    ? 'text-purple-300/80 hover:bg-purple-950/30'
-                    : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'
+                    ? 'text-purple-600 dark:text-purple-300/80 hover:bg-purple-50 dark:hover:bg-purple-950/30'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <span>{dayNum}</span>
@@ -237,7 +237,7 @@ export function SimpleCalendarModal({
                   <span className={`w-1 h-1 rounded-full ${isSelected ? 'bg-[var(--accent-foreground)]' : 'bg-[var(--accent)]'} mt-0.5`} />
                 )}
                 {isFuture && !isSelected && (
-                  <span className="w-1 h-1 rounded-full bg-purple-400 mt-0.5" />
+                  <span className="w-1 h-1 rounded-full bg-purple-500 dark:bg-purple-400 mt-0.5" />
                 )}
               </button>
             );
@@ -245,20 +245,20 @@ export function SimpleCalendarModal({
         </div>
 
         {/* Footer info & Direct input */}
-        <div className="px-6 py-3.5 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+        <div className="px-6 py-3.5 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[var(--accent)]"></span>
               Today
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-purple-400"></span>
+              <span className="w-2 h-2 rounded-full bg-purple-500 dark:bg-purple-400"></span>
               Future Date
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-slate-400 text-xs">Jump to:</label>
+            <label className="text-slate-500 dark:text-slate-400 text-xs">Jump to:</label>
             <input
               type="date"
               value={selectedDate}
@@ -267,7 +267,7 @@ export function SimpleCalendarModal({
                   handlePick(e.target.value);
                 }
               }}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
+              className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-[var(--accent-ring)] focus:border-[var(--accent)]"
             />
           </div>
         </div>

@@ -12,14 +12,22 @@ import {
   formatCurrencyWithSymbol,
   calculateCapitalPercentage
 } from '@/lib/competitionRuleEngine';
-import { Trophy, Crown, ShieldAlert, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import {
+  determineVerifiedWinner,
+  resolveMinimumTradingDaysRule
+} from '@/lib/minimumTradingDays';
+import { resolveFreshParticipantAvatar } from '@/lib/arenaService';
+import { resolveCompetitionImageAccess } from '@/lib/competitionImageStorage';
+import { Trophy, Crown, ShieldAlert, AlertTriangle, CheckCircle2, Clock, Gift, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
 
 export type WinnerSpotlightStatus =
   | 'Current Leader'
   | 'Profit Target Achieved'
+  | 'Target Achieved — Eligibility Pending'
   | 'Provisional Winner'
-  | 'Final Winner';
+  | 'Final Winner'
+  | 'No Eligible Winner';
 
 export interface EvaluatedWinnerSpotlight {
   status: WinnerSpotlightStatus;
@@ -79,7 +87,7 @@ function compareTieBreak(
 
 /**
  * Pure, testable evaluator that derives official winner / leader spotlight strictly
- * from real participant stats, competition criteria, and ending state.
+ * from real participant stats, competition criteria, Minimum Trading Days, and ending state.
  * Returns null when no verified performance qualifies (never fabricates mock winners).
  */
 export function evaluateWinnerSpotlight(
@@ -92,173 +100,28 @@ export function evaluateWinnerSpotlight(
     return null;
   }
 
-  const baseCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
-  const criteria: WinningCriteria = arena.winningCriteria || 'Profit Target';
-  const minTrades = arena.minTrades ?? 3;
-  const ptPct = arena.profitTargetPercent ?? 5;
-  const ptAmt =
-    arena.profitTargetAmount ??
-    calculateCapitalPercentage(baseCap, ptPct, arena.currency || 'USD');
-  const tieBreak: TieBreakRule = arena.tieBreakRule || 'HIGHEST_WIN_RATE';
-
-  const hasEnded =
-    arena.status === 'completed' ||
-    arena.status === 'closed' ||
-    arena.state === 'ENDED' ||
-    (Boolean(arena.endDate) && nowMs >= arena.endDate);
-
-  // Only consider non-disqualified participants with actual trades
-  const eligible = rankedMembers
-    .filter((m) => {
-      const isDisq = Boolean(m.isDisqualified || m.complianceStatus === 'DISQUALIFIED');
-      if (isDisq) return false;
-      const memberTradesCount = m.stats?.tradeCount ?? trades.filter((t) => t.userId === m.userId).length;
-      return memberTradesCount > 0;
-    })
-    .map((m, idx) => {
-      const memberTrades = trades.filter((t) => t.userId === m.userId);
-      const tradeCount = m.stats?.tradeCount ?? memberTrades.length;
-      const netPnl =
-        m.stats?.netPnl !== undefined
-          ? m.stats.netPnl
-          : memberTrades.reduce((sum, t) => sum + (Number(t.pnl) || 0), 0);
-      const returnPct = baseCap > 0 ? (netPnl / baseCap) * 100 : 0;
-      const totalR =
-        m.stats?.totalR !== undefined
-          ? m.stats.totalR
-          : Number(memberTrades.reduce((sum, t) => sum + (Number(t.rMultiple) || 0), 0).toFixed(2));
-      const latestTradeTs = memberTrades.reduce((maxTs, t) => Math.max(maxTs, t.date || t.createdAt || 0), 0);
-      const hasViolations =
-        m.complianceStatus === 'WARNING' ||
-        memberTrades.some((t) => Boolean(t.hasViolation)) ||
-        (arena.violations || []).some((v) => v.userId === m.userId && v.severity === 'DISQUALIFY');
-
-      return {
-        member: m,
-        initialRank: idx + 1,
-        tradeCount,
-        netPnl,
-        returnPct,
-        totalR,
-        latestTradeTs,
-        hasViolations
-      };
-    });
-
-  if (eligible.length === 0) {
+  const resolution = determineVerifiedWinner(arena, rankedMembers, trades, nowMs);
+  if (!resolution.winner) {
     return null;
   }
 
-  // Filter those meeting minimum trades for podium qualification
-  const qualifiedByTrades = eligible.filter((e) => e.tradeCount >= minTrades);
-
-  // Criterion: Profit Target or Profit Target + Risk Compliance
-  if (criteria === 'Profit Target' || criteria === 'Profit Target + Risk Compliance') {
-    const targetAchievers = qualifiedByTrades.filter((e) => {
-      const hitTarget = ptAmt > 0 ? e.netPnl >= ptAmt : e.returnPct >= ptPct;
-      if (!hitTarget) return false;
-      if (criteria === 'Profit Target + Risk Compliance') {
-        return !e.hasViolations;
-      }
-      return true;
-    });
-
-    if (targetAchievers.length > 0) {
-      targetAchievers.sort((a, b) => {
-        if (Math.abs(b.returnPct - a.returnPct) > 0.001) return b.returnPct - a.returnPct;
-        return compareTieBreak(a.member, b.member, tieBreak);
-      });
-      const winner = targetAchievers[0];
-      const rank = rankedMembers.findIndex((m) => m.userId === winner.member.userId) + 1 || winner.initialRank;
-      return {
-        status: hasEnded ? 'Final Winner' : 'Profit Target Achieved',
-        member: winner.member,
-        rank,
-        netPnl: winner.netPnl,
-        returnPct: winner.returnPct,
-        totalR: winner.totalR,
-        tradeCount: winner.tradeCount,
-        criterionSatisfied:
-          criteria === 'Profit Target + Risk Compliance'
-            ? `Reached ${ptPct}% target with full risk compliance & ${winner.tradeCount} trades`
-            : `Reached ${ptPct}% profit target (${formatCurrencyWithSymbol(ptAmt, arena.currency || 'USD')})`,
-        declaredAt: hasEnded ? arena.endDate : winner.latestTradeTs || arena.updatedAt,
-        isFinal: hasEnded
-      };
-    }
-  }
-
-  // Sort by Return % then tie-break
-  const pool = qualifiedByTrades.length > 0 ? [...qualifiedByTrades] : [...eligible];
-  pool.sort((a, b) => {
-    if (Math.abs(b.returnPct - a.returnPct) > 0.001) return b.returnPct - a.returnPct;
-    return compareTieBreak(a.member, b.member, tieBreak);
-  });
-
-  const top = pool[0];
-  const rank = rankedMembers.findIndex((m) => m.userId === top.member.userId) + 1 || top.initialRank;
-
-  // Critical Rule: NEVER finalize Highest Return at Competition End before endDate!
-  if (criteria === 'Highest Return at Competition End') {
-    if (hasEnded && top.tradeCount >= minTrades) {
-      return {
-        status: 'Final Winner',
-        member: top.member,
-        rank,
-        netPnl: top.netPnl,
-        returnPct: top.returnPct,
-        totalR: top.totalR,
-        tradeCount: top.tradeCount,
-        criterionSatisfied: `Highest verified return (${top.returnPct >= 0 ? '+' : ''}${top.returnPct.toFixed(2)}%) at competition end`,
-        declaredAt: arena.endDate,
-        isFinal: true
-      };
-    }
-
-    return {
-      status: top.tradeCount >= minTrades ? 'Provisional Winner' : 'Current Leader',
-      member: top.member,
-      rank,
-      netPnl: top.netPnl,
-      returnPct: top.returnPct,
-      totalR: top.totalR,
-      tradeCount: top.tradeCount,
-      criterionSatisfied:
-        top.tradeCount >= minTrades
-          ? `Provisional lead (${top.returnPct.toFixed(2)}%) — finalizes at competition close`
-          : `Current leader (${top.tradeCount}/${minTrades} min trades required)`,
-      declaredAt: top.latestTradeTs || arena.updatedAt,
-      isFinal: false
-    };
-  }
-
-  // Competition ended for other criteria without target achievers -> highest qualified eligible is final winner
-  if (hasEnded && qualifiedByTrades.length > 0) {
-    return {
-      status: 'Final Winner',
-      member: top.member,
-      rank,
-      netPnl: top.netPnl,
-      returnPct: top.returnPct,
-      totalR: top.totalR,
-      tradeCount: top.tradeCount,
-      criterionSatisfied: `Highest standing at competition end (${top.tradeCount} verified trades)`,
-      declaredAt: arena.endDate,
-      isFinal: true
-    };
-  }
+  const winnerEval = resolution.winner;
+  const rank =
+    rankedMembers.findIndex((m) => m.userId === winnerEval.userId) + 1 || 1;
 
   return {
-    status: 'Current Leader',
-    member: top.member,
+    status: resolution.statusLabel,
+    member: winnerEval.member,
     rank,
-    netPnl: top.netPnl,
-    returnPct: top.returnPct,
-    totalR: top.totalR,
-    tradeCount: top.tradeCount,
-    criterionSatisfied: `Target: ${ptPct}% (${formatCurrencyWithSymbol(ptAmt, arena.currency || 'USD')}) • Min ${minTrades} trades`,
-    declaredAt: top.latestTradeTs || arena.updatedAt,
-    isFinal: false
+    netPnl: winnerEval.netPnl,
+    returnPct: winnerEval.returnPct,
+    totalR: winnerEval.totalR,
+    tradeCount: winnerEval.tradeCount,
+    criterionSatisfied: resolution.criterionSatisfied,
+    declaredAt: resolution.hasFinalWinner
+      ? arena.winnerEvent?.finalizedAt || arena.endDate
+      : winnerEval.latestTradeTs || arena.updatedAt,
+    isFinal: resolution.hasFinalWinner
   };
 }
 
@@ -348,121 +211,288 @@ export function WinnerSpotlightCard({
   trades: CompetitionTrade[];
 }) {
   const spotlight = evaluateWinnerSpotlight(arena, rankedMembers, trades);
+  const verifiedEvent = arena.winnerEvent;
   const currency = arena.currency || 'USD';
+  const minDaysRule = resolveMinimumTradingDaysRule(arena);
+  const hasEnded =
+    arena.status === 'completed' ||
+    arena.status === 'closed' ||
+    arena.state === 'ENDED' ||
+    (Boolean(arena.endDate) && Date.now() >= arena.endDate);
 
-  if (!spotlight) {
+  const primaryWinnerUid = verifiedEvent?.winnerUserId || spotlight?.member.userId;
+  const primaryFallbackAvatar = verifiedEvent
+    ? verifiedEvent.winnerAvatar
+    : spotlight?.member.photoURL;
+
+  const [freshAvatar, setFreshAvatar] = React.useState<string | undefined>(primaryFallbackAvatar);
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+  const [prizeImageFailed, setPrizeImageFailed] = React.useState(false);
+  const rawFallbackPrizeUrl =
+    (verifiedEvent?.prizeImageUrl && !verifiedEvent.prizeImageUrl.startsWith('blob:')
+      ? verifiedEvent.prizeImageUrl
+      : arena.prizePool?.enabled && arena.prizePool?.imageUrl && !arena.prizePool.imageUrl.startsWith('blob:')
+      ? arena.prizePool.imageUrl
+      : undefined);
+  const prizeStoragePath =
+    (arena.prizePool?.enabled ? arena.prizePool?.imageStoragePath : undefined) ||
+    verifiedEvent?.prizeImageStoragePath;
+  const [resolvedPrizeImage, setResolvedPrizeImage] = React.useState<string | undefined>(rawFallbackPrizeUrl);
+
+  React.useEffect(() => {
+    setAvatarFailed(false);
+    setFreshAvatar(primaryFallbackAvatar);
+    if (!primaryWinnerUid) return;
+    let cancelled = false;
+    resolveFreshParticipantAvatar(primaryWinnerUid, primaryFallbackAvatar).then((url) => {
+      if (!cancelled && url) setFreshAvatar(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [primaryWinnerUid, primaryFallbackAvatar]);
+
+  React.useEffect(() => {
+    setPrizeImageFailed(false);
+    if (!prizeStoragePath || !arena.id) {
+      setResolvedPrizeImage(rawFallbackPrizeUrl);
+      return;
+    }
+    let cancelled = false;
+    resolveCompetitionImageAccess(arena.id, prizeStoragePath, rawFallbackPrizeUrl)
+      .then((url) => {
+        if (!cancelled) setResolvedPrizeImage(url || undefined);
+      })
+      .catch(() => {
+        if (!cancelled) setResolvedPrizeImage(rawFallbackPrizeUrl);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [arena.id, prizeStoragePath, rawFallbackPrizeUrl]);
+
+  if (!spotlight && !verifiedEvent) {
     return (
       <PremiumCard tone="blue" striped={true} glow={false} className="p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-blue-500/15 dark:bg-blue-500/20 border border-blue-500/30 dark:border-blue-400/30 text-blue-600 dark:text-blue-300 flex items-center justify-center shrink-0">
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-300 block">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300 block">
                 Winner & Leader Spotlight
               </span>
-              <h3 className="text-base font-bold text-white mt-0.5">
-                No winner declared yet.
+              <h3 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
+                {hasEnded ? 'No Eligible Winner' : 'No winner declared yet.'}
               </h3>
-              <p className="text-xs text-slate-300/80 mt-0.5">
-                Criteria: {arena.winningCriteria || 'Profit Target'} • Minimum {arena.minTrades || 3} verified trades required for podium eligibility.
+              <p className="text-xs text-slate-600 dark:text-slate-300/80 mt-0.5">
+                Criteria: {arena.winningCriteria || 'Profit Target'} • Minimum {arena.minTrades || 3} verified trades
+                {minDaysRule.enabled ? ` • Minimum ${minDaysRule.requiredDays} trading day${minDaysRule.requiredDays === 1 ? '' : 's'}` : ''} required.
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-800/80 text-slate-300 border border-slate-700 self-start sm:self-center">
-            Awaiting Verified Trades
+          <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 self-start sm:self-center">
+            {hasEnded ? 'Eligibility Unmet' : 'Awaiting Verified Trades'}
           </span>
         </div>
       </PremiumCard>
     );
   }
 
-  const { member, status, rank, netPnl, returnPct, totalR, criterionSatisfied, declaredAt, isFinal } = spotlight;
-  const initials = (member.displayName || 'T').substring(0, 2).toUpperCase();
+  const displayName = verifiedEvent?.winnerName || spotlight?.member.displayName || 'Trader';
+  const status = verifiedEvent ? 'Final Winner' : spotlight!.status;
+  const rank = verifiedEvent?.officialRank || spotlight?.rank || 1;
+  const netPnl = verifiedEvent ? verifiedEvent.netPnl : spotlight!.netPnl;
+  const returnPct = verifiedEvent ? verifiedEvent.returnPct : spotlight!.returnPct;
+  const totalR = verifiedEvent ? verifiedEvent.totalR : spotlight!.totalR;
+  const criterionSatisfied = verifiedEvent?.criteriaSatisfied || spotlight!.criterionSatisfied;
+  const declaredAt = verifiedEvent?.finalizedAt || spotlight?.declaredAt;
+  const isFinal = Boolean(verifiedEvent) || Boolean(spotlight?.isFinal);
+  const initials = (displayName || 'T').substring(0, 2).toUpperCase();
+
+  const resolvedPrizeTitle = verifiedEvent?.prizeTitle || (arena.prizePool?.enabled ? arena.prizePool.title : undefined);
+  const resolvedPrizeAmount =
+    arena.prizePool?.enabled && typeof arena.prizePool.amount === 'number' && arena.prizePool.amount > 0
+      ? formatCurrencyWithSymbol(arena.prizePool.amount, arena.prizePool.currency || currency)
+      : undefined;
 
   return (
     <PremiumCard
       tone={isFinal || status === 'Profit Target Achieved' ? 'gold' : 'blue'}
       striped={true}
       glow={true}
-      className="p-5 sm:p-6"
+      className="relative overflow-hidden p-5 sm:p-6 border border-amber-400/35"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-4 min-w-0">
-          <div className="relative shrink-0">
-            {member.photoURL ? (
-              <img
-                src={member.photoURL}
-                alt={member.displayName || 'Trader'}
-                className="w-14 h-14 rounded-2xl object-cover ring-2 ring-amber-400/70 shadow-lg"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-blue-600 text-white font-black text-base flex items-center justify-center ring-2 ring-amber-400/70 shadow-lg">
-                {initials}
-              </div>
-            )}
-            <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] flex items-center justify-center absolute -bottom-1.5 -right-1.5 shadow">
-              #{rank}
-            </div>
-          </div>
+      {/* Subtle championship petal/confetti SVG accents */}
+      {isFinal && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2 top-2 w-40 h-28 opacity-20"
+          viewBox="0 0 160 110"
+          fill="none"
+        >
+          <circle cx="28" cy="22" r="3" fill="#F5C451" />
+          <rect x="64" y="14" width="7" height="3.5" rx="1.5" transform="rotate(24 64 14)" fill="#F59E0B" />
+          <path d="M112 24 C118 16, 126 22, 120 30 C114 34, 108 30, 112 24Z" fill="#F472B6" />
+          <circle cx="142" cy="48" r="2.5" fill="#34D399" />
+          <rect x="92" y="56" width="8" height="3.5" rx="1.5" transform="rotate(-18 92 56)" fill="#FDE68A" />
+          <circle cx="48" cy="74" r="2" fill="#60A5FA" />
+        </svg>
+      )}
 
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                status === 'Final Winner'
-                  ? 'bg-amber-400 text-slate-950'
-                  : status === 'Profit Target Achieved'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                  : status === 'Provisional Winner'
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
-                  : 'bg-blue-500/20 text-blue-200 border border-blue-400/40'
-              }`}>
-                <Crown className="w-3 h-3" />
-                {status}
-              </span>
-              <span className="text-[11px] text-slate-300 font-medium truncate">
-                {arena.name}
-              </span>
-            </div>
-
-            <h3 className="text-lg sm:text-xl font-black text-white truncate">
-              {member.displayName || 'Trader'}
-            </h3>
-
-            <p className="text-xs text-amber-200/90 flex items-center gap-1.5 flex-wrap">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>{criterionSatisfied}</span>
-              {declaredAt && (
-                <span className="text-slate-400 text-[11px]">
-                  • {format(new Date(declaredAt), 'MMM d, yyyy HH:mm')}
-                </span>
+      <div className="relative z-10 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4 min-w-0">
+            <div className="relative shrink-0">
+              {freshAvatar && !freshAvatar.startsWith('blob:') && !avatarFailed ? (
+                <img
+                  src={freshAvatar}
+                  alt={displayName}
+                  onError={() => setAvatarFailed(true)}
+                  className="w-16 h-16 rounded-2xl object-cover ring-2 ring-amber-400/80 shadow-lg bg-slate-900"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-blue-600 text-white font-black text-lg flex items-center justify-center ring-2 ring-amber-400/80 shadow-lg">
+                  {initials}
+                </div>
               )}
-            </p>
+              <div className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center absolute -bottom-1.5 -right-1.5 shadow">
+                #{rank}
+              </div>
+            </div>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  status === 'Final Winner'
+                    ? 'bg-amber-400 text-slate-950'
+                    : status === 'Profit Target Achieved'
+                    ? 'bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35 dark:border-emerald-400/40'
+                    : status === 'Target Achieved — Eligibility Pending'
+                    ? 'bg-amber-500/15 dark:bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/35 dark:border-amber-400/40'
+                    : status === 'Provisional Winner'
+                    ? 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-sky-500/35 dark:border-sky-400/40'
+                    : 'bg-blue-500/15 dark:bg-blue-500/20 text-blue-700 dark:text-blue-200 border border-blue-500/35 dark:border-blue-400/40'
+                }`}>
+                  {isFinal ? <Trophy className="w-3 h-3" /> : <Crown className="w-3 h-3" />}
+                  {status}
+                </span>
+                <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium truncate">
+                  {arena.name}
+                </span>
+              </div>
+
+              <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white truncate flex items-center gap-2">
+                <span>{displayName}</span>
+                {isFinal && <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-300 shrink-0" />}
+              </h3>
+
+              <p className="text-xs text-amber-700 dark:text-amber-200/90 flex items-center gap-1.5 flex-wrap">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{criterionSatisfied}</span>
+                {declaredAt && (
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                    • {format(new Date(declaredAt), 'MMM d, yyyy HH:mm')}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 shrink-0 bg-slate-50/90 dark:bg-black/45 border border-slate-200 dark:border-white/10 rounded-xl p-3 text-center tabular-nums">
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Return</span>
+              <span className={`text-sm sm:text-base font-mono font-black ${returnPct >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
+                {returnPct >= 0 ? `+${returnPct.toFixed(2)}%` : `${returnPct.toFixed(2)}%`}
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Verified Profit</span>
+              <span className={`text-sm sm:text-base font-mono font-black ${netPnl >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
+                {netPnl >= 0 ? `+${formatCurrencyWithSymbol(netPnl, currency)}` : `-${formatCurrencyWithSymbol(Math.abs(netPnl), currency)}`}
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Total R</span>
+              <span className={`text-sm sm:text-base font-mono font-black ${totalR >= 0 ? 'text-sky-600 dark:text-sky-300' : 'text-rose-600 dark:text-rose-300'}`}>
+                {totalR >= 0 ? `+${totalR}R` : `${totalR}R`}
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 shrink-0 bg-black/40 border border-white/10 rounded-xl p-3 text-center">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Return</span>
-            <span className={`text-sm sm:text-base font-mono font-black ${returnPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-              {returnPct >= 0 ? `+${returnPct.toFixed(2)}%` : `${returnPct.toFixed(2)}%`}
+        {/* Separate Prize Reward Card (distinct from Winner Profile Avatar) */}
+        {(resolvedPrizeTitle || (resolvedPrizeImage && !prizeImageFailed)) && isFinal && (
+          <div className="rounded-xl bg-amber-50/80 dark:bg-black/40 border border-amber-300/60 dark:border-amber-400/25 p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {resolvedPrizeImage && !prizeImageFailed ? (
+                <img
+                  src={resolvedPrizeImage}
+                  alt={resolvedPrizeTitle || 'Competition Prize'}
+                  onError={() => setPrizeImageFailed(true)}
+                  className="w-12 h-12 rounded-xl object-cover border border-amber-400/50 dark:border-amber-300/40 shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 dark:bg-amber-400/15 border border-amber-400/40 dark:border-amber-300/35 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <Gift className="w-5 h-5" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase font-extrabold tracking-wider text-amber-700 dark:text-amber-300 block">
+                  Awarded Prize Reward
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate block">
+                  {resolvedPrizeTitle || 'Official Competition Prize'}
+                  {resolvedPrizeAmount ? ` • ${resolvedPrizeAmount}` : ''}
+                </span>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 dark:bg-amber-400/15 border border-amber-400/40 dark:border-amber-300/30 text-[10px] font-bold uppercase text-amber-800 dark:text-amber-200">
+              {arena.winningCriteria || 'Profit Target'}
             </span>
           </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Profit</span>
-            <span className={`text-sm sm:text-base font-mono font-black ${netPnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-              {netPnl >= 0 ? `+${formatCurrencyWithSymbol(netPnl, currency)}` : `-${formatCurrencyWithSymbol(Math.abs(netPnl), currency)}`}
-            </span>
+        )}
+
+        {/* Additional Verified Multi-Winners / Tie Podium Winners */}
+        {verifiedEvent?.additionalWinners && verifiedEvent.additionalWinners.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            {verifiedEvent.additionalWinners.map((w) => (
+              <div
+                key={w.userId}
+                className="flex items-center justify-between gap-3 rounded-xl bg-slate-50/90 dark:bg-black/35 border border-slate-200 dark:border-white/10 px-3 py-2.5"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-amber-800 dark:text-amber-200 text-[10px] font-black shrink-0">
+                    #{w.rank}
+                  </span>
+                  {w.avatar && !w.avatar.startsWith('blob:') ? (
+                    <img
+                      src={w.avatar}
+                      alt={w.userName}
+                      className="w-8 h-8 rounded-full object-cover border border-slate-300 dark:border-white/20 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {(w.userName || 'T').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{w.userName}</div>
+                    {w.prizeLabel && (
+                      <div className="text-[10px] text-amber-700 dark:text-amber-300 truncate">{w.prizeLabel}</div>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right text-xs font-mono font-bold text-emerald-600 dark:text-emerald-300 shrink-0">
+                  {w.returnPct >= 0 ? `+${w.returnPct.toFixed(2)}%` : `${w.returnPct.toFixed(2)}%`}
+                </div>
+              </div>
+            ))}
           </div>
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">Total R</span>
-            <span className={`text-sm sm:text-base font-mono font-black ${totalR >= 0 ? 'text-sky-300' : 'text-rose-300'}`}>
-              {totalR >= 0 ? `+${totalR}R` : `${totalR}R`}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
     </PremiumCard>
   );
@@ -484,21 +514,21 @@ export function ViolationSpotlightCard({
 
   return (
     <PremiumCard tone="red" striped={true} glow={true} className="p-5 sm:p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-300 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-rose-500/15 dark:bg-rose-500/20 border border-rose-500/35 dark:border-rose-400/40 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-white">
+            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white">
               Rule Violation & Compliance Spotlight
             </h3>
-            <p className="text-xs text-rose-200/80">
+            <p className="text-xs text-rose-700 dark:text-rose-200/80">
               {violations.length} verified infraction{violations.length === 1 ? '' : 's'} detected by competition rules engine
             </p>
           </div>
         </div>
-        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/25 text-rose-200 border border-rose-400/40">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/15 dark:bg-rose-500/25 text-rose-700 dark:text-rose-200 border border-rose-500/35 dark:border-rose-400/40">
           Verified Audit Ledger
         </span>
       </div>
@@ -509,7 +539,7 @@ export function ViolationSpotlightCard({
           return (
             <div
               key={v.id}
-              className="p-3.5 rounded-xl bg-black/45 border border-rose-500/30 flex items-start gap-3"
+              className="p-3.5 rounded-xl bg-rose-50/80 dark:bg-black/45 border border-rose-200 dark:border-rose-500/30 flex items-start gap-3"
             >
               {v.userAvatar ? (
                 <img
@@ -519,41 +549,41 @@ export function ViolationSpotlightCard({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40 flex items-center justify-center font-bold text-xs shrink-0">
+                <div className="w-9 h-9 rounded-full bg-rose-500/15 dark:bg-rose-500/20 text-rose-700 dark:text-rose-200 border border-rose-400/40 flex items-center justify-center font-bold text-xs shrink-0">
                   {initials}
                 </div>
               )}
 
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-bold text-xs text-white truncate">{v.userName}</span>
+                  <span className="font-bold text-xs text-slate-900 dark:text-white truncate">{v.userName}</span>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
                     v.status === 'Disqualified'
                       ? 'bg-rose-600 text-white'
                       : v.status === 'Rule Breach'
-                      ? 'bg-red-500/25 text-rose-200 border border-rose-400/40'
-                      : 'bg-amber-500/25 text-amber-200 border border-amber-400/40'
+                      ? 'bg-red-500/15 dark:bg-red-500/25 text-rose-700 dark:text-rose-200 border border-rose-400/40'
+                      : 'bg-amber-500/15 dark:bg-amber-500/25 text-amber-800 dark:text-amber-200 border border-amber-400/40'
                   }`}>
                     {v.status}
                   </span>
                 </div>
 
-                <div className="text-[11px] font-semibold text-rose-200 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+                <div className="text-[11px] font-semibold text-rose-700 dark:text-rose-200 flex items-center gap-1.5">
+                  <AlertTriangle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span className="truncate">{v.ruleName}</span>
                 </div>
 
-                <div className="text-[11px] font-mono text-slate-300">
-                  Recorded: <strong className="text-rose-300">{v.actualFormatted}</strong> • Limit: <strong>{v.limitFormatted}</strong>
+                <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                  Recorded: <strong className="text-rose-700 dark:text-rose-300">{v.actualFormatted}</strong> • Limit: <strong>{v.limitFormatted}</strong>
                 </div>
 
-                <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                   <Clock className="w-3 h-3" />
                   <span>{format(new Date(v.timestamp), 'MMM d, yyyy HH:mm')}</span>
                 </div>
 
                 {isHost && v.hostNote && (
-                  <p className="text-[10px] text-amber-200/80 pt-1 border-t border-white/10 break-words">
+                  <p className="text-[10px] text-amber-800 dark:text-amber-200/80 pt-1 border-t border-rose-200/70 dark:border-white/10 break-words">
                     Host audit note: {v.hostNote}
                   </p>
                 )}
