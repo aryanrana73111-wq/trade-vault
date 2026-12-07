@@ -4,21 +4,20 @@ import {
   ArenaMember,
   CompetitionTrade,
   CompetitionViolation,
-  WinningCriteria,
-  TieBreakRule
 } from '@/types';
 import { PremiumCard } from '@/components/ui/PremiumCard';
-import {
-  formatCurrencyWithSymbol,
-  calculateCapitalPercentage
-} from '@/lib/competitionRuleEngine';
+import { formatCurrencyWithSymbol } from '@/lib/competitionRuleEngine';
 import {
   determineVerifiedWinner,
   resolveMinimumTradingDaysRule
 } from '@/lib/minimumTradingDays';
+import {
+  computeOfficialLeaderboardRanks,
+  type LeaderboardEntry
+} from '@/lib/competitionRanking';
 import { resolveFreshParticipantAvatar } from '@/lib/arenaService';
 import { resolveCompetitionImageAccess } from '@/lib/competitionImageStorage';
-import { Trophy, Crown, ShieldAlert, AlertTriangle, CheckCircle2, Clock, Gift, Sparkles } from 'lucide-react';
+import { Trophy, Crown, ShieldAlert, AlertTriangle, CheckCircle2, Clock, Gift, Sparkles, Target } from 'lucide-react';
 import { format } from 'date-fns';
 
 export type WinnerSpotlightStatus =
@@ -33,10 +32,18 @@ export interface EvaluatedWinnerSpotlight {
   status: WinnerSpotlightStatus;
   member: ArenaMember;
   rank: number;
+  officialRankLabel: string;
   netPnl: number;
   returnPct: number;
   totalR: number;
   tradeCount: number;
+  targetEnabled: boolean;
+  targetRequired: number;
+  targetAchieved: number;
+  targetRemaining: number;
+  targetPct: number;
+  eligibilityStatus: string;
+  leaderboardStatusLabel: LeaderboardEntry['statusLabel'];
   criterionSatisfied: string;
   declaredAt?: number;
   isFinal: boolean;
@@ -63,32 +70,11 @@ export interface EvaluatedViolationEntry {
   hostNote?: string;
 }
 
-function compareTieBreak(
-  a: ArenaMember,
-  b: ArenaMember,
-  tieBreak: TieBreakRule = 'HIGHEST_WIN_RATE'
-): number {
-  const sA = a.stats;
-  const sB = b.stats;
-  if (!sA || !sB) return 0;
-
-  switch (tieBreak) {
-    case 'LOWEST_DRAWDOWN':
-      return (sA.maxDrawdown || 0) - (sB.maxDrawdown || 0);
-    case 'MOST_TRADES':
-      return (sB.tradeCount || 0) - (sA.tradeCount || 0);
-    case 'EARLIEST_TARGET':
-      return (a.joinedAt || 0) - (b.joinedAt || 0);
-    case 'HIGHEST_WIN_RATE':
-    default:
-      return (sB.winRate || 0) - (sA.winRate || 0);
-  }
-}
-
 /**
  * Pure, testable evaluator that derives official winner / leader spotlight strictly
- * from real participant stats, competition criteria, Minimum Trading Days, and ending state.
- * Returns null when no verified performance qualifies (never fabricates mock winners).
+ * from the shared Official Leaderboard ranking engine (Realized Net P&L highest to lowest),
+ * competition criteria, Minimum Trading Days, and ending state.
+ * Returns null when no verified trades exist (never fabricates mock winners).
  */
 export function evaluateWinnerSpotlight(
   arena: Arena,
@@ -100,28 +86,81 @@ export function evaluateWinnerSpotlight(
     return null;
   }
 
-  const resolution = determineVerifiedWinner(arena, rankedMembers, trades, nowMs);
-  if (!resolution.winner) {
+  const officialEntries = computeOfficialLeaderboardRanks(arena, rankedMembers, trades, nowMs);
+  const eligibleEntries = officialEntries.filter((e) => !e.isDisqualified);
+  if (eligibleEntries.length === 0 || eligibleEntries.every((e) => e.tradeCount === 0)) {
     return null;
   }
 
-  const winnerEval = resolution.winner;
-  const rank =
-    rankedMembers.findIndex((m) => m.userId === winnerEval.userId) + 1 || 1;
+  const resolution = determineVerifiedWinner(arena, rankedMembers, trades, nowMs);
+  const rank1Entry = eligibleEntries[0];
+
+  // Finalized winner or verified end-of-competition winner takes priority when legitimately finalized;
+  // during live competition, Official Rank #1 by Realized Net P&L is ALWAYS the Current Leader.
+  const chosenEntry =
+    (arena.winnerEvent?.winnerUserId &&
+      eligibleEntries.find((e) => e.userId === arena.winnerEvent?.winnerUserId)) ||
+    (resolution.hasFinalWinner &&
+      resolution.winner &&
+      eligibleEntries.find((e) => e.userId === resolution.winner!.userId)) ||
+    rank1Entry;
+
+  if (!chosenEntry) {
+    return null;
+  }
+
+  const hasEnded =
+    arena.status === 'completed' ||
+    arena.status === 'closed' ||
+    arena.state === 'ENDED' ||
+    (typeof arena.endDate === 'number' && arena.endDate > 0 && nowMs >= arena.endDate);
+
+  if (hasEnded && !resolution.hasFinalWinner && !arena.winnerEvent) {
+    return null;
+  }
+
+  const matchesResolutionWinner = resolution.winner?.userId === chosenEntry.userId;
+  let status: WinnerSpotlightStatus = matchesResolutionWinner
+    ? resolution.statusLabel
+    : chosenEntry.eligibility.hasHitProfitTarget && !chosenEntry.eligibility.isEligibleForWin
+    ? 'Target Achieved — Eligibility Pending'
+    : 'Current Leader';
+
+  if (status === 'No Eligible Winner') {
+    status = 'Current Leader';
+  }
+
+  const currency = arena.currency || 'USD';
+  const signedNet =
+    chosenEntry.netPnl >= 0
+      ? `+${formatCurrencyWithSymbol(chosenEntry.netPnl, currency)}`
+      : `-${formatCurrencyWithSymbol(Math.abs(chosenEntry.netPnl), currency)}`;
+
+  const criterionSatisfied = matchesResolutionWinner
+    ? resolution.criterionSatisfied
+    : `Current leader by Realized Net P&L (${signedNet} • ${chosenEntry.tradeCount} trade${chosenEntry.tradeCount === 1 ? '' : 's'} — ${chosenEntry.eligibility.eligibilityStatus})`;
 
   return {
-    status: resolution.statusLabel,
-    member: winnerEval.member,
-    rank,
-    netPnl: winnerEval.netPnl,
-    returnPct: winnerEval.returnPct,
-    totalR: winnerEval.totalR,
-    tradeCount: winnerEval.tradeCount,
-    criterionSatisfied: resolution.criterionSatisfied,
+    status,
+    member: chosenEntry.member,
+    rank: chosenEntry.officialRank || 1,
+    officialRankLabel: chosenEntry.officialRankLabel || '#1',
+    netPnl: chosenEntry.netPnl,
+    returnPct: chosenEntry.returnPct,
+    totalR: chosenEntry.totalR,
+    tradeCount: chosenEntry.tradeCount,
+    targetEnabled: chosenEntry.targetEnabled,
+    targetRequired: chosenEntry.targetRequired,
+    targetAchieved: chosenEntry.targetAchieved,
+    targetRemaining: chosenEntry.targetRemaining,
+    targetPct: chosenEntry.targetPct,
+    eligibilityStatus: chosenEntry.eligibility.eligibilityStatus,
+    leaderboardStatusLabel: chosenEntry.statusLabel,
+    criterionSatisfied,
     declaredAt: resolution.hasFinalWinner
       ? arena.winnerEvent?.finalizedAt || arena.endDate
-      : winnerEval.latestTradeTs || arena.updatedAt,
-    isFinal: resolution.hasFinalWinner
+      : chosenEntry.recentTrades[0]?.date || chosenEntry.recentTrades[0]?.createdAt || arena.updatedAt,
+    isFinal: Boolean(arena.winnerEvent) || resolution.hasFinalWinner,
   };
 }
 
@@ -303,12 +342,19 @@ export function WinnerSpotlightCard({
   const displayName = verifiedEvent?.winnerName || spotlight?.member.displayName || 'Trader';
   const status = verifiedEvent ? 'Final Winner' : spotlight!.status;
   const rank = verifiedEvent?.officialRank || spotlight?.rank || 1;
+  const rankBadgeLabel = verifiedEvent ? `#${rank}` : spotlight!.officialRankLabel || `#${rank}`;
   const netPnl = verifiedEvent ? verifiedEvent.netPnl : spotlight!.netPnl;
   const returnPct = verifiedEvent ? verifiedEvent.returnPct : spotlight!.returnPct;
   const totalR = verifiedEvent ? verifiedEvent.totalR : spotlight!.totalR;
   const criterionSatisfied = verifiedEvent?.criteriaSatisfied || spotlight!.criterionSatisfied;
   const declaredAt = verifiedEvent?.finalizedAt || spotlight?.declaredAt;
   const isFinal = Boolean(verifiedEvent) || Boolean(spotlight?.isFinal);
+  const eligibilityStatus = verifiedEvent ? 'Winner' : spotlight?.eligibilityStatus;
+  const targetEnabled = spotlight?.targetEnabled ?? false;
+  const targetRequired = spotlight?.targetRequired ?? 0;
+  const targetAchieved = spotlight?.targetAchieved ?? Math.max(0, netPnl);
+  const targetRemaining = spotlight?.targetRemaining ?? Math.max(0, targetRequired - netPnl);
+  const targetPct = spotlight?.targetPct ?? 0;
   const initials = (displayName || 'T').substring(0, 2).toUpperCase();
 
   const resolvedPrizeTitle = verifiedEvent?.prizeTitle || (arena.prizePool?.enabled ? arena.prizePool.title : undefined);
@@ -359,7 +405,7 @@ export function WinnerSpotlightCard({
                 </div>
               )}
               <div className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center absolute -bottom-1.5 -right-1.5 shadow">
-                #{rank}
+                {rankBadgeLabel}
               </div>
             </div>
 
@@ -379,6 +425,11 @@ export function WinnerSpotlightCard({
                   {isFinal ? <Trophy className="w-3 h-3" /> : <Crown className="w-3 h-3" />}
                   {status}
                 </span>
+                {eligibilityStatus && !isFinal && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-black/35 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/15">
+                    {eligibilityStatus}
+                  </span>
+                )}
                 <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium truncate">
                   {arena.name}
                 </span>
@@ -409,7 +460,9 @@ export function WinnerSpotlightCard({
               </span>
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Verified Profit</span>
+              <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">
+                {isFinal ? 'Verified Profit' : 'Net P&L'}
+              </span>
               <span className={`text-sm sm:text-base font-mono font-black ${netPnl >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
                 {netPnl >= 0 ? `+${formatCurrencyWithSymbol(netPnl, currency)}` : `-${formatCurrencyWithSymbol(Math.abs(netPnl), currency)}`}
               </span>
@@ -422,6 +475,30 @@ export function WinnerSpotlightCard({
             </div>
           </div>
         </div>
+
+        {/* Synchronized Profit Target Progress Strip matching Official Rank #1 */}
+        {targetEnabled && targetRequired > 0 && (
+          <div className="rounded-xl bg-slate-50/90 dark:bg-black/35 border border-slate-200/80 dark:border-white/10 px-3.5 py-2.5 space-y-1.5 tabular-nums">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Profit Target Progress
+              </span>
+              <span className="font-mono font-black text-emerald-600 dark:text-emerald-300">{targetPct.toFixed(1)}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 dark:to-teal-300 transition-all duration-300"
+                style={{ width: `${targetPct}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-300 font-mono">
+              <span>Required: <strong>{formatCurrencyWithSymbol(targetRequired, currency)}</strong></span>
+              <span>Achieved: <strong>{formatCurrencyWithSymbol(targetAchieved, currency)}</strong></span>
+              <span>Remaining: <strong>{formatCurrencyWithSymbol(targetRemaining, currency)}</strong></span>
+            </div>
+          </div>
+        )}
 
         {/* Separate Prize Reward Card (distinct from Winner Profile Avatar) */}
         {(resolvedPrizeTitle || (resolvedPrizeImage && !prizeImageFailed)) && isFinal && (

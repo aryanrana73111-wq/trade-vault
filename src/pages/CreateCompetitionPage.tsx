@@ -20,6 +20,7 @@ import { Input, Label, Textarea } from '@/components/ui/Input';
 import { createCompetition } from '@/lib/arenaService';
 import { getVisibilityDescription } from '@/lib/arenaVisibility';
 import { validateMinimumTradingDaysConfig } from '@/lib/minimumTradingDays';
+import { CompetitionGlassShell } from '@/components/arena/CompetitionGlassPrimitives';
 import {
   CompetitionImageUploader,
   type UploadedCompetitionImageValue,
@@ -392,8 +393,9 @@ export default function CreateCompetitionPage() {
 
   if (createdArena) {
     return (
-      <div className="max-w-2xl mx-auto py-8 px-4">
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 text-center space-y-6 shadow-sm">
+      <CompetitionGlassShell>
+        <div className="max-w-2xl mx-auto py-8 px-4">
+          <div className="competition-glass-card p-6 sm:p-8 text-center space-y-6">
           <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" />
           </div>
@@ -407,7 +409,7 @@ export default function CreateCompetitionPage() {
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="competition-glass-info p-5 space-y-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
               Invite Code
             </span>
@@ -440,12 +442,14 @@ export default function CreateCompetitionPage() {
               <ArrowRight className="w-4 h-4" />
             </Button>
           </div>
+          </div>
         </div>
-      </div>
+      </CompetitionGlassShell>
     );
   }
 
   return (
+    <CompetitionGlassShell>
     <form onSubmit={handleSubmit} className="max-w-4xl mx-auto space-y-5 pb-10">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -479,7 +483,7 @@ export default function CreateCompetitionPage() {
       )}
 
       {/* 1. COMPETITION DETAILS */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-4">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             1. Competition Details
@@ -512,7 +516,7 @@ export default function CreateCompetitionPage() {
       </section>
 
       {/* 2. SCHEDULE */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -551,7 +555,7 @@ export default function CreateCompetitionPage() {
             <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium"
+              className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-medium"
             >
               <option value={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}>
                 Local ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'})
@@ -567,7 +571,7 @@ export default function CreateCompetitionPage() {
       </section>
 
       {/* 3. PRIZE & BANNER */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-5">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             3. Prize &amp; Banner
@@ -636,7 +640,7 @@ export default function CreateCompetitionPage() {
                     className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
                       prizeType === pt.id
                         ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                        : 'bg-[var(--comp-glass-elevated)] text-slate-600 dark:text-slate-300 border-[var(--comp-glass-border-subtle)]'
                     }`}
                   >
                     {pt.label}
@@ -666,7 +670,7 @@ export default function CreateCompetitionPage() {
                     <select
                       value={prizeCurrency}
                       onChange={(e) => setPrizeCurrency(e.target.value)}
-                      className="w-full h-10 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                      className="w-full h-10 px-2 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                     >
                       <option value="USD">USD</option>
                       <option value="INR">INR</option>
@@ -729,7 +733,7 @@ export default function CreateCompetitionPage() {
       </section>
 
       {/* 4. VISIBILITY */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-3 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-3">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             4. Visibility
@@ -779,7 +783,7 @@ export default function CreateCompetitionPage() {
       </section>
 
       {/* 5. COMPETITION RULES & LIMITS (UNLIMITED PARTICIPANTS + SINGLE COLLAPSIBLE PANEL) */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -796,27 +800,27 @@ export default function CreateCompetitionPage() {
         </div>
 
         {/* Summary Bar + Collapsible Trigger */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 overflow-hidden">
+        <div className="competition-glass-info overflow-hidden">
           <div className="p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-            <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className="p-2.5 rounded-lg bg-[var(--comp-glass-elevated)] border border-[var(--comp-glass-border-subtle)]">
               <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Starting Capital</span>
               <span className="text-sm font-mono font-black text-slate-900 dark:text-slate-100 mt-0.5 block">
                 {formatCurrencyWithSymbol(parsedCapital, currency, 0)}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
               <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 block">Profit Target ({profitTargetPercent}%)</span>
               <span className="text-sm font-mono font-black text-emerald-700 dark:text-emerald-300 mt-0.5 block">
                 {formatCurrencyWithSymbol(parseFloat(profitTargetAmount) || 0, currency)}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50">
+            <div className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/25">
               <span className="text-[10px] uppercase font-bold text-rose-700 dark:text-rose-400 block">Max Drawdown ({maxDrawdownPercent}%)</span>
               <span className="text-sm font-mono font-black text-rose-700 dark:text-rose-300 mt-0.5 block">
                 {formatCurrencyWithSymbol(parseFloat(maxDrawdownAmount) || 0, currency)}
               </span>
             </div>
-            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50">
+            <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25">
               <span className="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-400 block">
                 {dailyDrawdownEnabled ? `Daily Limit (${dailyDrawdownPercent}%)` : 'Daily Limit'}
               </span>
@@ -830,7 +834,7 @@ export default function CreateCompetitionPage() {
             type="button"
             onClick={() => setRulesExpanded((prev) => !prev)}
             aria-expanded={rulesExpanded}
-            className="w-full px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
+            className="w-full px-4 py-2.5 border-t border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] hover:bg-[var(--comp-glass-hover)] flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
           >
             <span className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-[var(--accent)]" />
@@ -843,7 +847,7 @@ export default function CreateCompetitionPage() {
           </button>
 
           {rulesExpanded && (
-            <div className="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 space-y-5 bg-white dark:bg-slate-900">
+            <div className="p-4 sm:p-5 border-t border-[var(--comp-glass-border-subtle)] space-y-5 bg-[var(--comp-glass-bg)]">
               {/* Capital & Currency */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -867,7 +871,7 @@ export default function CreateCompetitionPage() {
                   <select
                     value={currency}
                     onChange={(e) => handleCurrencyChange(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                   >
                     <option value="USD">USD ($)</option>
                     <option value="EUR">EUR (€)</option>
@@ -1178,7 +1182,7 @@ export default function CreateCompetitionPage() {
                   <select
                     value={scoringMode}
                     onChange={(e) => setScoringMode(e.target.value as CompetitionScoringMode)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                   >
                     <option value="Total R">Total R</option>
                     <option value="Avg R">Average R</option>
@@ -1202,7 +1206,7 @@ export default function CreateCompetitionPage() {
                   <select
                     value={tieBreakRule}
                     onChange={(e) => setTieBreakRule(e.target.value as TieBreakRule)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                   >
                     <option value="HIGHEST_WIN_RATE">Highest Win Rate</option>
                     <option value="LOWEST_DRAWDOWN">Lowest Max Drawdown</option>
@@ -1213,7 +1217,7 @@ export default function CreateCompetitionPage() {
               </div>
 
               {/* Minimum Trading Days */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 space-y-3">
+              <div className="competition-glass-info p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 mt-0.5">
@@ -1268,7 +1272,7 @@ export default function CreateCompetitionPage() {
                   <select
                     value={fairPlayMode}
                     onChange={(e) => setFairPlayMode(e.target.value as FairPlayMode)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                   >
                     <option value="Fair Play">Fair Play (Standard Timestamp Audit)</option>
                     <option value="Strict Fair Play">Strict Fair Play (Real-Time Lock &amp; Audit)</option>
@@ -1279,7 +1283,7 @@ export default function CreateCompetitionPage() {
                   <select
                     value={privacyMode}
                     onChange={(e) => setPrivacyMode(e.target.value as PrivacyMode)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 text-xs font-semibold"
                   >
                     <option value="Standard">Standard (R, Market &amp; P&amp;L Shared)</option>
                     <option value="Strict Competition">Strict Competition (R-Multiples Shared)</option>
@@ -1288,7 +1292,7 @@ export default function CreateCompetitionPage() {
                 </div>
               </div>
 
-              <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 cursor-pointer">
+              <label className="competition-glass-info flex items-start gap-2.5 p-3 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={!allowRuleChangesDuringCompetition}
@@ -1340,7 +1344,7 @@ export default function CreateCompetitionPage() {
       </section>
 
       {/* 6. FINAL REVIEW & LAUNCH */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-2xs">
+      <section className="competition-glass-card p-5 sm:p-6 space-y-5">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             6. Final Review
@@ -1350,7 +1354,7 @@ export default function CreateCompetitionPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+        <div className="competition-glass-info grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs p-4">
           <div className="space-y-1.5">
             <p><strong className="text-slate-700 dark:text-slate-300">Competition:</strong> {name.trim() || 'Untitled Competition'}</p>
             <p>
@@ -1439,5 +1443,6 @@ export default function CreateCompetitionPage() {
         </div>
       </section>
     </form>
+    </CompetitionGlassShell>
   );
 }

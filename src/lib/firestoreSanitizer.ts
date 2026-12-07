@@ -15,15 +15,34 @@ import {
   CollectionReference,
   SetOptions,
   UpdateData,
-  WriteBatch
+  WriteBatch,
+  FieldValue,
+  Timestamp
 } from 'firebase/firestore';
+
+function isFirestoreSpecialValue(val: unknown): boolean {
+  if (!val || typeof val !== 'object') return false;
+  if (val instanceof FieldValue || val instanceof Timestamp) return true;
+  const anyVal = val as Record<string, any>;
+  if (typeof anyVal._methodName === 'string') return true;
+  if (typeof anyVal.toMillis === 'function' && typeof anyVal.seconds === 'number') return true;
+  const className = val.constructor?.name || '';
+  return (
+    className === 'FieldValue' ||
+    className === 'Timestamp' ||
+    className === 'GeoPoint' ||
+    className === 'Bytes' ||
+    className.endsWith('FieldValueImpl') ||
+    className === 'DeleteFieldValueImpl'
+  );
+}
 
 /**
  * Deeply sanitizes any payload by:
  * 1. Converting undefined to null (or deleting keys where appropriate)
  * 2. Normalizing nested arrays, objects, Maps, and Dates
  * 3. Preventing circular references or prototype pollution
- * 4. Guaranteeing clean Firestore-compatible JSON objects
+ * 4. Guaranteeing clean Firestore-compatible JSON objects while preserving FieldValue/Timestamp sentinels
  */
 export function sanitizeForFirestore<T = any>(data: T): T {
   if (data === undefined) {
@@ -43,20 +62,16 @@ export function sanitizeForFirestore<T = any>(data: T): T {
     return (isNaN(data.getTime()) ? Date.now() : data.getTime()) as unknown as T;
   }
 
+  // Preserve Firestore special sentinels (arrayUnion, arrayRemove, increment, serverTimestamp, deleteField, Timestamp, etc.)
+  if (isFirestoreSpecialValue(data)) {
+    return data;
+  }
+
   // Handle Arrays
   if (Array.isArray(data)) {
     return data
       .filter(item => item !== undefined)
       .map(item => sanitizeForFirestore(item)) as unknown as T;
-  }
-
-  // Handle plain objects and class instances (preserving Firestore serverTimestamp or FieldValue if present)
-  if (data.constructor && data.constructor.name !== 'Object' && data.constructor.name !== '') {
-    // Check if it's a Firestore special token like FieldValue
-    const className = data.constructor.name;
-    if (className === 'FieldValue' || className === 'Timestamp') {
-      return data;
-    }
   }
 
   const sanitized: Record<string, any> = {};
@@ -70,7 +85,9 @@ export function sanitizeForFirestore<T = any>(data: T): T {
     if (value === null) {
       sanitized[key] = null;
     } else if (typeof value === 'object') {
-      if (Array.isArray(value)) {
+      if (isFirestoreSpecialValue(value)) {
+        sanitized[key] = value;
+      } else if (Array.isArray(value)) {
         sanitized[key] = value
           .filter(v => v !== undefined)
           .map(v => sanitizeForFirestore(v));
@@ -125,16 +142,13 @@ export function validateFirestoreData(data: any, path: string = 'root'): { isVal
       return;
     }
 
-    if (Array.isArray(val)) {
-      val.forEach((item, idx) => check(item, `${currentPath}[${idx}]`));
+    if (isFirestoreSpecialValue(val)) {
       return;
     }
 
-    // Special Firestore tokens
-    if (val.constructor && val.constructor.name !== 'Object' && val.constructor.name !== '') {
-      if (val.constructor.name === 'FieldValue' || val.constructor.name === 'Timestamp') {
-        return;
-      }
+    if (Array.isArray(val)) {
+      val.forEach((item, idx) => check(item, `${currentPath}[${idx}]`));
+      return;
     }
 
     for (const [k, v] of Object.entries(val)) {

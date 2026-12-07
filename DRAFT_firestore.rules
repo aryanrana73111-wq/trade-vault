@@ -44,14 +44,14 @@ service cloud.firestore {
 
     function isArenaMember(arenaId) {
       return isSignedIn() &&
-        request.auth.uid in get(/databases/$(database)/documents/arenas/$(arenaId)).data.memberIds;
+        request.auth.uid in get(/databases/$(database)/documents/arenas/$(arenaId)).data.get('memberIds', []);
     }
 
     function canViewArenaDoc(data) {
       return isSignedIn() && (
         data.visibility == 'public' ||
         data.ownerId == request.auth.uid ||
-        request.auth.uid in data.memberIds ||
+        request.auth.uid in data.get('memberIds', []) ||
         isAdmin()
       );
     }
@@ -84,7 +84,11 @@ service cloud.firestore {
         'winningCriteria',
         'targetValue',
         'profitTarget',
-        'durationDays'
+        'durationDays',
+        'endDate',
+        'startDate',
+        'maxMembers',
+        'registrationClosed'
       ]) && request.resource.data.ownerId == resource.data.ownerId;
     }
 
@@ -92,9 +96,29 @@ service cloud.firestore {
       return isSignedIn() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds', 'activities', 'updatedAt']) &&
         isNonHostSafeArenaUpdate() &&
+        !(resource.data.get('status', '') in ['completed', 'closed']) &&
+        !(resource.data.get('state', '') in ['ENDED', 'CANCELLED', 'ARCHIVED']) &&
+        resource.data.get('registrationClosed', false) != true &&
+        (!('endDate' in resource.data) || resource.data.endDate == null || resource.data.endDate > request.time.toMillis()) &&
+        (!('maxMembers' in resource.data) || resource.data.maxMembers == null || resource.data.maxMembers <= 0 || resource.data.get('memberIds', []).size() < resource.data.maxMembers) &&
+        !(request.auth.uid in resource.data.get('memberIds', [])) &&
+        (!('members' in resource.data) || !(request.auth.uid in resource.data.members) || (
+          !(resource.data.members[request.auth.uid].get('status', '') in ['accepted', 'removed', 'banned', 'disqualified']) &&
+          resource.data.members[request.auth.uid].get('isDisqualified', false) != true &&
+          resource.data.members[request.auth.uid].get('complianceStatus', 'ACTIVE') != 'DISQUALIFIED'
+        )) &&
+        request.resource.data.memberIds is list &&
+        request.resource.data.memberIds.hasAll(resource.data.get('memberIds', [])) &&
+        request.resource.data.memberIds.size() == resource.data.get('memberIds', []).size() + 1 &&
         request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.members is map &&
         request.auth.uid in request.resource.data.members &&
-        request.resource.data.members[request.auth.uid].userId == request.auth.uid;
+        (!('members' in resource.data) || request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])) &&
+        request.resource.data.members[request.auth.uid].userId == request.auth.uid &&
+        request.resource.data.members[request.auth.uid].get('status', '') == 'accepted' &&
+        request.resource.data.members[request.auth.uid].get('role', 'member') == 'member' &&
+        request.resource.data.members[request.auth.uid].get('isDisqualified', false) == false &&
+        request.resource.data.members[request.auth.uid].get('complianceStatus', 'ACTIVE') == 'ACTIVE';
     }
 
     function isValidNotificationPref(data, arenaId, prefUserId) {
@@ -263,8 +287,23 @@ service cloud.firestore {
     match /arena_invites/{inviteCode} {
       allow get: if isSignedIn() && isValidId(inviteCode);
       allow list: if false;
-      allow create, update: if isSignedIn() && isValidId(inviteCode) && (
-        request.resource.data.ownerId == request.auth.uid || isAdmin()
+      allow create: if isSignedIn() && isValidId(inviteCode) && (
+        isAdmin() ||
+        (request.resource.data.ownerId == request.auth.uid &&
+          request.resource.data.code == inviteCode &&
+          request.resource.data.arenaId is string &&
+          isValidId(request.resource.data.arenaId))
+      );
+      allow update: if isSignedIn() && isValidId(inviteCode) && (
+        isAdmin() ||
+        (request.resource.data.ownerId == request.auth.uid &&
+          request.resource.data.code == inviteCode &&
+          request.resource.data.arenaId is string &&
+          isValidId(request.resource.data.arenaId) &&
+          (resource.data.ownerId == request.auth.uid ||
+            !exists(/databases/$(database)/documents/arenas/$(resource.data.arenaId)) ||
+            get(/databases/$(database)/documents/arenas/$(resource.data.arenaId)).data.get('status', '') in ['completed', 'closed'] ||
+            get(/databases/$(database)/documents/arenas/$(resource.data.arenaId)).data.get('state', '') in ['ENDED', 'CANCELLED', 'ARCHIVED']))
       );
       allow delete: if isSignedIn() && isValidId(inviteCode) && (
         resource.data.ownerId == request.auth.uid || isAdmin()
@@ -279,7 +318,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(arenaId) && (
         (resource.data.ownerId == request.auth.uid && request.resource.data.ownerId == resource.data.ownerId) ||
         isAdmin() ||
-        (request.auth.uid in resource.data.memberIds && isNonHostSafeArenaUpdate()) ||
+        (request.auth.uid in resource.data.get('memberIds', []) && isNonHostSafeArenaUpdate()) ||
         isSelfJoiningArena()
       );
       allow delete: if isSignedIn() && isValidId(arenaId) && (

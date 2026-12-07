@@ -2,15 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import {
   Activity,
-  AlertCircle,
-  ArrowUpRight,
   BellPlus,
-  Bot,
   Calendar,
   Plus,
   Radar,
   RefreshCw,
-  Send,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -40,24 +36,9 @@ import {
   SortableDataTable,
   UnavailableFeedPanel,
 } from '@/components/investment/monochrome/MonochromePrimitives';
+import { InvestmentAiAdvisorView } from '@/components/investment/wallet/InvestmentAiAdvisorView';
 import { MonochromeWorkspaceProps } from './monochromeTypes';
 
-interface AdvisorMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  structured?: {
-    answer: string;
-    dataSources: string[];
-    reportingPeriod: string;
-    calculationMethod: string;
-    assumptions: string[];
-    uncertainty: string;
-    missingData: string[];
-  };
-  contextSymbols?: string[];
-  error?: string;
-}
 
 interface MarketIntelPayload {
   fetchedAt: string;
@@ -93,12 +74,6 @@ interface MarketIntelPayload {
   };
 }
 
-const ADVISOR_QUICK_PROMPTS = [
-  'Analyze my current portfolio concentration, XIRR, and sector weight risks.',
-  'Compare RELIANCE, TCS, and HDFCBANK valuation and recent price action using available data.',
-  'What data is currently available or missing to run a full DCF fair value check on INFY?',
-  'Explain key risk controls for a concentrated Indian equity portfolio when INDIAVIX spikes.',
-];
 
 export const MonochromeIntelligenceModules: React.FC<MonochromeWorkspaceProps> = ({
   uid,
@@ -118,14 +93,14 @@ export const MonochromeIntelligenceModules: React.FC<MonochromeWorkspaceProps> =
   insiderLogs,
   onSaveInsiderLog,
   onDeleteInsiderLog,
+  aiChatSessions = [],
+  onSaveAiChatSession,
+  onDeleteAiChatSession,
 }) => {
   // =========================================================================
-  // 14. AI Investment Advisor State
+  // 14. AI Investment Advisor Focus Fallback
   // =========================================================================
-  const [advisorFocusId, setAdvisorFocusId] = useState(focusedAssetId || 'in-reliance');
-  const [advisorInput, setAdvisorInput] = useState('');
-  const [advisorMessages, setAdvisorMessages] = useState<AdvisorMessage[]>([]);
-  const [advisorLoading, setAdvisorLoading] = useState(false);
+  const advisorFocusId = focusedAssetId || 'in-reliance';
 
   // =========================================================================
   // 15. Investment Strategies & Backtest State
@@ -272,76 +247,6 @@ export const MonochromeIntelligenceModules: React.FC<MonochromeWorkspaceProps> =
   // =========================================================================
   // Handlers
   // =========================================================================
-  const handleAskAdvisor = async (customPrompt?: string) => {
-    const q = (customPrompt ?? advisorInput).trim();
-    if (!q || advisorLoading) return;
-    const userMsg: AdvisorMessage = { id: `u-${Date.now()}`, role: 'user', content: q };
-    const nextHistory = [...advisorMessages, userMsg];
-    setAdvisorMessages(nextHistory);
-    if (!customPrompt) setAdvisorInput('');
-    setAdvisorLoading(true);
-
-    try {
-      const portfolioSummary =
-        portfolioAnalytics.holdings.length > 0
-          ? {
-              mode: demoMode ? 'DEMO DATA' : 'USER PORTFOLIO',
-              totalInvestedCost: portfolioAnalytics.totalInvestedCost,
-              totalCurrentValue: portfolioAnalytics.totalCurrentValue,
-              unrealizedPnlPct: portfolioAnalytics.totalUnrealizedPnlPct,
-              xirrPct: portfolioAnalytics.xirrPct,
-              totalDividends: portfolioAnalytics.totalDividends,
-              topHoldings: portfolioAnalytics.holdings.slice(0, 8).map((h) => ({
-                symbol: h.symbol,
-                weightPct: h.weightPct,
-                qty: h.quantity,
-                avgCost: h.avgCost,
-                currentPrice: h.currentPrice,
-                unrealizedPnlPct: h.unrealizedPnlPct,
-              })),
-              sectorWeights: portfolioAnalytics.sectorWeights,
-            }
-          : null;
-
-      const res = await fetch('/api/investment/ai/advisor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: q,
-          focusAssetId: advisorFocusId,
-          assetIds: portfolioAnalytics.holdings.slice(0, 8).map((h) => h.assetId),
-          portfolioSummary,
-          history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || 'AI Advisor request failed.');
-      }
-      setAdvisorMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          content: json.result.answer,
-          structured: json.result,
-          contextSymbols: json.contextAssetSymbols,
-        },
-      ]);
-    } catch (err: any) {
-      setAdvisorMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          content: '',
-          error: err?.message || 'Unable to contact AI Investment Advisor.',
-        },
-      ]);
-    } finally {
-      setAdvisorLoading(false);
-    }
-  };
 
   const handleRunBacktest = async (strat: PredefinedStrategyDef) => {
     setSelectedStrategy(strat);
@@ -420,163 +325,24 @@ export const MonochromeIntelligenceModules: React.FC<MonochromeWorkspaceProps> =
   };
 
   // =========================================================================
-  // MODULE 14: AI INVESTMENT ADVISOR
+  // MODULE 14: AI INVESTMENT ADVISOR (UID-Persisted Chat History)
   // =========================================================================
   if (activeModuleId === 'mod-ai-advisor') {
-    const advisorFocusAsset = CATALOG_BY_ID.get(advisorFocusId);
     return (
-      <MotionReveal className="space-y-6">
-        <SectionHeader
-          number="14"
-          title="AI Investment Advisor"
-          subtitle="Gemini-powered institutional research copilot strictly grounded in live TradeVault market feeds and your portfolio ledger."
-          badge="GEMINI GROUNDED"
-          rightSlot={
-            <select
-              value={advisorFocusId}
-              onChange={(e) => {
-                setAdvisorFocusId(e.target.value);
-                setFocusedAssetId(e.target.value);
-              }}
-              className="px-3 py-1.5 rounded-lg border border-[var(--inv-border)] bg-[var(--inv-elevated)] text-xs font-mono text-[var(--inv-text)]"
-            >
-              {equityCatalog.map((a) => (
-                <option key={a.id} value={a.id}>
-                  Focus: {a.symbol} ({a.exchange})
-                </option>
-              ))}
-            </select>
-          }
-        />
-
-        {/* Quick Prompts */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {ADVISOR_QUICK_PROMPTS.map((qp, idx) => (
-            <button
-              key={idx}
-              type="button"
-              disabled={advisorLoading}
-              onClick={() => handleAskAdvisor(qp)}
-              className="p-3 rounded-xl border border-[var(--inv-border)] bg-[var(--inv-panel)] hover:bg-[var(--inv-hover)] hover:border-[var(--inv-primary-border)] text-left text-xs text-[var(--inv-text-secondary)] hover:text-[var(--inv-text)] flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              <span>{qp}</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--inv-primary)] shrink-0" />
-            </button>
-          ))}
-        </div>
-
-        {/* Conversation Feed */}
-        <div className="financial-card p-4 sm:p-5 space-y-4">
-          {advisorMessages.length === 0 ? (
-            <div className="py-10 text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--inv-violet-soft)] border border-[var(--inv-violet-border)] flex items-center justify-center mx-auto">
-                <Bot className="w-6 h-6 text-[var(--inv-violet)]" />
-              </div>
-              <div className="text-sm font-bold text-[var(--inv-text)]">Ask Any Quantitative Equity or Portfolio Question</div>
-              <p className="text-xs text-[var(--inv-text-muted)] max-w-xl mx-auto">
-                Active Context: <span className="font-semibold text-[var(--inv-primary)]">{advisorFocusAsset?.symbol || 'NIFTY 50'}</span> ·{' '}
-                {portfolioAnalytics.holdings.length} active portfolio holdings ({demoMode ? 'DEMO DATA' : 'USER LEDGER'}).
-                Every answer cites exact data sources, reporting periods, assumptions, and missing fields.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {advisorMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`rounded-xl border p-4 space-y-3 ${
-                    msg.role === 'user'
-                      ? 'border-[var(--inv-primary-border)] bg-[var(--inv-primary-soft)] ml-auto max-w-3xl'
-                      : 'border-[var(--inv-violet-border)] bg-[var(--inv-elevated)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[var(--inv-text-muted)]">
-                    <span className={msg.role === 'user' ? 'text-[var(--inv-primary)] font-bold' : 'text-[var(--inv-violet)] font-bold'}>
-                      {msg.role === 'user' ? 'ANALYST QUERY' : 'TRADEVAULT AI ADVISOR'}
-                    </span>
-                    {msg.contextSymbols && msg.contextSymbols.length > 0 && (
-                      <span>Context: {msg.contextSymbols.join(', ')}</span>
-                    )}
-                  </div>
-
-                  {msg.error ? (
-                    <div className="text-xs text-[var(--inv-loss)] flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-[var(--inv-loss)] shrink-0 mt-0.5" />
-                      <span>{msg.error}</span>
-                    </div>
-                  ) : msg.structured ? (
-                    <div className="space-y-3">
-                      <p className="text-xs sm:text-sm text-[var(--inv-text)] leading-relaxed whitespace-pre-wrap">
-                        {msg.structured.answer}
-                      </p>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[var(--inv-border)] text-[11px]">
-                        <div className="space-y-1">
-                          <div className="font-mono uppercase text-[var(--inv-text-muted)]">Data Sources &amp; Period</div>
-                          <div className="text-[var(--inv-text-secondary)]">{msg.structured.dataSources.join(' · ') || 'None'}</div>
-                          <div className="font-mono text-[var(--inv-text-muted)]">As of: {msg.structured.reportingPeriod}</div>
-                        </div>
-                        <div className="space-y-1">
-                          <div className="font-mono uppercase text-[var(--inv-text-muted)]">Calculation Method</div>
-                          <div className="text-[var(--inv-text-secondary)]">{msg.structured.calculationMethod}</div>
-                        </div>
-                        {msg.structured.assumptions.length > 0 && (
-                          <div className="space-y-1">
-                            <div className="font-mono uppercase text-[var(--inv-text-muted)]">Key Assumptions</div>
-                            <ul className="list-disc pl-4 text-[var(--inv-text-secondary)] space-y-0.5">
-                              {msg.structured.assumptions.map((a, i) => (
-                                <li key={i}>{a}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        <div className="space-y-1">
-                          <div className="font-mono uppercase text-[var(--inv-text-muted)]">Uncertainty &amp; Missing Data</div>
-                          <div className="text-[var(--inv-text-secondary)]">{msg.structured.uncertainty}</div>
-                          {msg.structured.missingData.length > 0 && (
-                            <div className="font-mono text-[var(--inv-amber)]">
-                              Missing: {msg.structured.missingData.join(', ')}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs sm:text-sm text-[var(--inv-text)] leading-relaxed">{msg.content}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Prompt Bar */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleAskAdvisor();
-            }}
-            className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[var(--inv-border)]"
-          >
-            <input
-              type="text"
-              value={advisorInput}
-              onChange={(e) => setAdvisorInput(e.target.value)}
-              placeholder="Ask about valuation, portfolio XIRR, sector exposure, or balance-sheet risks..."
-              className="flex-1 px-3.5 py-2.5 rounded-lg border border-[var(--inv-border)] bg-[var(--inv-elevated)] text-xs text-[var(--inv-text)]"
-            />
-            <button
-              type="submit"
-              disabled={advisorLoading || !advisorInput.trim()}
-              className="inv-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold text-xs cursor-pointer disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" />
-              {advisorLoading ? 'Analyzing...' : 'Ask Advisor'}
-            </button>
-          </form>
-        </div>
-
-        <DataDisclosureBar
-          source="Gemini AI Server Service + Live TradeVault Market Quotes + Portfolio FIFO Ledger"
-          limitations="Educational research only. Never provides SEBI/SEC personalized investment advice or executes orders."
+      <MotionReveal className="space-y-4">
+        <InvestmentAiAdvisorView
+          uid={uid}
+          portfolioAnalytics={portfolioAnalytics}
+          demoMode={demoMode}
+          initialFocusAssetId={advisorFocusId}
+          sessions={aiChatSessions}
+          onSaveSession={async (s) => {
+            if (onSaveAiChatSession) await onSaveAiChatSession(s);
+          }}
+          onDeleteSession={async (id) => {
+            if (onDeleteAiChatSession) await onDeleteAiChatSession(id);
+          }}
+          variant="embedded"
         />
       </MotionReveal>
     );

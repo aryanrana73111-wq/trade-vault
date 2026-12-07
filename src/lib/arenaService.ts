@@ -67,7 +67,21 @@ import {
   evaluateParticipantEligibility,
   validateMinimumTradingDaysConfig
 } from './minimumTradingDays';
+import {
+  computeLiveParticipantStats,
+  filterEligibleMemberTrades,
+} from './competitionRanking';
 import { dispatchCompetitionEvent } from './competitionNotificationService';
+import {
+  ArenaJoinError,
+  ArenaInviteIndexDoc,
+  classifyCompetitionJoinEligibility,
+  executeJoinByCode,
+  isValidInvitationCodeFormat,
+  normalizeInvitationCode,
+} from './arenaJoinEngine';
+
+export { ArenaJoinError, normalizeInvitationCode, isValidInvitationCodeFormat };
 
 function syncMinTradingDaysRuleToArray(
   rules: CompetitionRule[],
@@ -394,23 +408,56 @@ export function generateFourDigitCode(): string {
 }
 
 /**
- * Generates a collision-free 4-digit code among active competitions.
+ * Generates a collision-free 4-digit code among active competitions (preserving leading zeros).
  */
 export async function generateUniqueFourDigitCode(): Promise<string> {
-  const maxAttempts = 10;
+  const maxAttempts = 12;
+  const now = Date.now();
   for (let i = 0; i < maxAttempts; i++) {
     const candidate = generateFourDigitCode();
     try {
       const inviteSnap = await getDoc(doc(db, 'arena_invites', candidate));
-      if (!inviteSnap.exists()) {
+      if (inviteSnap.exists()) {
+        const existing = inviteSnap.data() as any;
+        const isTerminal =
+          existing.status === 'completed' ||
+          existing.status === 'closed' ||
+          existing.state === 'ENDED' ||
+          existing.state === 'CANCELLED' ||
+          existing.state === 'ARCHIVED' ||
+          (typeof existing.endDate === 'number' && existing.endDate > 0 && existing.endDate < now);
+        if (isTerminal) {
+          return candidate;
+        }
+        continue;
+      }
+
+      // Check legacy public competitions that may not yet have an arena_invites index doc
+      const publicSnap = await getDocs(
+        query(
+          collection(db, 'arenas'),
+          where('code', '==', candidate),
+          where('visibility', '==', 'public')
+        )
+      );
+      const hasActivePublicMatch = publicSnap.docs.some((d) => {
+        const data = d.data() as Arena;
+        const st = String(data.status || '').toLowerCase();
+        const state = String(data.state || '').toUpperCase();
+        return (
+          st !== 'completed' &&
+          st !== 'closed' &&
+          state !== 'ENDED' &&
+          state !== 'CANCELLED' &&
+          state !== 'ARCHIVED' &&
+          (!data.endDate || data.endDate >= now)
+        );
+      });
+      if (!hasActivePublicMatch) {
         return candidate;
       }
-      const existing = inviteSnap.data() as any;
-      if (existing.status === 'completed' || existing.status === 'closed' || existing.state === 'ENDED') {
-        return candidate;
-      }
-    } catch {
-      return candidate;
+    } catch (err) {
+      console.warn('[ArenaCodeGen] Collision check warning, retrying candidate:', err);
     }
   }
   return generateFourDigitCode();
@@ -420,7 +467,7 @@ export async function syncArenaInviteIndex(arena: Pick<Arena, 'id' | 'code' | 'o
   const currentUid = auth.currentUser?.uid;
   if (!arena?.id || !arena?.code) return;
   if (currentUid && arena.ownerId !== currentUid) return;
-  const cleanCode = arena.code.trim().toUpperCase();
+  const cleanCode = normalizeInvitationCode(arena.code);
   if (!cleanCode) return;
   try {
     await setDoc(
@@ -439,8 +486,8 @@ export async function syncArenaInviteIndex(arena: Pick<Arena, 'id' | 'code' | 'o
       }),
       { merge: true }
     );
-  } catch {
-    // Non-fatal index sync notice
+  } catch (err) {
+    console.warn('[ArenaInviteIndex] Sync failed:', err);
   }
 }
 
@@ -910,204 +957,137 @@ export async function joinArena(userId: string, code: string, permissions: any, 
   return joinCompetition(userId, code, permissions, userProfile);
 }
 
-async function reportJoinAttemptToServer(code: string, userId: string, reportOutcome?: 'failed' | 'succeeded'): Promise<void> {
-  try {
-    const resp = await fetch('/api/arena/join-by-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, userId, ...(reportOutcome ? { reportOutcome } : {}) }),
-    });
-    if (!reportOutcome && resp.status === 429) {
-      const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error || 'Too many invalid invite code attempts. Please wait before trying again.');
-    }
-    if (!reportOutcome && resp.status === 400) {
-      const data = await resp.json().catch(() => ({}));
-      throw new Error(data.error || 'Please enter a valid 4-digit competition invitation code.');
-    }
-  } catch (err: any) {
-    if (err?.message?.includes('Too many invalid') || err?.message?.includes('valid 4-digit')) {
-      throw err;
-    }
-    // Fail-open if backend server is unreachable in offline/dev conditions; local checkJoinRateLimit still protects
-  }
-}
-
 export async function joinCompetition(userId: string, code: string, permissions: any, userProfile?: any) {
-  const rateLimitKey = `${userId || 'client'}_join`;
-  checkJoinRateLimit(rateLimitKey);
-
-  const cleanCode = code.trim().toUpperCase();
-  await reportJoinAttemptToServer(cleanCode, userId);
-
-  let targetArenaId: string | null = null;
-  let knownArena: Arena | null = null;
-
-  // 1. Primary secure lookup via /arena_invites/{code} (supports BOTH public and private competitions cleanly)
-  try {
-    const inviteSnap = await getDoc(doc(db, 'arena_invites', cleanCode));
-    if (inviteSnap.exists()) {
-      const invite = inviteSnap.data() as any;
-      if (
-        invite.status === 'completed' ||
-        invite.status === 'closed' ||
-        invite.state === 'ENDED' ||
-        invite.state === 'CANCELLED' ||
-        (invite.endDate && invite.endDate < Date.now())
-      ) {
-        recordFailedJoinAttempt(rateLimitKey);
-        reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
-        throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
-      }
-      targetArenaId = invite.arenaId || null;
-    }
-  } catch (err: any) {
-    if (err?.message?.includes('already completed')) {
-      throw err;
-    }
-  }
-
-  // 2. Fallback discovery ONLY on public competitions when an older competition hasn't indexed arena_invites yet
-  if (!targetArenaId) {
-    try {
-      const q = query(
-        collection(db, 'arenas'),
-        where('code', '==', cleanCode),
-        where('visibility', '==', 'public')
-      );
-      const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
+  return executeJoinByCode(
+    { userId, code, permissions, userProfile },
+    {
+      getCurrentUid: () => auth.currentUser?.uid || null,
+      getIdToken: async () => (auth.currentUser ? await auth.currentUser.getIdToken() : null),
+      checkLocalRateLimit: checkJoinRateLimit,
+      recordLocalFailure: recordFailedJoinAttempt,
+      recordLocalSuccess: recordSuccessfulJoinAttempt,
+      callServerJoinEndpoint: async ({ token, code: reqCode, userId: reqUid, reportOutcome, permissions: reqPerms, userProfile: reqProfile }) => {
+        try {
+          const resp = await fetch('/api/arena/join-by-code', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              code: reqCode,
+              userId: reqUid,
+              ...(reportOutcome ? { reportOutcome } : {}),
+              ...(reqPerms ? { permissions: reqPerms } : {}),
+              ...(reqProfile ? { userProfile: reqProfile } : {}),
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          return {
+            status: resp.status,
+            success: Boolean(resp.ok && data?.success !== false),
+            mode: data?.mode,
+            joined: data?.joined,
+            code: data?.code,
+            error: data?.error,
+            arena: data?.arena,
+          };
+        } catch {
+          // Network/server unreachable in local offline mode -> fall back cleanly to authenticated Firestore rules transaction
+          return null;
+        }
+      },
+      getInviteByCode: async (cleanCode: string) => {
+        const snap = await getDoc(doc(db, 'arena_invites', cleanCode));
+        if (!snap.exists()) return null;
+        return snap.data() as ArenaInviteIndexDoc;
+      },
+      findPublicArenaByCode: async (cleanCode: string) => {
+        const q = query(
+          collection(db, 'arenas'),
+          where('code', '==', cleanCode),
+          where('visibility', '==', 'public')
+        );
+        const snapshot = await getDocs(q);
+        if (snapshot.empty) return null;
         const docSnap = snapshot.docs[0];
-        targetArenaId = docSnap.id;
-        knownArena = { ...(docSnap.data() as Arena), id: docSnap.id };
-      }
-    } catch {
-      // Non-fatal fallback notice
-    }
-  }
+        return { ...(docSnap.data() as Arena), id: docSnap.id };
+      },
+      getArenaById: async (arenaId: string) => {
+        const snap = await getDoc(doc(db, 'arenas', arenaId));
+        if (!snap.exists()) return null;
+        return { ...(snap.data() as Arena), id: snap.id };
+      },
+      runPublicJoinTransaction: async ({ arenaId, userId: uid, member, joinActivity, nowMs }) => {
+        const arenaRef = doc(db, 'arenas', arenaId);
+        const safeMember = cleanUndefined(member);
+        const safeActivity = cleanUndefined(joinActivity);
 
-  if (!targetArenaId) {
-    recordFailedJoinAttempt(rateLimitKey);
-    reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
-    throw new Error('Invalid competition invite code. Please check the 4-digit code and try again.');
-  }
+        return await runTransaction(db, async (tx) => {
+          const freshSnap = await tx.get(arenaRef);
+          if (!freshSnap.exists()) {
+            throw new ArenaJoinError('INVALID_CODE', 'tx_arena_missing', undefined, { arenaId });
+          }
 
-  // 3. Try reading arena if already visible (public or existing member), otherwise self-join directly on private arena
-  const arenaRef = doc(db, 'arenas', targetArenaId);
-  if (!knownArena) {
-    try {
-      const snap = await getDoc(arenaRef);
-      if (snap.exists()) {
-        knownArena = { ...(snap.data() as Arena), id: snap.id };
-      }
-    } catch {
-      // Expected for private competitions when caller is not yet a participant
-      knownArena = null;
-    }
-  }
+          const freshArena = { ...(freshSnap.data() as Arena), id: freshSnap.id };
+          const eligibility = classifyCompetitionJoinEligibility(freshArena, uid, nowMs);
+          if (!eligibility.eligible) {
+            throw new ArenaJoinError(eligibility.category, 'tx_eligibility', eligibility.message, {
+              arenaId,
+            });
+          }
 
-  if (knownArena) {
-    if (
-      knownArena.status === 'completed' ||
-      knownArena.status === 'closed' ||
-      knownArena.state === 'ENDED' ||
-      knownArena.state === 'CANCELLED' ||
-      (knownArena.endDate && knownArena.endDate < Date.now())
-    ) {
-      recordFailedJoinAttempt(rateLimitKey);
-      reportJoinAttemptToServer(cleanCode, userId, 'failed').catch(() => {});
-      throw new Error('This competition has already completed or expired and is no longer accepting new participants.');
-    }
+          const nextActivities = [safeActivity, ...(freshArena.activities || [])].slice(0, 50);
+          tx.update(
+            arenaRef,
+            cleanUndefined({
+              [`members.${uid}`]: safeMember,
+              memberIds: arrayUnion(uid),
+              activities: nextActivities,
+              updatedAt: nowMs,
+            })
+          );
 
-    if (knownArena.members?.[userId]?.status === 'accepted') {
-      throw new Error('You have already joined this competition.');
-    }
-
-    if (knownArena.maxMembers && (knownArena.memberIds?.length || 0) >= knownArena.maxMembers) {
-      throw new Error(`This competition is full (maximum ${knownArena.maxMembers} participants).`);
-    }
-  }
-
-  const now = Date.now();
-  const member: ArenaMember = {
-    userId,
-    joinedAt: now,
-    status: 'accepted',
-    role: 'member',
-    displayName: userProfile?.fullName || userProfile?.name || 'Trader',
-    photoURL: userProfile?.avatarUrl,
-    sharingPermissions: permissions || {
-      profile: true,
-      performance: true,
-      tradeDetails: true,
-      research: true,
-      psychology: true,
-      screenshots: true
-    },
-    complianceStatus: 'ACTIVE',
-    isDisqualified: false,
-    ruleVersionAccepted: knownArena?.rulesVersion || 1,
-    ruleAcceptedAt: now,
-    stats: createInitialParticipantStats()
-  };
-
-  const joinActivity: CompetitionActivity = {
-    id: uuidv4(),
-    timestamp: now,
-    userId,
-    userName: member.displayName || 'Trader',
-    type: 'system',
-    message: `${member.displayName || 'A trader'} joined the competition.`
-  };
-
-  await updateDoc(
-    arenaRef,
-    cleanUndefined({
-      [`members.${userId}`]: member,
-      memberIds: arrayUnion(userId),
-      activities: knownArena
-        ? [joinActivity, ...(knownArena.activities || [])].slice(0, 50)
-        : arrayUnion(joinActivity),
-      updatedAt: now
-    })
-  );
-
-  recordSuccessfulJoinAttempt(rateLimitKey);
-  reportJoinAttemptToServer(cleanCode, userId, 'succeeded').catch(() => {});
-
-  // Now that userId is in memberIds, reading the arena succeeds for both public and private competitions
-  let updatedArena: Arena;
-  try {
-    const joinedSnap = await getDoc(arenaRef);
-    updatedArena = joinedSnap.exists()
-      ? ({ ...(joinedSnap.data() as Arena), id: joinedSnap.id })
-      : ({
-          ...(knownArena || ({} as Arena)),
-          id: targetArenaId,
-          members: { ...(knownArena?.members || {}), [userId]: member },
-          memberIds: Array.from(new Set([...(knownArena?.memberIds || []), userId])),
+          return {
+            ...freshArena,
+            members: {
+              ...(freshArena.members || {}),
+              [uid]: safeMember,
+            },
+            memberIds: Array.from(new Set([...(freshArena.memberIds || []), uid])),
+            activities: nextActivities,
+            updatedAt: nowMs,
+          };
         });
-  } catch {
-    updatedArena = {
-      ...(knownArena || ({} as Arena)),
-      id: targetArenaId,
-      members: { ...(knownArena?.members || {}), [userId]: member },
-      memberIds: Array.from(new Set([...(knownArena?.memberIds || []), userId])),
-    };
-  }
-
-  dispatchCompetitionEvent({
-    eventId: `join_${updatedArena.id}_${userId}_${member.joinedAt}`,
-    arena: updatedArena,
-    actorUid: userId,
-    actorName: member.displayName || 'Trader',
-    type: 'PARTICIPANT_JOINED',
-    title: 'New Participant Joined',
-    message: `${member.displayName || 'A trader'} joined ${updatedArena.name || 'the competition'}.`,
-    link: `/competitions/${updatedArena.id}/participants`
-  }).catch(() => {});
-
-  return updatedArena;
+      },
+      performAtomicSelfJoinWrite: async ({ arenaId, userId: uid, member, joinActivity, nowMs }) => {
+        const arenaRef = doc(db, 'arenas', arenaId);
+        const safeMember = cleanUndefined(member);
+        const safeActivity = cleanUndefined(joinActivity);
+        await updateDoc(
+          arenaRef,
+          cleanUndefined({
+            [`members.${uid}`]: safeMember,
+            memberIds: arrayUnion(uid),
+            activities: arrayUnion(safeActivity),
+            updatedAt: nowMs,
+          })
+        );
+      },
+      dispatchJoinedEvent: (updatedArena, member) => {
+        dispatchCompetitionEvent({
+          eventId: `join_${updatedArena.id}_${member.userId}_${member.joinedAt}`,
+          arena: updatedArena,
+          actorUid: member.userId,
+          actorName: member.displayName || 'Trader',
+          type: 'PARTICIPANT_JOINED',
+          title: 'New Participant Joined',
+          message: `${member.displayName || 'A trader'} joined ${updatedArena.name || 'the competition'}.`,
+          link: `/competitions/${updatedArena.id}/participants`,
+        }).catch(() => {});
+      },
+    }
+  );
 }
 
 export function calculateParticipantStats(
@@ -1115,165 +1095,43 @@ export function calculateParticipantStats(
   startingBalance: number = 10000,
   minTrades: number = 3
 ): ParticipantStats {
-  const stats = createInitialParticipantStats();
   if (!trades || trades.length === 0) {
-    stats.qualified = stats.tradeCount >= minTrades;
-    return stats;
+    return computeLiveParticipantStats([], startingBalance, minTrades);
   }
-
-  const eligibleClosedTrades = trades.filter((t) => {
-    if (!t) return false;
-    const anyT = t as any;
-    if (
-      anyT.isDeleted === true ||
-      (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)
-    ) {
-      return false;
-    }
-    const statusStr = String(t.status || 'Normal').toLowerCase();
-    const resultStr = String(t.result || '').toUpperCase();
-    if (
-      statusStr === 'deleted' ||
-      statusStr === 'invalidated' ||
-      statusStr === 'disputed' ||
-      statusStr === 'needs review' ||
-      statusStr === 'rejected' ||
-      statusStr === 'cancelled' ||
-      statusStr === 'canceled' ||
-      statusStr === 'draft' ||
-      statusStr === 'open' ||
-      resultStr === 'DELETED' ||
-      resultStr === 'PENDING'
-    ) {
-      return false;
-    }
-    const rawPnl =
-      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-        ? anyT.realizedNetPnl
-        : t.pnl;
-    return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
-  });
-
-  if (eligibleClosedTrades.length === 0) {
-    stats.qualified = false;
-    return stats;
-  }
-
-  stats.tradeCount = eligibleClosedTrades.length;
-  let totalPnl = 0;
-  let totalR = 0;
-  let grossWins = 0;
-  let grossLosses = 0;
-  let totalWinR = 0;
-  let totalLossR = 0;
-  let peakPnl = 0;
-  let maxDD = 0;
-  let currentStreak = 0;
-  let maxStreak = 0;
-  let ruleAdherenceSum = 0;
-  let ruleCount = 0;
-  let completedJournalCount = 0;
-
-  const getRealizationTs = (t: CompetitionTrade): number => {
-    const anyT = t as any;
-    const candidates = [anyT.closeTimeUtc, anyT.closeTime, anyT.exitTime, anyT.closedAt, t.date, t.createdAt];
-    for (const c of candidates) {
-      const n = Number(c);
-      if (Number.isFinite(n) && n > 0) return n;
-    }
-    return 0;
-  };
-
-  // Sort trades chronologically by realization timestamp to compute streaks and drawdown accurately
-  const sortedTrades = [...eligibleClosedTrades].sort(
-    (a, b) => getRealizationTs(a) - getRealizationTs(b)
-  );
-
-  sortedTrades.forEach((trade) => {
-    const anyT = trade as any;
-    const pnl = Number(
-      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-        ? anyT.realizedNetPnl
-        : trade.pnl
-    );
-    const r = Number.isFinite(Number(trade.rMultiple))
-      ? Number(trade.rMultiple)
-      : pnl !== 0 && trade.riskAmount && trade.riskAmount > 0
-      ? pnl / trade.riskAmount
-      : 0;
-
-    totalPnl += pnl;
-    totalR += r;
-
-    if (pnl > stats.highestSingleTrade) {
-      stats.highestSingleTrade = pnl;
-    }
-    if (pnl < stats.worstSingleLoss) {
-      stats.worstSingleLoss = pnl;
-    }
-
-    if (pnl > 0 || (pnl === 0 && trade.result === 'WIN')) {
-      stats.winCount++;
-      grossWins += pnl;
-      totalWinR += r;
-      currentStreak = currentStreak >= 0 ? currentStreak + 1 : 1;
-      if (currentStreak > maxStreak) maxStreak = currentStreak;
-    } else if (pnl < 0 || (pnl === 0 && trade.result === 'LOSS')) {
-      stats.lossCount++;
-      grossLosses += Math.abs(pnl);
-      totalLossR += Math.abs(r);
-      currentStreak = currentStreak <= 0 ? currentStreak - 1 : -1;
-    } else {
-      stats.breakEvenCount++;
-      currentStreak = 0;
-    }
-
-    // Drawdown calculation
-    if (totalPnl > peakPnl) {
-      peakPnl = totalPnl;
-    }
-    const currentDD = peakPnl - totalPnl;
-    if (currentDD > maxDD) {
-      maxDD = currentDD;
-    }
-
-    // Rule adherence
-    if (trade.ruleAdherence !== undefined && !isNaN(Number(trade.ruleAdherence))) {
-      ruleAdherenceSum += Number(trade.ruleAdherence);
-      ruleCount++;
-    }
-
-    // Journal completion (notes, mistake, learning, strategy)
-    if (trade.sharedNotes || trade.strategy) {
-      completedJournalCount++;
-    }
-  });
-
-  stats.netPnl = totalPnl;
-  stats.roi = startingBalance > 0 ? (totalPnl / startingBalance) * 100 : 0;
-  stats.totalR = Number(totalR.toFixed(2));
-  stats.avgR = stats.tradeCount > 0 ? Number((totalR / stats.tradeCount).toFixed(2)) : 0;
-  stats.winRate = stats.tradeCount > 0 ? Number(((stats.winCount / stats.tradeCount) * 100).toFixed(1)) : 0;
-  stats.profitFactor = grossLosses > 0 ? Number((grossWins / grossLosses).toFixed(2)) : (grossWins > 0 ? 'MAX' : 0);
-  stats.maxDrawdown = Number(maxDD.toFixed(2));
-  stats.avgWin = stats.winCount > 0 ? Number((grossWins / stats.winCount).toFixed(2)) : 0;
-  stats.avgLoss = stats.lossCount > 0 ? Number((grossLosses / stats.lossCount).toFixed(2)) : 0;
-  stats.winStreak = currentStreak;
-  stats.maxWinStreak = maxStreak;
-  stats.ruleAdherenceAvg = ruleCount > 0 ? Math.round(ruleAdherenceSum / ruleCount) : 100;
-  stats.journalCompletionRate = stats.tradeCount > 0 ? Math.round((completedJournalCount / stats.tradeCount) * 100) : 100;
-  stats.qualified = stats.tradeCount >= minTrades;
-
-  // Composite scoring model (0 - 1000 scale)
-  const rComponent = Math.max(0, stats.totalR * 50);
-  const winRateComponent = stats.winRate * 3;
-  const ruleComponent = stats.ruleAdherenceAvg * 2;
-  const streakBonus = Math.min(100, stats.maxWinStreak * 20);
-  const ddPenalty = stats.maxDrawdown > 0 && startingBalance > 0 ? (stats.maxDrawdown / startingBalance) * 200 : 0;
-
-  stats.score = Math.max(0, Math.round(rComponent + winRateComponent + ruleComponent + streakBonus - ddPenalty));
-
-  return stats;
+  const firstUserId = trades.find((t) => t?.userId)?.userId || '';
+  const firstArenaId = trades.find((t) => t?.competitionId || t?.arenaId)?.competitionId || trades.find((t) => t?.arenaId)?.arenaId || '';
+  const eligibleClosedTrades = firstUserId
+    ? filterEligibleMemberTrades(trades, firstArenaId, firstUserId)
+    : trades.filter((t) => {
+        if (!t) return false;
+        const anyT = t as any;
+        if (anyT.isDeleted === true || (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)) {
+          return false;
+        }
+        const statusStr = String(t.status || 'Normal').trim().toLowerCase();
+        const resultStr = String(t.result || '').trim().toUpperCase();
+        if (
+          statusStr === 'deleted' ||
+          statusStr === 'invalidated' ||
+          statusStr === 'disputed' ||
+          statusStr === 'needs review' ||
+          statusStr === 'rejected' ||
+          statusStr === 'cancelled' ||
+          statusStr === 'canceled' ||
+          statusStr === 'draft' ||
+          statusStr === 'open' ||
+          resultStr === 'DELETED' ||
+          resultStr === 'PENDING'
+        ) {
+          return false;
+        }
+        const rawPnl =
+          anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
+            ? anyT.realizedNetPnl
+            : t.pnl ?? anyT.grossPnl;
+        return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
+      });
+  return computeLiveParticipantStats(eligibleClosedTrades, startingBalance, minTrades);
 }
 
 export interface AddCompetitionTradeInput {
@@ -1416,6 +1274,9 @@ export async function addCompetitionTrade(input: AddCompetitionTradeInput): Prom
 
   if (permissions.performance) {
     projection.pnl = trade.pnl;
+    if (trade.pnl !== undefined) {
+      (projection as any).realizedNetPnl = trade.pnl;
+    }
     projection.rMultiple = rMultiple;
     projection.result = trade.result;
     projection.riskAmount = trade.riskAmount;
@@ -1936,6 +1797,9 @@ export async function updateCompetitionTrade(input: UpdateCompetitionTradeInput)
     riskAmount: updates.riskAmount !== undefined ? updates.riskAmount : currentTrade.riskAmount,
     riskPercent: updates.riskPercent !== undefined ? updates.riskPercent : currentTrade.riskPercent,
     pnl: updates.pnl !== undefined ? updates.pnl : currentTrade.pnl,
+    ...(updates.pnl !== undefined
+      ? { realizedNetPnl: updates.pnl }
+      : {}),
     rMultiple: rMultiple,
     strategy: updates.strategy !== undefined ? updates.strategy : currentTrade.strategy,
     session: updates.session !== undefined ? updates.session : currentTrade.session,

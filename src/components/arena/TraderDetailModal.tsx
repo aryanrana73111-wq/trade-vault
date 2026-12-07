@@ -36,6 +36,12 @@ import {
 } from 'recharts';
 import { TradeDetailModal } from './TradeDetailModal';
 import { formatCurrencyWithSymbol, getCurrencySymbol } from '@/lib/competitionRuleEngine';
+import {
+  computeOfficialLeaderboardRanks,
+  filterEligibleMemberTrades,
+  getRealizationTs,
+  getTradeNetPnl,
+} from '@/lib/competitionRanking';
 
 interface TraderDetailModalProps {
   member: ArenaMember | null;
@@ -67,52 +73,12 @@ export function TraderDetailModal({
   const startingBalance = arena.startingCapital || arena.startingBalance || 5000;
   const currency = arena.currency || 'USD';
 
-  // STRICT COMPETITION DATA ONLY: Filter trades strictly by this member, competition, and closed eligibility
-  const memberTrades = trades
-    .filter((t) => {
-      if (!t || t.userId !== member.userId) return false;
-      const anyT = t as any;
-      if (
-        anyT.isDeleted === true ||
-        (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)
-      ) {
-        return false;
-      }
-      const tCompId = anyT.competitionId || t.arenaId;
-      if (tCompId && arena.id && tCompId !== arena.id) return false;
-      const statusStr = String(t.status || 'Normal').toLowerCase();
-      const resultStr = String(t.result || '').toUpperCase();
-      if (
-        statusStr === 'deleted' ||
-        statusStr === 'invalidated' ||
-        statusStr === 'disputed' ||
-        statusStr === 'needs review' ||
-        statusStr === 'rejected' ||
-        statusStr === 'cancelled' ||
-        statusStr === 'canceled' ||
-        statusStr === 'draft' ||
-        statusStr === 'open' ||
-        resultStr === 'DELETED' ||
-        resultStr === 'PENDING'
-      ) {
-        return false;
-      }
-      const rawPnl =
-        anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-          ? anyT.realizedNetPnl
-          : t.pnl;
-      return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
-    })
-    .sort((a, b) => (a.date || a.createdAt || 0) - (b.date || b.createdAt || 0));
+  // STRICT COMPETITION DATA ONLY: Use shared official competition filter & net P&L resolver
+  const memberTrades = filterEligibleMemberTrades(trades, arena.id, member.userId).sort(
+    (a, b) => getRealizationTs(a) - getRealizationTs(b)
+  );
 
-  const getPnl = (t: CompetitionTrade) => {
-    const anyT = t as any;
-    return Number(
-      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-        ? anyT.realizedNetPnl
-        : t.pnl
-    );
-  };
+  const getPnl = getTradeNetPnl;
 
   // Compute Competition Performance Metrics
   const totalTrades = memberTrades.length;
@@ -123,11 +89,24 @@ export function TraderDetailModal({
   const winRate = totalTrades > 0 ? Math.round((winningTrades / totalTrades) * 100) : 0;
 
   // Net P&L
-  const netPnl = memberTrades.reduce((acc, t) => acc + getPnl(t), 0);
+  const netPnl = Number(memberTrades.reduce((acc, t) => acc + getPnl(t), 0).toFixed(2));
   const currentEquity = startingBalance + netPnl;
   const returnPercent = startingBalance > 0 ? (netPnl / startingBalance) * 100 : 0;
 
-  // Average R
+  // Total R & Average R
+  const totalR = Number(
+    memberTrades
+      .reduce((acc, t) => {
+        const pnl = getPnl(t);
+        const r = Number.isFinite(Number(t.rMultiple))
+          ? Number(t.rMultiple)
+          : pnl !== 0 && t.riskAmount && t.riskAmount > 0
+          ? pnl / t.riskAmount
+          : 0;
+        return acc + r;
+      }, 0)
+      .toFixed(2)
+  );
   const validRTrades = memberTrades.filter((t) => Number.isFinite(Number(t.rMultiple)));
   const avgR = validRTrades.length > 0
     ? Number((validRTrades.reduce((acc, t) => acc + Number(t.rMultiple || 0), 0) / validRTrades.length).toFixed(2))
@@ -169,7 +148,8 @@ export function TraderDetailModal({
   ];
 
   memberTrades.forEach((t, index) => {
-    runningEquity += (t.pnl || 0);
+    const tradePnl = getPnl(t);
+    runningEquity += tradePnl;
     if (runningEquity > peakEquity) {
       peakEquity = runningEquity;
     }
@@ -179,22 +159,29 @@ export function TraderDetailModal({
       maxDrawdownPercent = peakEquity > 0 ? (drawdown / peakEquity) * 100 : 0;
     }
 
+    const ts = getRealizationTs(t);
     equityData.push({
       step: `Trade ${index + 1}`,
       tradeNum: index + 1,
-      date: t.date ? format(new Date(t.date), 'MMM d, HH:mm') : `Trade ${index + 1}`,
+      date: ts > 0 ? format(new Date(ts), 'MMM d, HH:mm') : `Trade ${index + 1}`,
       market: t.market || '',
-      tradePnl: t.pnl || 0,
+      tradePnl,
       equity: Math.round(runningEquity * 100) / 100
     });
   });
 
-  // Calculate Rank in Arena
-  const rankedMembers = Object.values(arena.members)
-    .filter((m) => m.status === 'accepted')
-    .sort((a, b) => (b.stats?.score || 0) - (a.stats?.score || 0));
-  const rankIndex = rankedMembers.findIndex((m) => m.userId === member.userId);
-  const rank = rankIndex >= 0 ? rankIndex + 1 : '-';
+  // Authoritative Official Rank in Arena (by Realized Net P&L highest to lowest)
+  const officialEntries = computeOfficialLeaderboardRanks(
+    arena,
+    Object.values(arena.members || {}),
+    trades
+  );
+  const officialEntry = officialEntries.find((e) => e.userId === member.userId);
+  const rankBadgeText = officialEntry
+    ? officialEntry.isDisqualified
+      ? 'Disqualified (DQ)'
+      : `Rank ${officialEntry.officialRankLabel}`
+    : 'Rank —';
 
   return (
     <>
@@ -233,7 +220,7 @@ export function TraderDetailModal({
                     </span>
                   )}
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
-                    Rank #{rank}
+                    {rankBadgeText}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-1 truncate">
@@ -364,7 +351,11 @@ export function TraderDetailModal({
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Win Rate</span>
                 <span className="text-base font-bold text-slate-900 dark:text-slate-100">{winRate}%</span>
-                <span className="text-[10px] text-slate-500 block mt-0.5">{winningTrades}W • {losingTrades}L {breakEvenTrades > 0 ? `• ${breakEvenTrades}BE` : ''}</span>
+                <span className="text-[10px] text-slate-500 block mt-0.5">
+                  {totalTrades === 0
+                    ? 'Not enough data'
+                    : `${winningTrades}W • ${losingTrades}L${breakEvenTrades > 0 ? ` • ${breakEvenTrades}BE` : ''}`}
+                </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
@@ -382,10 +373,10 @@ export function TraderDetailModal({
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
                 <span className="text-[10px] uppercase font-bold text-slate-400 block">Total R Return</span>
                 <span className={`text-base font-bold ${
-                  (member.stats?.totalR || 0) > 0 ? 'text-emerald-600' :
-                  (member.stats?.totalR || 0) < 0 ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'
+                  totalR > 0 ? 'text-emerald-600' :
+                  totalR < 0 ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'
                 }`}>
-                  {(member.stats?.totalR || 0) > 0 ? `+${member.stats?.totalR}R` : `${member.stats?.totalR || 0}R`}
+                  {totalR > 0 ? `+${totalR}R` : `${totalR}R`}
                 </span>
                 <span className="text-[10px] text-slate-500 block mt-0.5">Normalized expectancy</span>
               </div>
@@ -536,13 +527,18 @@ export function TraderDetailModal({
 
                       <div className="flex items-center gap-3 self-end sm:self-center shrink-0">
                         <div className="text-right">
-                          <span className={`text-xs sm:text-sm font-bold block ${
-                            (t.pnl || 0) > 0 ? 'text-emerald-600 dark:text-emerald-400' :
-                            (t.pnl || 0) < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600'
-                          }`}>
-                            {(t.pnl || 0) > 0 ? `+$${t.pnl?.toLocaleString()}` :
-                             (t.pnl || 0) < 0 ? `-$${Math.abs(t.pnl || 0).toLocaleString()}` : '$0.00'}
-                          </span>
+                          {(() => {
+                            const tradePnl = getPnl(t);
+                            return (
+                              <span className={`text-xs sm:text-sm font-bold block ${
+                                tradePnl > 0 ? 'text-emerald-600 dark:text-emerald-400' :
+                                tradePnl < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600'
+                              }`}>
+                                {tradePnl > 0 ? `+$${tradePnl.toLocaleString()}` :
+                                 tradePnl < 0 ? `-$${Math.abs(tradePnl).toLocaleString()}` : '$0.00'}
+                              </span>
+                            );
+                          })()}
                           <span className="text-[10px] text-slate-400 font-mono">
                             {(t.rMultiple || 0) > 0 ? `+${t.rMultiple}R` : `${t.rMultiple || 0}R`}
                           </span>

@@ -1,6 +1,7 @@
 import {
   AssetMetadata,
   InvestmentAcademyProgress,
+  InvestmentAiChatSession,
   InvestmentAlertEvent,
   InvestmentAlertRule,
   InvestmentCalculatorScenario,
@@ -123,6 +124,9 @@ export interface MonochromeWorkspaceProps {
   onDeleteInsiderLog: (id: string) => Promise<void>;
   academyProgress: InvestmentAcademyProgress | null;
   onSaveAcademyProgress: (progress: InvestmentAcademyProgress) => Promise<void>;
+  aiChatSessions?: InvestmentAiChatSession[];
+  onSaveAiChatSession?: (session: InvestmentAiChatSession) => Promise<void>;
+  onDeleteAiChatSession?: (chatId: string) => Promise<void>;
 }
 
 export const DEMO_ILLUSTRATIVE_TRANSACTIONS: InvestmentTransaction[] = [

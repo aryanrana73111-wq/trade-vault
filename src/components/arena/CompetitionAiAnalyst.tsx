@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Arena, CompetitionTrade } from '@/types';
 import { Sparkles, ArrowRight, BookOpen, AlertCircle, CheckCircle2, ChevronRight, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { computeOfficialLeaderboardRanks } from '@/lib/competitionRanking';
 
 interface CompetitionAiAnalystProps {
   arena: Arena;
@@ -48,8 +49,8 @@ export function CompetitionAiAnalyst({
     setTimeout(() => {
       const members = Object.values(arena.members).filter(m => m.status === 'accepted');
       const currentUserMember = arena.members[currentUserId];
-      const sortedByScore = [...members].sort((a, b) => (b.stats?.score || 0) - (a.stats?.score || 0));
-      const leader = sortedByScore[0];
+      const officialEntries = computeOfficialLeaderboardRanks(arena, members, trades);
+      const leader = officialEntries.find((e) => !e.isDisqualified)?.member || members[0];
 
       // Session stats across all trades
       const sessionStats: Record<string, { totalR: number; count: number }> = {};

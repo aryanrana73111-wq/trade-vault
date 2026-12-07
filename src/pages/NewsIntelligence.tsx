@@ -39,8 +39,6 @@ import { getArticleIndicatorData, formatReleaseTiming } from '@/lib/economicIndi
 import { format, parseISO, isSameDay, differenceInMinutes, subHours, subDays } from 'date-fns';
 import {
   TradingViewTickerTape,
-  TradingViewEconomicMap,
-  TradingViewNewsFeed,
   useResolvedTheme
 } from '@/components/news/TradingViewNewsWidgets';
 import { PremiumCard } from '@/components/ui/PremiumCard';
@@ -888,51 +886,6 @@ export function NewsIntelligence() {
           )}
         </div>
       )}
-
-      {/* TradingView Market Analysis & Intelligence Workspace */}
-      <div className="space-y-6 pt-6 border-t border-slate-200 dark:border-slate-800">
-        {/* Global Economic Map */}
-        <PremiumCard tone="teal" striped glow className="p-4 sm:p-6 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <div>
-              <div className="flex items-center gap-2">
-                <Landmark className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                  GLOBAL ECONOMIC MAP
-                </h2>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Worldwide macroeconomic indicators, monetary policies, and sovereign data
-              </p>
-            </div>
-            <span className="text-[11px] font-mono font-medium text-slate-400 self-start sm:self-auto px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
-              TradingView Economic Map
-            </span>
-          </div>
-          <TradingViewEconomicMap theme={resolvedTheme} minHeight={520} />
-        </PremiumCard>
-
-        {/* 7. TradingView News Feed at the very bottom */}
-        <PremiumCard tone="blue" striped glow className="p-4 sm:p-6 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <div>
-              <div className="flex items-center gap-2">
-                <Newspaper className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                  TRADINGVIEW GLOBAL MARKET NEWS STREAM
-                </h2>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Live international financial wire feeds, equity updates, and breaking alerts
-              </p>
-            </div>
-            <span className="text-[11px] font-mono font-medium text-slate-400 self-start sm:self-auto px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">
-              TradingView News Feed
-            </span>
-          </div>
-          <TradingViewNewsFeed theme={resolvedTheme} minHeight={560} />
-        </PremiumCard>
-      </div>
 
       {/* Calendar Date Picker Modal */}
       <SimpleCalendarModal

@@ -388,7 +388,7 @@ export function CompetitionResponsiveCharts({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: 10 Colored Vertical Navigation Cards */}
         <div className="lg:col-span-4 xl:col-span-4 space-y-2.5">
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div className="competition-glass-card p-3.5">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
               Performance Curves
             </span>
@@ -413,8 +413,8 @@ export function CompetitionResponsiveCharts({
         </div>
 
         {/* RIGHT COLUMN: Dedicated Chart Workspace */}
-        <div className="lg:col-span-8 xl:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+        <div className="lg:col-span-8 xl:col-span-8 competition-glass-card p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--comp-glass-border-subtle)] pb-4">
             <div className="flex items-center gap-3">
               <div
                 className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
@@ -613,7 +613,7 @@ export function CompetitionResponsiveCharts({
           </div>
 
           {/* Calculation Explanation Footer */}
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+          <div className="competition-glass-info p-3 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
             <Info className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
             <div>
               <strong className="text-slate-800 dark:text-slate-200">Calculation Basis:</strong>{' '}

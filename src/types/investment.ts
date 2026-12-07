@@ -820,3 +820,34 @@ export interface InvestmentAcademyProgress {
   updatedAt: number;
 }
 
+export interface InvestmentAiAdvisorStructured {
+  answer: string;
+  dataSources: string[];
+  reportingPeriod: string;
+  calculationMethod: string;
+  assumptions: string[];
+  uncertainty: string;
+  missingData: string[];
+}
+
+export interface InvestmentAiChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: number;
+  structured?: InvestmentAiAdvisorStructured;
+  contextSymbols?: string[];
+  error?: string;
+}
+
+export interface InvestmentAiChatSession {
+  id: string;
+  userId: string;
+  title: string;
+  focusAssetId: string;
+  messages: InvestmentAiChatMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+

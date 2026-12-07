@@ -26,14 +26,14 @@ describe('TradingViewNewsWidgets Configuration and Exports', () => {
   });
 
   describe('Retained Widget Component Exports', () => {
-    it('exports TradingViewTickerTape, TradingViewEconomicMap, TradingViewNewsFeed, and useResolvedTheme', () => {
+    it('exports TradingViewTickerTape and useResolvedTheme', () => {
       assert.equal(typeof Widgets.TradingViewTickerTape, 'function');
-      assert.equal(typeof Widgets.TradingViewEconomicMap, 'function');
-      assert.equal(typeof Widgets.TradingViewNewsFeed, 'function');
       assert.equal(typeof Widgets.useResolvedTheme, 'function');
     });
 
-    it('does not export removed S&P 500 Stock Heatmap or Forex Exchange Cross Rates widgets', () => {
+    it('does not export removed Global Economic Map, Top Stories News Feed, Stock Heatmap, or Forex Exchange Cross Rates widgets', () => {
+      assert.equal('TradingViewEconomicMap' in Widgets, false);
+      assert.equal('TradingViewNewsFeed' in Widgets, false);
       assert.equal('TradingViewForexTable' in Widgets, false);
       assert.equal('TradingViewStockHeatmap' in Widgets, false);
     });

@@ -55,8 +55,8 @@ export function MinimumTradingDaysPanel({
       : 0;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+    <div className="competition-glass-card p-4 sm:p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--comp-glass-border-subtle)] pb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center shrink-0">
             <CalendarDays className="w-4 h-4" />
@@ -77,7 +77,7 @@ export function MinimumTradingDaysPanel({
 
       {/* Participant Personal Progress */}
       {currentProgress && currentEligibility && (
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-3">
+        <div className="competition-glass-info p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-0.5">
               <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">

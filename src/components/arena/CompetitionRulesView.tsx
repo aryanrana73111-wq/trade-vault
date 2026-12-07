@@ -436,7 +436,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
       )}
 
       {/* Header Overview Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="competition-glass-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold flex-shrink-0">
@@ -570,7 +570,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
             const crit = arena.winningCriteria || 'Profit Target';
 
             return (
-              <div className="rounded-2xl border border-[var(--accent-border)] bg-gradient-to-br from-[var(--accent-soft)] via-slate-500/5 to-slate-900/10 dark:via-slate-900/80 dark:to-slate-950 p-4 sm:p-5 shadow-xs space-y-4">
+              <div className="competition-glass-card border-[var(--accent-border)] p-4 sm:p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--accent-border)] pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent)] flex items-center justify-center font-bold">
@@ -605,7 +605,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
 
                 {/* Rule Parameter Matrix */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800">
+                  <div className="competition-glass-info p-3">
                     <div className="text-[10px] uppercase font-bold text-slate-400">Starting Capital</div>
                     <div className="text-sm font-mono font-black text-slate-900 dark:text-slate-100 mt-0.5">
                       {formatCurrencyWithSymbol(capital, curr, 0)}
@@ -684,12 +684,12 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
               return (
                 <div
                   key={rule.id}
-                  className={`rounded-2xl border p-4 sm:p-5 flex flex-col justify-between transition-all ${
+                  className={`competition-glass-card p-4 sm:p-5 flex flex-col justify-between transition-all ${
                     rule.isActive
                       ? isDisqualifying
-                        ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs hover:border-red-300 dark:hover:border-red-800'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs hover:border-amber-300 dark:hover:border-amber-800'
-                      : 'bg-slate-50/70 dark:bg-slate-900/50 border-slate-200/60 dark:border-slate-800/60 opacity-65'
+                        ? 'hover:border-red-300 dark:hover:border-red-800'
+                        : 'hover:border-amber-300 dark:hover:border-amber-800'
+                      : 'opacity-65'
                   }`}
                 >
                   <div className="space-y-3">
@@ -734,7 +734,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex items-baseline justify-between gap-2">
+                    <div className="competition-glass-info p-3 flex items-baseline justify-between gap-2">
                       <span className="text-[10px] uppercase font-bold text-slate-400">Enforced Limit</span>
                       <span className="font-mono font-black text-sm text-slate-900 dark:text-slate-100">
                         {displayLimit}
@@ -802,7 +802,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
             })}
 
             {rules.length === 0 && (
-              <div className="col-span-full p-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-3">
+              <div className="col-span-full p-12 competition-glass-card text-center space-y-3">
                 <Scale className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
                 <h4 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                   No Active Governance Rules Defined
@@ -827,7 +827,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
 
       {/* TAB 2: PARTICIPANT COMPLIANCE ROSTER */}
       {subTab === 'participants' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+        <div className="competition-glass-card overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">
@@ -972,7 +972,7 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
 
       {/* TAB 3: VIOLATIONS AUDIT LEDGER */}
       {subTab === 'violations' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs space-y-4 p-4 sm:p-6">
+        <div className="competition-glass-card overflow-hidden space-y-4 p-4 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">
@@ -991,14 +991,14 @@ export function CompetitionRulesView({ arena, onRefresh }: CompetitionRulesViewP
                   placeholder="Search violations..."
                   value={violationSearch}
                   onChange={(e) => setViolationSearch(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs w-48 text-slate-900 dark:text-slate-100"
+                  className="pl-8 pr-3 py-1.5 rounded-lg border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-xs w-48 text-slate-900 dark:text-slate-100"
                 />
               </div>
 
               <select
                 value={violationSeverityFilter}
                 onChange={(e) => setViolationSeverityFilter(e.target.value as any)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100"
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-xs text-slate-900 dark:text-slate-100"
               >
                 <option value="ALL">All Severities</option>
                 <option value="DISQUALIFY">Disqualifying Only</option>

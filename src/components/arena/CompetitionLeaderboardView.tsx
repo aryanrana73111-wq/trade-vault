@@ -4,30 +4,32 @@ import type {
   ArenaMember,
   CompetitionTrade,
   PrizeFulfillmentStatus,
-  TieBreakRule,
-  WinningCriteria,
 } from '@/types';
 import { PremiumCard, PremiumCardTone } from '@/components/ui/PremiumCard';
 import { Button } from '@/components/ui/Button';
 import { PrizePoolCard } from '@/components/arena/PrizePoolCard';
 import { WinnerSpotlightCard } from '@/components/arena/CompetitionSpotlights';
-import { calculateParticipantStats, resolveFreshParticipantAvatar } from '@/lib/arenaService';
+import { resolveFreshParticipantAvatar } from '@/lib/arenaService';
 import { formatCurrencyWithSymbol } from '@/lib/competitionRuleEngine';
+import { resolveMinimumTradingDaysRule } from '@/lib/minimumTradingDays';
 import {
-  evaluateParticipantEligibility,
-  getTradingDateKey,
-  resolveCompetitionTimezone,
-  resolveMinimumTradingDaysRule,
-  type EvaluatedParticipantEligibility,
-} from '@/lib/minimumTradingDays';
+  computeOfficialLeaderboardRanks,
+  getRealizationTs,
+  getTopThreePodiumMembers,
+  getTradeNetPnl,
+  sortLeaderboardEntries,
+  type LeaderboardDailyPnlItem,
+  type LeaderboardEntry,
+  type LeaderboardInstrumentStat,
+  type LeaderboardSessionStat,
+  type LeaderboardSortOption,
+} from '@/lib/competitionRanking';
 import { format } from 'date-fns';
 import {
   AlertTriangle,
   ArrowUpDown,
-  Award,
   BarChart2,
   Calendar,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -38,82 +40,20 @@ import {
   ShieldAlert,
   ShieldCheck,
   Target,
-  TrendingDown,
-  TrendingUp,
   Trophy,
   UserCheck,
 } from 'lucide-react';
 
-export type LeaderboardSortOption =
-  | 'current_rank'
-  | 'highest_pnl'
-  | 'highest_return'
-  | 'win_rate'
-  | 'total_trades'
-  | 'target_progress';
-
-export interface LeaderboardInstrumentStat {
-  market: string;
-  trades: number;
-  wins: number;
-  netPnl: number;
-}
-
-export interface LeaderboardSessionStat {
-  session: string;
-  trades: number;
-  wins: number;
-  netPnl: number;
-}
-
-export interface LeaderboardDailyPnlItem {
-  dateKey: string;
-  trades: number;
-  netPnl: number;
-}
-
-export interface LeaderboardEntry {
-  member: ArenaMember;
-  userId: string;
-  displayName: string;
-  officialRank: number | null;
-  officialRankLabel: string;
-  isTied: boolean;
-  isDisqualified: boolean;
-  isVerifiedWinner: boolean;
-  statusLabel:
-    | 'Winner'
-    | 'Disqualified'
-    | 'Target Achieved'
-    | 'Eligibility Pending'
-    | 'Qualified'
-    | 'Leading'
-    | 'Active'
-    | 'Competition Completed';
-  netPnl: number;
-  returnPct: number;
-  totalR: number;
-  tradeCount: number;
-  wins: number;
-  losses: number;
-  breakeven: number;
-  winRate: number;
-  profitFactor: number;
-  maxDrawdown: number;
-  targetEnabled: boolean;
-  targetRequired: number;
-  targetAchieved: number;
-  targetRemaining: number;
-  targetPct: number;
-  minTradesRequired: number;
-  tradingDays: EvaluatedParticipantEligibility['tradingDays'];
-  eligibility: EvaluatedParticipantEligibility;
-  complianceText: string;
-  recentTrades: CompetitionTrade[];
-  instrumentBreakdown: LeaderboardInstrumentStat[];
-  sessionBreakdown: LeaderboardSessionStat[];
-  dailyPnl: LeaderboardDailyPnlItem[];
-}
+export {
+  computeOfficialLeaderboardRanks,
+  getTopThreePodiumMembers,
+  sortLeaderboardEntries,
+  type LeaderboardDailyPnlItem,
+  type LeaderboardEntry,
+  type LeaderboardInstrumentStat,
+  type LeaderboardSessionStat,
+  type LeaderboardSortOption,
+};
 
 const SORT_LABELS: { value: LeaderboardSortOption; label: string }[] = [
   { value: 'current_rank', label: 'Official Rank' },
@@ -123,466 +63,6 @@ const SORT_LABELS: { value: LeaderboardSortOption; label: string }[] = [
   { value: 'total_trades', label: 'Total Trades' },
   { value: 'target_progress', label: 'Profit Target Progress' },
 ];
-
-function getRealizationTs(trade: CompetitionTrade): number {
-  const anyT = trade as any;
-  const candidates = [anyT.closeTimeUtc, anyT.closeTime, anyT.exitTime, anyT.closedAt, trade.date, trade.createdAt];
-  for (const c of candidates) {
-    const n = Number(c);
-    if (Number.isFinite(n) && n > 0) return n;
-  }
-  return 0;
-}
-
-function getTradeNetPnl(trade: CompetitionTrade): number {
-  const anyT = trade as any;
-  const candidate =
-    anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-      ? anyT.realizedNetPnl
-      : trade.pnl;
-  const n = Number(candidate);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function filterEligibleMemberTrades(
-  trades: CompetitionTrade[],
-  arenaId: string,
-  userId: string
-): CompetitionTrade[] {
-  return (trades || []).filter((t) => {
-    if (!t || t.userId !== userId) return false;
-    const anyT = t as any;
-    if (anyT.isDeleted === true || (anyT.deletedAt !== undefined && anyT.deletedAt !== null && anyT.deletedAt !== false)) {
-      return false;
-    }
-    const tradeCompId = anyT.competitionId || t.arenaId;
-    if (tradeCompId && arenaId && tradeCompId !== arenaId) return false;
-    const statusStr = String(t.status || 'Normal').toLowerCase();
-    const resultStr = String(t.result || '').toUpperCase();
-    if (
-      statusStr === 'deleted' ||
-      statusStr === 'invalidated' ||
-      statusStr === 'disputed' ||
-      statusStr === 'needs review' ||
-      statusStr === 'rejected' ||
-      statusStr === 'cancelled' ||
-      statusStr === 'canceled' ||
-      statusStr === 'draft' ||
-      statusStr === 'open' ||
-      resultStr === 'DELETED' ||
-      resultStr === 'PENDING'
-    ) {
-      return false;
-    }
-    const rawPnl =
-      anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-        ? anyT.realizedNetPnl
-        : t.pnl;
-    return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
-  });
-}
-
-function getTieBreakComparison(
-  a: {
-    returnPct: number;
-    winRate: number;
-    maxDrawdown: number;
-    tradeCount: number;
-    joinedAt: number;
-    targetHitTs: number;
-  },
-  b: {
-    returnPct: number;
-    winRate: number;
-    maxDrawdown: number;
-    tradeCount: number;
-    joinedAt: number;
-    targetHitTs: number;
-  },
-  tieBreak: TieBreakRule = 'HIGHEST_WIN_RATE'
-): number {
-  switch (tieBreak) {
-    case 'LOWEST_DRAWDOWN':
-      return a.maxDrawdown - b.maxDrawdown;
-    case 'MOST_TRADES':
-      return b.tradeCount - a.tradeCount;
-    case 'EARLIEST_TARGET': {
-      const tsA = a.targetHitTs > 0 ? a.targetHitTs : Number.MAX_SAFE_INTEGER;
-      const tsB = b.targetHitTs > 0 ? b.targetHitTs : Number.MAX_SAFE_INTEGER;
-      if (tsA !== tsB) return tsA - tsB;
-      return (a.joinedAt || 0) - (b.joinedAt || 0);
-    }
-    case 'HIGHEST_WIN_RATE':
-    default:
-      return b.winRate - a.winRate;
-  }
-}
-
-function findTargetAchievementTimestamp(
-  sortedMemberTrades: CompetitionTrade[],
-  targetRequired: number
-): number {
-  if (targetRequired <= 0) return 0;
-  let running = 0;
-  for (const t of sortedMemberTrades) {
-    running += getTradeNetPnl(t);
-    if (running >= targetRequired) {
-      return getRealizationTs(t);
-    }
-  }
-  return 0;
-}
-
-export function computeOfficialLeaderboardRanks(
-  arena: Arena,
-  members: ArenaMember[],
-  trades: CompetitionTrade[],
-  nowMs: number = Date.now()
-): LeaderboardEntry[] {
-  const acceptedMembers = (members || []).filter((m) => !m.status || m.status === 'accepted');
-  const baseCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
-  const minTradesRequired = arena.minTrades ?? 3;
-  const tz = resolveCompetitionTimezone(arena.timezone);
-  const criteria: WinningCriteria = arena.winningCriteria || 'Profit Target';
-  const tieBreak: TieBreakRule = arena.tieBreakRule || 'HIGHEST_WIN_RATE';
-  const hasEnded =
-    arena.status === 'completed' ||
-    arena.status === 'closed' ||
-    arena.state === 'ENDED' ||
-    (typeof arena.endDate === 'number' && arena.endDate > 0 && nowMs >= arena.endDate);
-
-  const rawTargetPct = arena.profitTargetPercent ?? 5;
-  const rawTargetAmt =
-    arena.profitTargetAmount !== undefined ? arena.profitTargetAmount : (baseCap * rawTargetPct) / 100;
-  const targetEnabled = criteria !== 'Highest Return at Competition End' && rawTargetAmt > 0;
-  const targetRequired = targetEnabled ? Number(rawTargetAmt) : 0;
-
-  const winnerEvent = arena.winnerEvent;
-  const verifiedWinnerIds = new Set<string>();
-  if (winnerEvent?.winnerUserId) verifiedWinnerIds.add(winnerEvent.winnerUserId);
-  if (Array.isArray(winnerEvent?.additionalWinners)) {
-    for (const w of winnerEvent.additionalWinners) {
-      if (w.userId) verifiedWinnerIds.add(w.userId);
-    }
-  }
-
-  interface InternalScored {
-    entry: LeaderboardEntry;
-    primaryScore: number;
-    secondaryScore: number;
-    tieMetrics: {
-      returnPct: number;
-      winRate: number;
-      maxDrawdown: number;
-      tradeCount: number;
-      joinedAt: number;
-      targetHitTs: number;
-    };
-  }
-
-  const scored: InternalScored[] = acceptedMembers.map((member) => {
-    const memberClosedTrades = filterEligibleMemberTrades(trades, arena.id, member.userId);
-    const chronTrades = [...memberClosedTrades].sort((a, b) => getRealizationTs(a) - getRealizationTs(b));
-    const recentTrades = [...chronTrades].reverse();
-    const liveStats = calculateParticipantStats(memberClosedTrades, baseCap, minTradesRequired);
-    const enrichedMember: ArenaMember = { ...member, stats: liveStats };
-    const elig = evaluateParticipantEligibility(arena, enrichedMember, trades, nowMs);
-
-    let wins = 0;
-    let losses = 0;
-    let breakeven = 0;
-    let grossWins = 0;
-    let grossLosses = 0;
-
-    const instMap = new Map<string, LeaderboardInstrumentStat>();
-    const sessMap = new Map<string, LeaderboardSessionStat>();
-    const dailyMap = new Map<string, LeaderboardDailyPnlItem>();
-
-    for (const t of chronTrades) {
-      const pnl = getTradeNetPnl(t);
-      const resUpper = String(t.result || '').toUpperCase();
-      const isWin = resUpper === 'WIN' || (resUpper !== 'LOSS' && resUpper !== 'BE' && pnl > 0);
-      const isLoss = resUpper === 'LOSS' || (resUpper !== 'WIN' && resUpper !== 'BE' && pnl < 0);
-      if (isWin) {
-        wins++;
-        grossWins += Math.max(0, pnl);
-      } else if (isLoss) {
-        losses++;
-        grossLosses += Math.abs(Math.min(0, pnl));
-      } else {
-        breakeven++;
-      }
-
-      const market = (t.market || 'OTHER').trim() || 'OTHER';
-      const inst = instMap.get(market) || { market, trades: 0, wins: 0, netPnl: 0 };
-      inst.trades += 1;
-      if (isWin) inst.wins += 1;
-      inst.netPnl = Number((inst.netPnl + pnl).toFixed(2));
-      instMap.set(market, inst);
-
-      const session = (t.session || 'Other').trim() || 'Other';
-      const sess = sessMap.get(session) || { session, trades: 0, wins: 0, netPnl: 0 };
-      sess.trades += 1;
-      if (isWin) sess.wins += 1;
-      sess.netPnl = Number((sess.netPnl + pnl).toFixed(2));
-      sessMap.set(session, sess);
-
-      const ts = getRealizationTs(t);
-      if (ts > 0) {
-        const dayKey = getTradingDateKey(ts, tz);
-        if (dayKey) {
-          const day = dailyMap.get(dayKey) || { dateKey: dayKey, trades: 0, netPnl: 0 };
-          day.trades += 1;
-          day.netPnl = Number((day.netPnl + pnl).toFixed(2));
-          dailyMap.set(dayKey, day);
-        }
-      }
-    }
-
-    const tradeCount = chronTrades.length;
-    const winRate = tradeCount > 0 ? Number(((wins / tradeCount) * 100).toFixed(1)) : 0;
-    const profitFactor =
-      grossLosses > 0 ? Number((grossWins / grossLosses).toFixed(2)) : grossWins > 0 ? 99.9 : 0;
-    const netPnl = Number(elig.netPnl.toFixed(2));
-    const returnPct = Number(elig.returnPct.toFixed(2));
-    const totalR = Number(elig.totalR.toFixed(2));
-
-    const targetAchieved = Math.max(0, netPnl);
-    const targetRemaining = targetEnabled ? Math.max(0, Number((targetRequired - netPnl).toFixed(2))) : 0;
-    const targetPct =
-      targetEnabled && targetRequired > 0
-        ? Math.max(0, Math.min(100, Number(((netPnl / targetRequired) * 100).toFixed(1))))
-        : 0;
-
-    const isDisqualified = Boolean(elig.isDisqualified);
-    const isVerifiedWinner = Boolean(winnerEvent && verifiedWinnerIds.has(member.userId));
-
-    let statusLabel: LeaderboardEntry['statusLabel'] = 'Active';
-    if (isVerifiedWinner) {
-      statusLabel = 'Winner';
-    } else if (isDisqualified) {
-      statusLabel = 'Disqualified';
-    } else if (elig.eligibilityStatus === 'Target Achieved — Eligibility Pending') {
-      statusLabel = 'Eligibility Pending';
-    } else if (elig.hasHitProfitTarget && elig.isEligibleForWin && criteria !== 'Highest Return at Competition End') {
-      statusLabel = 'Target Achieved';
-    } else if (hasEnded) {
-      statusLabel = 'Competition Completed';
-    } else if (elig.isEligibleForWin) {
-      statusLabel = 'Qualified';
-    } else {
-      statusLabel = 'Active';
-    }
-
-    let complianceText = 'Compliant';
-    if (isDisqualified) {
-      complianceText = member.disqualifiedRuleName
-        ? `Breached: ${member.disqualifiedRuleName}`
-        : 'Disqualified';
-    } else if (!elig.maxDrawdownRespected || !elig.dailyDrawdownRespected) {
-      complianceText = 'Risk Limit Warning';
-    } else if (elig.hasViolations) {
-      complianceText = 'Under Review';
-    } else if (elig.eligibilityStatus === 'Target Achieved — Eligibility Pending') {
-      complianceText = 'Pending Min Rules';
-    } else if (elig.isEligibleForWin) {
-      complianceText = 'Fully Compliant';
-    } else {
-      complianceText = 'In Progress';
-    }
-
-    const targetHitTs = elig.targetHitTs || (targetEnabled ? findTargetAchievementTimestamp(chronTrades, targetRequired) : 0);
-
-    // Authoritative primary ranking score per winning criteria + scoring mode (supports negative values without 0-clamping)
-    const metricScore = Number.isFinite(elig.scoringMetric) ? elig.scoringMetric : returnPct;
-    let primaryScore = metricScore;
-    let secondaryScore = elig.isEligibleForWin ? 1 : 0;
-    if (criteria === 'Profit Target' || criteria === 'Profit Target + Risk Compliance') {
-      // Eligible target achievers rank above pending target achievers, who rank above active non-target traders
-      const complianceTier =
-        criteria === 'Profit Target + Risk Compliance'
-          ? elig.maxDrawdownRespected && elig.dailyDrawdownRespected && !elig.hasViolations
-            ? 1
-            : 0
-          : 1;
-      if (elig.hasHitProfitTarget && elig.isEligibleForWin && complianceTier === 1) {
-        primaryScore = 2_000_000 + metricScore;
-      } else if (elig.hasHitProfitTarget && complianceTier === 1) {
-        primaryScore = 1_000_000 + metricScore;
-      } else {
-        primaryScore = metricScore;
-      }
-      secondaryScore = elig.isEligibleForWin ? 1 : 0;
-    } else {
-      // Highest Return at Competition End
-      primaryScore = metricScore;
-      secondaryScore = elig.isEligibleForWin ? 1 : 0;
-    }
-
-    const entry: LeaderboardEntry = {
-      member: enrichedMember,
-      userId: member.userId,
-      displayName: member.displayName || 'Trader',
-      officialRank: null,
-      officialRankLabel: '—',
-      isTied: false,
-      isDisqualified,
-      isVerifiedWinner,
-      statusLabel,
-      netPnl,
-      returnPct,
-      totalR,
-      tradeCount,
-      wins,
-      losses,
-      breakeven,
-      winRate,
-      profitFactor,
-      maxDrawdown: Number((liveStats.maxDrawdown || 0).toFixed(2)),
-      targetEnabled,
-      targetRequired,
-      targetAchieved,
-      targetRemaining,
-      targetPct,
-      minTradesRequired,
-      tradingDays: elig.tradingDays,
-      eligibility: elig,
-      complianceText,
-      recentTrades,
-      instrumentBreakdown: Array.from(instMap.values()).sort((a, b) => b.trades - a.trades || b.netPnl - a.netPnl),
-      sessionBreakdown: Array.from(sessMap.values()).sort((a, b) => b.netPnl - a.netPnl),
-      dailyPnl: Array.from(dailyMap.values()).sort((a, b) => b.dateKey.localeCompare(a.dateKey)),
-    };
-
-    return {
-      entry,
-      primaryScore,
-      secondaryScore,
-      tieMetrics: {
-        returnPct,
-        winRate,
-        maxDrawdown: entry.maxDrawdown,
-        tradeCount,
-        joinedAt: member.joinedAt || 0,
-        targetHitTs,
-      },
-    };
-  });
-
-  const eligiblePool = scored.filter((item) => !item.entry.isDisqualified);
-  const disqualifiedPool = scored.filter((item) => item.entry.isDisqualified);
-
-  const compareOfficial = (a: InternalScored, b: InternalScored): number => {
-    // Verified winner event takes explicit precedence when finalized
-    if (a.entry.isVerifiedWinner !== b.entry.isVerifiedWinner) {
-      return a.entry.isVerifiedWinner ? -1 : 1;
-    }
-    if (a.entry.isVerifiedWinner && b.entry.isVerifiedWinner && winnerEvent) {
-      if (a.entry.userId === winnerEvent.winnerUserId) return -1;
-      if (b.entry.userId === winnerEvent.winnerUserId) return 1;
-    }
-    // Active traders with executed trades rank above zero-trade members (prevents 0-trade inactive user appearing as #1 above negative traders)
-    const hasTradesA = a.entry.tradeCount > 0 ? 1 : 0;
-    const hasTradesB = b.entry.tradeCount > 0 ? 1 : 0;
-    if (hasTradesA !== hasTradesB) {
-      return hasTradesB - hasTradesA;
-    }
-    if (Math.abs(b.primaryScore - a.primaryScore) > 0.0001) {
-      return b.primaryScore - a.primaryScore;
-    }
-    if (b.secondaryScore !== a.secondaryScore) {
-      return b.secondaryScore - a.secondaryScore;
-    }
-    const tb = getTieBreakComparison(a.tieMetrics, b.tieMetrics, tieBreak);
-    if (Math.abs(tb) > 0.0001) return tb;
-    if (Math.abs(b.tieMetrics.returnPct - a.tieMetrics.returnPct) > 0.0001) {
-      return b.tieMetrics.returnPct - a.tieMetrics.returnPct;
-    }
-    return 0;
-  };
-
-  eligiblePool.sort((a, b) => {
-    const cmp = compareOfficial(a, b);
-    if (cmp !== 0) return cmp;
-    return (a.tieMetrics.joinedAt || 0) - (b.tieMetrics.joinedAt || 0);
-  });
-
-  // Assign official ranks with exact tie detection
-  let idx = 0;
-  while (idx < eligiblePool.length) {
-    let endIdx = idx + 1;
-    while (endIdx < eligiblePool.length && compareOfficial(eligiblePool[idx], eligiblePool[endIdx]) === 0) {
-      endIdx++;
-    }
-    const isGroupTied = endIdx - idx > 1;
-    const rankNum = idx + 1;
-    for (let k = idx; k < endIdx; k++) {
-      const target = eligiblePool[k].entry;
-      target.officialRank = rankNum;
-      target.isTied = isGroupTied;
-      target.officialRankLabel = isGroupTied ? `T-#${rankNum}` : `#${rankNum}`;
-      if (
-        rankNum === 1 &&
-        !target.isVerifiedWinner &&
-        target.statusLabel === 'Active' &&
-        target.tradeCount > 0 &&
-        !hasEnded
-      ) {
-        target.statusLabel = 'Leading';
-      }
-    }
-    idx = endIdx;
-  }
-
-  disqualifiedPool.sort((a, b) => b.entry.netPnl - a.entry.netPnl);
-  for (const d of disqualifiedPool) {
-    d.entry.officialRank = null;
-    d.entry.isTied = false;
-    d.entry.officialRankLabel = 'DQ';
-  }
-
-  return [...eligiblePool.map((x) => x.entry), ...disqualifiedPool.map((x) => x.entry)];
-}
-
-export function getTopThreePodiumMembers(entries: LeaderboardEntry[]): LeaderboardEntry[] {
-  const eligible = (entries || []).filter((e) => !e.isDisqualified && e.officialRank !== null);
-  if (eligible.length < 3) {
-    return [];
-  }
-  return eligible.slice(0, 3);
-}
-
-export function sortLeaderboardEntries(
-  entries: LeaderboardEntry[],
-  sortBy: LeaderboardSortOption
-): LeaderboardEntry[] {
-  const list = [...entries];
-  if (sortBy === 'current_rank') {
-    return list;
-  }
-
-  list.sort((a, b) => {
-    // Keep disqualified participants separated at the bottom even under display sorting
-    if (a.isDisqualified !== b.isDisqualified) {
-      return a.isDisqualified ? 1 : -1;
-    }
-    switch (sortBy) {
-      case 'highest_pnl':
-        return b.netPnl - a.netPnl;
-      case 'highest_return':
-        return b.returnPct - a.returnPct;
-      case 'win_rate':
-        return b.winRate - a.winRate || b.tradeCount - a.tradeCount;
-      case 'total_trades':
-        return b.tradeCount - a.tradeCount || b.netPnl - a.netPnl;
-      case 'target_progress':
-        return b.targetPct - a.targetPct || b.netPnl - a.netPnl;
-      default:
-        return (a.officialRank ?? 9999) - (b.officialRank ?? 9999);
-    }
-  });
-  return list;
-}
 
 function ParticipantAvatar({
   userId,
@@ -659,6 +139,8 @@ function getStatusPillClasses(status: LeaderboardEntry['statusLabel']): string {
       return 'bg-teal-500/15 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300 border-teal-500/35 dark:border-teal-400/40';
     case 'Leading':
       return 'bg-sky-500/15 dark:bg-sky-500/20 text-sky-700 dark:text-sky-200 border-sky-500/35 dark:border-sky-400/40';
+    case 'Active / No Trades Yet':
+      return 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600/50';
     case 'Competition Completed':
       return 'bg-slate-100 dark:bg-slate-600/40 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-400/30';
     case 'Active':
@@ -859,7 +341,7 @@ export function CompetitionLeaderboardView({
       )}
 
       {/* 4. Rankings Header & Display Sort Control */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="competition-glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -870,7 +352,7 @@ export function CompetitionLeaderboardView({
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Official Rank reflects <strong>{arena.winningCriteria || 'Profit Target'}</strong>
+            Official Rank orders participants by <strong>Realized Net P&L</strong> (highest to lowest) • Criteria: <strong>{arena.winningCriteria || 'Profit Target'}</strong>
             {minDaysRule.enabled ? ` • Min ${minDaysRule.requiredDays} trading day${minDaysRule.requiredDays === 1 ? '' : 's'}` : ''}
             {' '}• Min {arena.minTrades ?? 3} trades. Display Sort reorders cards without changing Official Rank.
           </p>
@@ -885,7 +367,7 @@ export function CompetitionLeaderboardView({
             aria-label="Display Sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as LeaderboardSortOption)}
-            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer"
+            className="h-9 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-pointer"
           >
             {SORT_LABELS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -898,7 +380,7 @@ export function CompetitionLeaderboardView({
 
       {/* 5. Large Participant Cards */}
       {sortedEntries.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-400">
+        <div className="competition-glass-card p-10 text-center text-xs text-slate-400">
           No participants registered in this competition yet.
         </div>
       ) : (
@@ -1072,8 +554,11 @@ export function CompetitionLeaderboardView({
                       <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">
                         <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">Win Rate</span>
                         <span className="text-sm font-mono font-black text-amber-600 dark:text-amber-300 mt-0.5 block">
-                          {entry.winRate}%
+                          {entry.tradeCount > 0 ? `${entry.winRate}%` : '0%'}
                         </span>
+                        {entry.tradeCount === 0 && (
+                          <span className="text-[9px] text-slate-400 dark:text-slate-500 block">Not enough data</span>
+                        )}
                       </div>
 
                       <div className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-black/40 border border-slate-200/80 dark:border-white/10">

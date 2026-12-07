@@ -425,36 +425,36 @@ export interface ArenaCardLeaderResolution {
   metricLabel: string;
 }
 
+function formatSignedNetPnlLabel(netPnl: number, currency: string = 'USD'): string {
+  const symbol = currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : currency === 'JPY' ? '¥' : currency === 'INR' ? '₹' : '$';
+  const absStr = Math.abs(netPnl).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return netPnl >= 0 ? `+${symbol}${absStr}` : `-${symbol}${absStr}`;
+}
+
 /**
- * Resolve the current leader for Competition Arena overview cards without trusting stale/zero-clamped
- * composite `stats.score` or surfacing disqualified / zero-trade participants.
+ * Resolve the current leader for Competition Arena overview cards strictly by realized Net P&L
+ * (highest to lowest), ignoring stale composite scores and disqualified / zero-trade participants.
  */
 export function resolveArenaCardLeader(arena: Arena): ArenaCardLeaderResolution | null {
-  const baseCap = arena.originalStartingCapital || arena.startingCapital || arena.startingBalance || 5000;
   const activeMembers = Object.values(arena.members || {}).filter(
     (m) => m && (!m.status || m.status === 'accepted') && !m.isDisqualified && m.complianceStatus !== 'DISQUALIFIED'
   );
   if (activeMembers.length === 0) return null;
 
+  const currency = arena.currency || 'USD';
+
   // Verified declared winner takes authoritative precedence if still active & non-disqualified
   if (arena.winnerEvent?.winnerUserId) {
     const declaredWinner = activeMembers.find((m) => m.userId === arena.winnerEvent?.winnerUserId);
     if (declaredWinner) {
-      const wMetrics: ScoringMetricInput = {
-        netPnl: declaredWinner.stats?.netPnl ?? arena.winnerEvent.netPnl ?? 0,
-        returnPct: declaredWinner.stats?.roi ?? arena.winnerEvent.returnPct ?? 0,
-        totalR: declaredWinner.stats?.totalR ?? arena.winnerEvent.totalR ?? 0,
-        avgR: declaredWinner.stats?.avgR ?? 0,
-        winRate: declaredWinner.stats?.winRate ?? 0,
-        maxDrawdown: declaredWinner.stats?.maxDrawdown ?? 0,
-        ruleAdherenceAvg: declaredWinner.stats?.ruleAdherenceAvg ?? 100,
-        maxWinStreak: declaredWinner.stats?.maxWinStreak ?? 0,
-        startingCapital: baseCap,
-      };
+      const winnerNetPnl = Number(declaredWinner.stats?.netPnl ?? arena.winnerEvent.netPnl ?? 0);
       return {
         member: declaredWinner,
-        metricValue: computeMemberScoringMetric(arena, wMetrics),
-        metricLabel: formatArenaLeaderMetric(arena, wMetrics),
+        metricValue: winnerNetPnl,
+        metricLabel: formatSignedNetPnlLabel(winnerNetPnl, currency),
       };
     }
   }
@@ -462,80 +462,40 @@ export function resolveArenaCardLeader(arena: Arena): ArenaCardLeaderResolution 
   const tradingMembers = activeMembers.filter((m) => (m.stats?.tradeCount || 0) > 0);
   if (tradingMembers.length === 0) return null;
 
-  const ptPct = arena.profitTargetPercent ?? 5;
-  const ptAmt = arena.profitTargetAmount ?? (baseCap * ptPct) / 100;
-  const criteria: WinningCriteria = arena.winningCriteria || 'Profit Target';
   const tieBreak: TieBreakRule = arena.tieBreakRule || 'HIGHEST_WIN_RATE';
-  const minTrades = arena.minTrades ?? 3;
-  const minDaysRule = resolveMinimumTradingDaysRule(arena);
 
-  const scored = tradingMembers.map((member) => {
-    const netPnl = Number(member.stats?.netPnl || 0);
-    const returnPct = baseCap > 0 ? (netPnl / baseCap) * 100 : Number(member.stats?.roi || 0);
-    const totalR = Number(member.stats?.totalR || 0);
-    const avgR = Number(member.stats?.avgR || 0);
-    const winRate = Number(member.stats?.winRate || 0);
-    const maxDrawdown = Number(member.stats?.maxDrawdown || 0);
-    const ruleAdherenceAvg = member.stats?.ruleAdherenceAvg ?? 100;
-    const maxWinStreak = member.stats?.maxWinStreak ?? 0;
-    const tradeCount = Number(member.stats?.tradeCount || 0);
-    const completedDays = Number(member.completedTradingDays || 0);
-
-    const hasHitTarget = ptAmt > 0 ? netPnl >= ptAmt : returnPct >= ptPct;
-    const meetsDays = !minDaysRule.enabled || completedDays >= minDaysRule.requiredDays;
-    const meetsTrades = tradeCount >= minTrades;
-    const isEligible =
-      meetsDays &&
-      meetsTrades &&
-      (criteria !== 'Profit Target + Risk Compliance' || member.complianceStatus !== 'WARNING');
-
-    const metricInput: ScoringMetricInput = {
-      netPnl,
-      returnPct,
-      totalR,
-      avgR,
-      winRate,
-      maxDrawdown,
-      ruleAdherenceAvg,
-      maxWinStreak,
-      startingCapital: baseCap,
-    };
-    const metricValue = computeMemberScoringMetric(arena, metricInput);
-    const tierOffset =
-      criteria === 'Profit Target' || criteria === 'Profit Target + Risk Compliance'
-        ? hasHitTarget && isEligible
-          ? 2_000_000
-          : hasHitTarget
-          ? 1_000_000
-          : 0
-        : 0;
-
-    return {
-      member,
-      metricInput,
-      metricValue,
-      tierScore: tierOffset + metricValue,
-      winRate,
-      maxDrawdown,
-      tradeCount,
-    };
-  });
+  const scored = tradingMembers.map((member) => ({
+    member,
+    netPnl: Number(member.stats?.netPnl || 0),
+    winRate: Number(member.stats?.winRate || 0),
+    maxDrawdown: Number(member.stats?.maxDrawdown || 0),
+    tradeCount: Number(member.stats?.tradeCount || 0),
+  }));
 
   scored.sort((a, b) => {
-    if (Math.abs(b.tierScore - a.tierScore) > 0.0001) {
-      return b.tierScore - a.tierScore;
+    if (Math.abs(b.netPnl - a.netPnl) > 0.0001) {
+      return b.netPnl - a.netPnl;
     }
-    if (tieBreak === 'LOWEST_DRAWDOWN') return a.maxDrawdown - b.maxDrawdown;
-    if (tieBreak === 'MOST_TRADES') return b.tradeCount - a.tradeCount;
-    if (tieBreak === 'EARLIEST_TARGET') return (a.member.joinedAt || 0) - (b.member.joinedAt || 0);
-    return b.winRate - a.winRate;
+    if (tieBreak === 'LOWEST_DRAWDOWN' && Math.abs(a.maxDrawdown - b.maxDrawdown) > 0.0001) {
+      return a.maxDrawdown - b.maxDrawdown;
+    }
+    if (tieBreak === 'MOST_TRADES' && b.tradeCount !== a.tradeCount) {
+      return b.tradeCount - a.tradeCount;
+    }
+    if (tieBreak === 'EARLIEST_TARGET') {
+      return (a.member.joinedAt || 0) - (b.member.joinedAt || 0);
+    }
+    if (Math.abs(b.winRate - a.winRate) > 0.0001) {
+      return b.winRate - a.winRate;
+    }
+    return (a.member.joinedAt || 0) - (b.member.joinedAt || 0);
   });
 
   const top = scored[0];
   return {
     member: top.member,
-    metricValue: top.metricValue,
-    metricLabel: formatArenaLeaderMetric(arena, top.metricInput),
+    metricValue: top.netPnl,
+    metricLabel: formatSignedNetPnlLabel(top.netPnl, currency),
   };
 }
 
@@ -726,24 +686,60 @@ export function evaluateParticipantEligibility(
     return 0;
   };
 
-  const getRawPnl = (t: CompetitionTrade): number => {
+  const getRawPnlOrNull = (t: CompetitionTrade): number | null => {
     const anyT = t as any;
-    const candidate = anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-      ? anyT.realizedNetPnl
-      : t.pnl;
-    return Number(candidate);
+    if (anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== '') {
+      const n = Number(anyT.realizedNetPnl);
+      if (Number.isFinite(n)) return n;
+    }
+    if (t.pnl !== undefined && t.pnl !== null && (t.pnl as any) !== '') {
+      const n = Number(t.pnl);
+      if (Number.isFinite(n)) return n;
+    }
+    if (anyT.grossPnl !== undefined && anyT.grossPnl !== null && anyT.grossPnl !== '') {
+      const gross = Number(anyT.grossPnl);
+      if (Number.isFinite(gross)) {
+        const feeVal = (v: unknown) => {
+          const n = Number(v);
+          return v !== undefined && v !== null && v !== '' && Number.isFinite(n) ? n : null;
+        };
+        const commission = feeVal(anyT.commission) ?? feeVal(anyT.execution?.commission);
+        const swap = feeVal(anyT.swap);
+        const fees = feeVal(anyT.fees) ?? feeVal(anyT.execution?.fees);
+        const brokerage = feeVal(anyT.brokerage);
+        const fundingFees = feeVal(anyT.fundingFees);
+        const otherFees = feeVal(anyT.otherFees);
+        const netCosts =
+          (commission ?? 0) +
+          (swap ?? 0) +
+          (fees ?? 0) +
+          (brokerage ?? 0) +
+          (fundingFees ?? 0) +
+          (otherFees ?? 0);
+        const costAdj =
+          netCosts > 0 && (fees !== null || brokerage !== null || otherFees !== null)
+            ? -netCosts
+            : netCosts;
+        return gross + costAdj;
+      }
+    }
+    return null;
   };
 
+  const getRawPnl = (t: CompetitionTrade): number => getRawPnlOrNull(t) ?? 0;
+
+  const seenTradeIds = new Set<string>();
   const closedMemberTrades = memberTrades
     .filter((t) => {
       const statusStr = String(t.status || 'Normal').toLowerCase();
       const resultStr = String(t.result || '').toUpperCase();
       if (statusStr === 'open' || resultStr === 'PENDING') return false;
-      const anyT = t as any;
-      const rawPnl = anyT.realizedNetPnl !== undefined && anyT.realizedNetPnl !== null && anyT.realizedNetPnl !== ''
-        ? anyT.realizedNetPnl
-        : t.pnl;
-      return rawPnl !== undefined && rawPnl !== null && rawPnl !== '' && Number.isFinite(Number(rawPnl));
+      if (getRawPnlOrNull(t) === null) return false;
+      if (t.id) {
+        if (seenTradeIds.has(t.id)) return false;
+        seenTradeIds.add(t.id);
+      }
+      return true;
     })
     .sort((a, b) => getRealizationTs(a) - getRealizationTs(b));
 
@@ -959,7 +955,8 @@ export interface VerifiedWinnerResolution {
 }
 
 /**
- * Authoritative winner determination integrating Minimum Trading Days across all 3 winning criteria:
+ * Authoritative winner & current leader determination ordered strictly by Realized Net P&L
+ * (highest to lowest) and integrated with Minimum Trading Days across all 3 winning criteria:
  * - Profit Target
  * - Highest Return at Competition End
  * - Profit Target + Risk Compliance
@@ -970,16 +967,23 @@ export function determineVerifiedWinner(
   trades: CompetitionTrade[],
   nowMs: number = Date.now()
 ): VerifiedWinnerResolution {
-  const acceptedMembers = (members || []).filter(
-    (m) => !m.status || m.status === 'accepted'
-  );
-  const evaluations = acceptedMembers.map((m) => evaluateParticipantEligibility(arena, m, trades, nowMs));
+  const seenUids = new Set<string>();
+  const acceptedMembers: ArenaMember[] = [];
+  for (const m of members || []) {
+    if (!m || !m.userId) continue;
+    if (m.status && m.status !== 'accepted') continue;
+    if (seenUids.has(m.userId)) continue;
+    seenUids.add(m.userId);
+    acceptedMembers.push(m);
+  }
+  const rawEvaluations = acceptedMembers.map((m) => evaluateParticipantEligibility(arena, m, trades, nowMs));
 
   const criteria: WinningCriteria = arena.winningCriteria || 'Profit Target';
   const criteriaKey = mapWinningCriteriaKey(criteria);
   const tieBreak: TieBreakRule = arena.tieBreakRule || 'HIGHEST_WIN_RATE';
   const ptPct = arena.profitTargetPercent ?? 5;
   const minTrades = arena.minTrades ?? 3;
+  const currency = arena.currency || 'USD';
   const { enabled: minDaysEnabled, requiredDays } = resolveMinimumTradingDaysRule(arena);
 
   const hasEnded =
@@ -988,7 +992,20 @@ export function determineVerifiedWinner(
     arena.state === 'ENDED' ||
     (typeof arena.endDate === 'number' && arena.endDate > 0 && nowMs >= arena.endDate);
 
-  const activeWithTrades = evaluations.filter((e) => !e.isDisqualified && e.tradeCount > 0);
+  // Authoritative primary sort: Realized Net P&L highest to lowest; tie-break only on equal Net P&L
+  const sortByNetPnl = (list: EvaluatedParticipantEligibility[]) =>
+    [...list].sort((a, b) => {
+      if (Math.abs(b.netPnl - a.netPnl) > 0.0001) {
+        return b.netPnl - a.netPnl;
+      }
+      return compareEvaluatedTieBreak(a, b, tieBreak);
+    });
+
+  const activeAll = sortByNetPnl(rawEvaluations.filter((e) => !e.isDisqualified));
+  const disqualifiedAll = sortByNetPnl(rawEvaluations.filter((e) => e.isDisqualified));
+  const evaluations = [...activeAll, ...disqualifiedAll];
+
+  const activeWithTrades = activeAll.filter((e) => e.tradeCount > 0);
   if (activeWithTrades.length === 0) {
     return {
       hasFinalWinner: false,
@@ -999,23 +1016,9 @@ export function determineVerifiedWinner(
     };
   }
 
-  const sortByPerformance = (list: EvaluatedParticipantEligibility[]) =>
-    [...list].sort((a, b) => {
-      if (Math.abs(b.scoringMetric - a.scoringMetric) > 0.0001) {
-        return b.scoringMetric - a.scoringMetric;
-      }
-      if (Math.abs(b.returnPct - a.returnPct) > 0.0001) {
-        return b.returnPct - a.returnPct;
-      }
-      return compareEvaluatedTieBreak(a, b, tieBreak);
-    });
-
-  // Fully eligible pool (passes non-disqualified, min trades, min trading days, compliance)
-  const fullyEligible = sortByPerformance(activeWithTrades.filter((e) => e.isEligibleForWin));
-
   // Method A & C: Profit Target / Profit Target + Risk Compliance
   if (criteria === 'Profit Target' || criteria === 'Profit Target + Risk Compliance') {
-    const verifiedTargetWinners = sortByPerformance(
+    const verifiedTargetWinners = sortByNetPnl(
       activeWithTrades.filter((e) => canCelebrateWinner(criteriaKey, hasEnded, e.eligibilityBreakdown))
     );
 
@@ -1034,8 +1037,8 @@ export function determineVerifiedWinner(
       };
     }
 
-    // Check if someone hit Profit Target BEFORE completing Minimum Trading Days or Minimum Trades
-    const pendingTargetHitters = sortByPerformance(
+    // Check if Rank #1 (or a target achiever) hit Profit Target BEFORE completing Minimum Trading Days or Minimum Trades
+    const pendingTargetHitters = sortByNetPnl(
       activeWithTrades.filter(
         (e) =>
           e.hasHitProfitTarget &&
@@ -1061,7 +1064,7 @@ export function determineVerifiedWinner(
         hasFinalWinner: false,
         winner: topPending,
         statusLabel: 'Target Achieved — Eligibility Pending',
-        criterionSatisfied: `Target reached (${topPending.returnPct.toFixed(2)}%) — ${blockers.join(' & ')}`,
+        criterionSatisfied: `Target reached (${formatSignedNetPnlLabel(topPending.netPnl, currency)}) — ${blockers.join(' & ')}`,
         evaluations,
       };
     }
@@ -1069,13 +1072,17 @@ export function determineVerifiedWinner(
 
   // Method B: Highest Return at Competition End (or end-of-competition fallback for A/C)
   if (hasEnded) {
-    const endWinners = sortByPerformance(
-      activeWithTrades.filter((e) =>
-        canCelebrateWinner('highest_return', true, {
-          ...e.eligibilityBreakdown,
-          maxDrawdownRespected: criteria === 'Profit Target + Risk Compliance' ? e.maxDrawdownRespected : !e.isDisqualified,
-          dailyDrawdownRespected: criteria === 'Profit Target + Risk Compliance' ? e.dailyDrawdownRespected : !e.isDisqualified,
-        })
+    // Only participants with positive Net P&L and real executed trades meeting all eligibility rules can win;
+    // zero-trade or negative-P&L participants are NEVER declared Final Winner.
+    const endWinners = sortByNetPnl(
+      activeWithTrades.filter(
+        (e) =>
+          e.netPnl > 0 &&
+          canCelebrateWinner('highest_return', true, {
+            ...e.eligibilityBreakdown,
+            maxDrawdownRespected: criteria === 'Profit Target + Risk Compliance' ? e.maxDrawdownRespected : !e.isDisqualified,
+            dailyDrawdownRespected: criteria === 'Profit Target + Risk Compliance' ? e.dailyDrawdownRespected : !e.isDisqualified,
+          })
       )
     );
     if (endWinners.length > 0) {
@@ -1085,7 +1092,7 @@ export function determineVerifiedWinner(
         hasFinalWinner: true,
         winner,
         statusLabel: 'Final Winner',
-        criterionSatisfied: `Highest eligible return (${winner.returnPct >= 0 ? '+' : ''}${winner.returnPct.toFixed(2)}%) at competition end${daysNote}`,
+        criterionSatisfied: `Highest eligible Net P&L (${formatSignedNetPnlLabel(winner.netPnl, currency)} / ${winner.returnPct >= 0 ? '+' : ''}${winner.returnPct.toFixed(2)}%) at competition end${daysNote}`,
         evaluations,
       };
     }
@@ -1101,33 +1108,51 @@ export function determineVerifiedWinner(
     };
   }
 
-  // Competition still active — show Provisional Winner (if fully eligible) or Current Leader
-  if (fullyEligible.length > 0) {
-    const top = fullyEligible[0];
+  // Competition still active — Current Leader ALWAYS matches Official Rank #1 by Realized Net P&L
+  const leader = activeAll[0];
+  const leaderPnlStr = formatSignedNetPnlLabel(leader.netPnl, currency);
+  const minDaysSuffix =
+    minDaysEnabled && !leader.tradingDays.isMet
+      ? ` • ${leader.tradingDays.completedTradingDays}/${requiredDays} trading days`
+      : minDaysEnabled
+      ? ` • ${leader.tradingDays.completedTradingDays}/${requiredDays} trading days`
+      : '';
+
+  if (leader.tradeCount === 0) {
     return {
       hasFinalWinner: false,
-      winner: top,
-      statusLabel: criteria === 'Highest Return at Competition End' ? 'Provisional Winner' : 'Current Leader',
-      criterionSatisfied:
-        criteria === 'Highest Return at Competition End'
-          ? `Provisional lead (${formatArenaLeaderMetric(arena, top)}) — finalizes at competition close`
-          : `Eligible leader (${formatArenaLeaderMetric(arena, top)}) — target ${ptPct}%`,
+      winner: leader,
+      statusLabel: 'Current Leader',
+      criterionSatisfied: `Current leader by Net P&L (${leaderPnlStr} • Active / No Trades Yet — Eligibility Pending)`,
       evaluations,
     };
   }
 
-  const allSorted = sortByPerformance(activeWithTrades);
-  const leader = allSorted[0];
-  const minDaysSuffix =
-    minDaysEnabled && !leader.tradingDays.isMet
-      ? ` • ${leader.tradingDays.completedTradingDays}/${requiredDays} trading days`
-      : '';
+  if (criteria === 'Highest Return at Competition End' && leader.isEligibleForWin) {
+    return {
+      hasFinalWinner: false,
+      winner: leader,
+      statusLabel: 'Provisional Winner',
+      criterionSatisfied: `Provisional leader (${leaderPnlStr} • ${leader.tradeCount} trades${minDaysSuffix}) — finalizes at competition close`,
+      evaluations,
+    };
+  }
+
+  if (leader.isEligibleForWin) {
+    return {
+      hasFinalWinner: false,
+      winner: leader,
+      statusLabel: 'Current Leader',
+      criterionSatisfied: `Current leader (${leaderPnlStr} • ${leader.tradeCount} trades${minDaysSuffix} • target ${ptPct}%)`,
+      evaluations,
+    };
+  }
 
   return {
     hasFinalWinner: false,
     winner: leader,
     statusLabel: 'Current Leader',
-    criterionSatisfied: `Current leader (${formatArenaLeaderMetric(arena, leader)} • ${leader.tradeCount}/${minTrades} min trades${minDaysSuffix})`,
+    criterionSatisfied: `Current leader (${leaderPnlStr} • ${leader.tradeCount}/${minTrades} min trades${minDaysSuffix} — Eligibility Pending)`,
     evaluations,
   };
 }

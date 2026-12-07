@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -13,6 +14,7 @@ import { handleFirestoreError, OperationType } from './firestoreErrors';
 import { safeSetDoc, safeUpdateDoc } from './firestoreSanitizer';
 import {
   InvestmentAcademyProgress,
+  InvestmentAiChatSession,
   InvestmentAlertEvent,
   InvestmentAlertRule,
   InvestmentCalculatorScenario,
@@ -632,4 +634,46 @@ export async function saveAcademyProgress(
     handleFirestoreError(err, OperationType.WRITE, path);
   }
 }
+
+// 15. AI INVESTMENT ADVISOR CONVERSATION HISTORY
+export function subscribeAiChatSessions(
+  uid: string,
+  onData: (sessions: InvestmentAiChatSession[]) => void
+) {
+  const path = `users/${uid}/investmentAiChats`;
+  const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(25));
+  return onSnapshot(
+    q,
+    (snap) => {
+      onData(snap.docs.map((d) => ({ id: d.id, ...d.data() } as InvestmentAiChatSession)));
+    },
+    (err) => handleFirestoreError(err, OperationType.LIST, path)
+  );
+}
+
+export async function saveAiChatSession(
+  uid: string,
+  session: InvestmentAiChatSession
+): Promise<void> {
+  const path = `users/${uid}/investmentAiChats/${session.id}`;
+  try {
+    await safeSetDoc(doc(db, 'users', uid, 'investmentAiChats', session.id), {
+      ...session,
+      userId: uid,
+      updatedAt: Date.now(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteAiChatSession(uid: string, chatId: string): Promise<void> {
+  const path = `users/${uid}/investmentAiChats/${chatId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'investmentAiChats', chatId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
 

@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowDownLeft,
   ArrowLeft,
+  ArrowUpRight,
   Bell,
   BookOpen,
+  Briefcase,
   Building2,
   Check,
   ChevronDown,
@@ -12,23 +15,26 @@ import {
   GitCompare,
   Info,
   PieChart,
-  Radio,
   RefreshCw,
   Share2,
   ShieldAlert,
   Star,
-  TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { CATALOG_BY_ID } from '@/config/investmentCatalog';
 import { marketDataService } from '@/services/marketDataProvider';
 import { useLiveQuote, useLiveQuoteStream } from '@/investment/hooks/useLiveQuoteStream';
 import { liveQuoteStore } from '@/investment/stores/liveQuoteStore';
+import { computePortfolioFifo } from '@/lib/investmentCalculators';
 import {
   recordRecentlyViewed,
   saveAlertRule,
+  saveInvestmentPortfolio,
+  saveInvestmentTransaction,
   saveResearchNote,
   saveWatchlist,
+  subscribeInvestmentPortfolios,
+  subscribeInvestmentTransactions,
   subscribeRecentlyViewed,
   subscribeResearchNotes,
   subscribeWatchlists,
@@ -38,8 +44,10 @@ import {
   FinancialField,
   HistoricalBar,
   InvestmentAlertRule,
+  InvestmentPortfolio,
   InvestmentRecentlyViewed,
   InvestmentResearchNote,
+  InvestmentTransaction,
   InvestmentWatchlist,
   MarketQuote,
   PerformanceAnalytics,
@@ -51,9 +59,19 @@ import { InvestmentGlobalSearch } from '@/components/investment/InvestmentGlobal
 import {
   formatAssetPrice,
   formatCompactNumber,
-  formatRelativeAge,
+  formatCurrencyWhole,
   getFreshnessMeta,
 } from '@/lib/investmentFormat';
+import { InvestmentBottomNav } from '@/components/investment/wallet/InvestmentBottomNav';
+import { PortfolioTransactionModal } from '@/components/investment/wallet/PortfolioTransactionModal';
+import {
+  InvestmentAmbientGlow,
+  InvestmentAssetBackHeader,
+  InvestmentAssetHeader,
+  InvestmentGlassCard,
+  InvestmentGlassChartContainer,
+  InvestmentGlassInfoCard,
+} from '@/components/investment/wallet/InvestmentGlassPrimitives';
 
 type TimeframeKey = '1D' | '1W' | '1M' | '3M' | '6M' | '1Y' | '5Y' | 'MAX';
 const TIMEFRAMES: TimeframeKey[] = ['1D', '1W', '1M', '3M', '6M', '1Y', '5Y', 'MAX'];
@@ -182,23 +200,23 @@ const ExpandableSection: React.FC<ExpandableSectionProps> = ({
   return (
     <section
       id={id}
-      className="tv-premium-card rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171d2c]"
+      className="investment-glass-card overflow-hidden"
     >
-      <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-white/5">
+      <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--inv-border-subtle)]">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 text-left cursor-pointer group min-w-0"
         >
-          <span className="p-1 rounded-md text-slate-400 group-hover:text-[var(--accent)] transition-colors">
+          <span className="p-1 rounded-md text-[var(--inv-text-muted)] group-hover:text-[var(--accent)] transition-colors">
             {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-sm sm:text-base font-extrabold text-[var(--inv-text)] tracking-tight">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              <p className="text-[11px] text-[var(--inv-text-muted)] mt-0.5 truncate">
                 {subtitle}
               </p>
             )}
@@ -226,6 +244,7 @@ export default function InvestmentAssetDetail() {
   // Chart & Research State
   const [range, setRange] = useState<TimeframeKey>('1Y');
   const [interval, setInterval] = useState<string>('1d');
+  const [chartType, setChartType] = useState<'candlestick' | 'line' | 'area'>('area');
   const [bars, setBars] = useState<HistoricalBar[]>([]);
   const [historySource, setHistorySource] = useState('');
   const [metrics, setMetrics] = useState<PerformanceAnalytics | null>(null);
@@ -240,10 +259,16 @@ export default function InvestmentAssetDetail() {
   const [peerQuotes, setPeerQuotes] = useState<Record<string, MarketQuote>>({});
   const [recentQuotes, setRecentQuotes] = useState<Record<string, MarketQuote>>({});
 
-  // User Actions & Firestore State
+  // User Actions, Portfolio & Firestore State
   const [watchlists, setWatchlists] = useState<InvestmentWatchlist[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<InvestmentRecentlyViewed[]>([]);
   const [existingNote, setExistingNote] = useState<InvestmentResearchNote | undefined>(undefined);
+  const [portfolios, setPortfolios] = useState<InvestmentPortfolio[]>([]);
+  const [transactions, setTransactions] = useState<InvestmentTransaction[]>([]);
+  const [txModalOpen, setTxModalOpen] = useState<{ open: boolean; type: 'BUY' | 'SELL' }>({
+    open: false,
+    type: 'BUY',
+  });
   const [copiedShare, setCopiedShare] = useState(false);
 
   // Alert & Note Form State
@@ -269,6 +294,7 @@ export default function InvestmentAssetDetail() {
     setResearch(null);
     setRestQuote(null);
     setBars([]);
+    setChartType(local?.assetClass === 'mutual_fund' ? 'line' : 'candlestick');
 
     let cancelled = false;
     marketDataService
@@ -276,6 +302,7 @@ export default function InvestmentAssetDetail() {
       .then((resolved) => {
         if (!cancelled && resolved) {
           setAsset(resolved);
+          setChartType(resolved.assetClass === 'mutual_fund' ? 'line' : 'candlestick');
         }
       })
       .finally(() => {
@@ -292,7 +319,34 @@ export default function InvestmentAssetDetail() {
   const { quote: liveQuote, tickDirection, tickSeq } = useLiveQuote(asset?.id || '', restQuote);
   const quote = liveQuote || restQuote;
 
-  // Firestore Watchlists, Recently Viewed & Research Notes
+  // Firestore Watchlists, Recently Viewed, Research Notes & Portfolio Transactions
+  useEffect(() => {
+    if (!uid) return;
+    const unsubPort = subscribeInvestmentPortfolios(uid, (items) => {
+      if (items.length === 0) {
+        const defaultPort: InvestmentPortfolio = {
+          id: 'port-core',
+          userId: uid,
+          name: 'Core Portfolio',
+          baseCurrency: 'INR',
+          benchmarkId: 'idx-nifty50',
+          cashBalance: 0,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        saveInvestmentPortfolio(uid, defaultPort);
+        setPortfolios([defaultPort]);
+      } else {
+        setPortfolios(items);
+      }
+    });
+    const unsubTx = subscribeInvestmentTransactions(uid, setTransactions);
+    return () => {
+      unsubPort();
+      unsubTx();
+    };
+  }, [uid]);
+
   useEffect(() => {
     if (!uid || !asset) return;
     recordRecentlyViewed(uid, {
@@ -350,7 +404,6 @@ export default function InvestmentAssetDetail() {
       .then((res) => {
         if (!cancelled && res) {
           setResearch(res.research);
-          // Fetch real prices for similar stocks
           const peerIds = res.research.similarStocks.map((s) => s.assetId);
           if (peerIds.length > 0) {
             marketDataService
@@ -464,6 +517,23 @@ export default function InvestmentAssetDetail() {
     };
   }, [asset?.id, range, interval]);
 
+  // User FIFO portfolio computation for Holding Information Card
+  const combinedQuotesMap = useMemo(() => {
+    const m = new Map<string, MarketQuote>(liveQuoteStore.getAllQuotesMap());
+    if (asset && quote) m.set(asset.id, quote);
+    return m;
+  }, [asset?.id, quote, streamMeta.lastMessageAt]);
+
+  const portfolioAnalytics = useMemo(
+    () => computePortfolioFifo(transactions, combinedQuotesMap),
+    [transactions, combinedQuotesMap]
+  );
+
+  const activeHolding = useMemo(
+    () => (asset ? portfolioAnalytics.holdings.find((h) => h.assetId === asset.id) || null : null),
+    [portfolioAnalytics.holdings, asset]
+  );
+
   const isWatchlisted = useMemo(
     () => (asset ? watchlists.some((w) => w.assetIds.includes(asset.id)) : false),
     [watchlists, asset]
@@ -549,38 +619,50 @@ export default function InvestmentAssetDetail() {
 
   if (loadingAsset) {
     return (
-      <div className="max-w-7xl mx-auto py-16 flex flex-col items-center justify-center gap-3 text-xs text-slate-500">
-        <RefreshCw className="w-5 h-5 animate-spin text-[var(--accent)]" />
-        Loading security identity from synchronized exchange master...
+      <div className="tv-inv-fintech min-h-full py-16 flex flex-col items-center justify-center gap-3 text-xs text-[var(--inv-text-muted)] inv-bottom-nav-clearance">
+        <InvestmentAmbientGlow />
+        <RefreshCw className="w-5 h-5 animate-spin text-[var(--accent)] relative z-10" />
+        <span className="relative z-10">Loading security details...</span>
       </div>
     );
   }
 
   if (!asset) {
     return (
-      <div className="max-w-4xl mx-auto py-8 space-y-6">
-        <InvestmentGlobalSearch />
-        <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171d2c] p-8 text-center space-y-3">
-          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Instrument not found
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            No active listing matched "{decodedId}" in the synchronized NSE/BSE &amp; global instrument catalog.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/investment')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--accent-foreground)] cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to Investment Center
-          </button>
+      <div className="tv-inv-fintech min-h-full px-3 sm:px-6 py-8 inv-bottom-nav-clearance">
+        <InvestmentAmbientGlow />
+        <div className="relative z-10 max-w-4xl mx-auto space-y-6">
+          <InvestmentAssetBackHeader onBack={() => navigate('/investment')} />
+          <div className="max-w-2xl">
+            <InvestmentGlobalSearch />
+          </div>
+          <InvestmentGlassCard className="p-8 text-center space-y-3">
+            <h1 className="text-lg font-extrabold text-[var(--inv-text)]">
+              Instrument not found
+            </h1>
+            <p className="text-xs text-[var(--inv-text-secondary)]">
+              No active listing matched "{decodedId}" in the synchronized instrument catalog.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/investment')}
+              className="inv-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Back to Investment Center
+            </button>
+          </InvestmentGlassCard>
         </div>
+        <InvestmentBottomNav
+          activeTab="explore"
+          onSelectTab={(tab) => navigate(tab === 'home' ? '/investment' : `/investment?tab=${tab}`)}
+        />
       </div>
     );
   }
 
   const currency = research?.currency || quote?.currency || asset.currency || 'INR';
-  const freshness = getFreshnessMeta(quote?.dataStatus);
+  const freshness = getFreshnessMeta(quote?.dataStatus || 'unavailable', quote?.delayMinutes);
+  const currentPriceVal = quote?.price ?? research?.performance.currentPrice.value ?? null;
   const isPositive = (quote?.changePercent ?? 0) >= 0;
   const flashClass =
     tickDirection === 'up'
@@ -605,7 +687,6 @@ export default function InvestmentAssetDetail() {
               : s.marketId === 'forex'
   );
 
-  // Financial statement active periods
   const activeStatements =
     finPeriodTab === 'quarterly'
       ? research?.financials.quarterly || []
@@ -628,7 +709,6 @@ export default function InvestmentAssetDetail() {
 
   const isEquity = asset.assetClass === 'indian_equity' || asset.assetClass === 'us_equity';
 
-  // Build Fundamental Metric cards array (all 18 required fields)
   const fundamentalRows = research
     ? [
         { label: 'Market Cap', f: formatFieldDisplay(research.fundamentals.marketCap, currency, 'currency_compact') },
@@ -652,1053 +732,1116 @@ export default function InvestmentAssetDetail() {
       ]
     : [];
 
+  const defaultPortfolio = portfolios[0] || {
+    id: 'port-core',
+    name: 'Core Portfolio',
+    baseCurrency: 'INR' as const,
+  };
+
   return (
-    <div className="tv-inv-fintech min-h-full px-2 sm:px-4 lg:px-6 py-4">
-      <div className="space-y-5 max-w-[1440px] mx-auto pb-12 min-w-0">
-        {/* Universal Search Header */}
-        <div className="py-2.5 border-b border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => navigate('/investment')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer whitespace-nowrap shrink-0"
-          >
-          <ArrowLeft className="w-4 h-4" />
-          Investment Center
-        </button>
-        <div className="flex-1 min-w-0">
-          <InvestmentGlobalSearch compact />
-        </div>
-      </div>
+    <div className="tv-inv-fintech min-h-full px-2 sm:px-4 lg:px-6 py-3 sm:py-4 inv-bottom-nav-clearance">
+      <InvestmentAmbientGlow />
+      <div className="relative z-10 space-y-5 max-w-[1440px] mx-auto min-w-0">
+        {/* Minimal Glass Back Header ONLY (clears mobile #navToggle) */}
+        <InvestmentAssetBackHeader onBack={() => navigate('/investment')} />
 
-      {/* SECTION A — Company Header & Live Price Banner */}
-      <header className="tv-premium-card rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171d2c] p-4 sm:p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-          <div className="flex items-start gap-3.5 min-w-0">
-            <AssetLogo
-              assetId={asset.id}
-              symbol={asset.symbol}
-              name={asset.name}
-              assetClass={asset.assetClass}
-              size="lg"
-            />
-            <div className="min-w-0 space-y-1">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-snug">
-                {asset.name}
-              </h1>
-              {/* Clean unboxed identity metadata with typographic separators */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-mono text-slate-500 dark:text-slate-400">
-                <span className="font-bold text-slate-800 dark:text-slate-200">{asset.symbol}</span>
-                <span aria-hidden="true">·</span>
-                <span>{asset.exchange}{asset.board ? ` (${asset.board})` : ''}</span>
-                {asset.bseCode && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>BSE {asset.bseCode}</span>
-                  </>
-                )}
-                {asset.isin && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>ISIN {asset.isin}</span>
-                  </>
-                )}
-                {(research?.about.sector || asset.sector) && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-sans text-slate-600 dark:text-slate-300">
-                      {research?.about.sector || asset.sector}
-                    </span>
-                  </>
-                )}
-                <span aria-hidden="true">·</span>
-                <span>{currency}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleToggleWatchlist}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                isWatchlisted
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                  : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-amber-500/50'
-              }`}
-            >
-              <Star className={`w-3.5 h-3.5 ${isWatchlisted ? 'fill-amber-500 text-amber-500' : ''}`} />
-              {isWatchlisted ? 'Watchlisted' : 'Watchlist'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleShareLink}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[var(--accent)] cursor-pointer whitespace-nowrap"
-            >
-              {copiedShare ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Share2 className="w-3.5 h-3.5" />}
-              {copiedShare ? 'Copied Link' : 'Share'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate('/investment', { state: { compareAssetId: asset.id } })}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[var(--accent)] cursor-pointer whitespace-nowrap"
-            >
-              <GitCompare className="w-3.5 h-3.5" />
-              Compare
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowToolsTab((t) => (t === 'alert' ? 'none' : 'alert'))}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer whitespace-nowrap ${
-                showToolsTab === 'alert'
-                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
-                  : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[var(--accent)]'
-              }`}
-            >
-              <Bell className="w-3.5 h-3.5" />
-              Alert
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowToolsTab((t) => (t === 'note' ? 'none' : 'note'))}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer whitespace-nowrap ${
-                showToolsTab === 'note'
-                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
-                  : 'border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[var(--accent)]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Note
-            </button>
-          </div>
-        </div>
-
-        {/* Live / Delayed Price Row */}
-        <div
-          key={tickSeq}
-          className={`flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4 border-t border-slate-100 dark:border-white/5 rounded-lg ${flashClass}`}
-        >
-          <div className="space-y-1">
-            <div className="flex items-baseline gap-3 flex-wrap">
-              <span
-                className={`market-price text-3xl sm:text-4xl font-extrabold font-mono tabular-nums text-slate-900 dark:text-white tracking-tight ${tickColorClass}`}
-              >
-                {formatAssetPrice(quote?.price ?? research?.performance.currentPrice.value ?? null, currency, asset.assetClass)}
-              </span>
-              {quote?.changePercent !== null && quote?.changePercent !== undefined && (
-                <span
-                  className={`text-sm sm:text-base font-mono font-bold tabular-nums ${
-                    isPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                  }`}
-                >
-                  {isPositive ? '+' : ''}
-                  {quote.change !== null ? quote.change.toFixed(2) : ''} ({isPositive ? '+' : ''}
-                  {quote.changePercent.toFixed(2)}%)
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-              <span className={`font-bold ${freshness.textColor} inline-flex items-center gap-1`}>
-                {quote?.dataStatus === 'live' && <Radio className="w-3 h-3 animate-pulse" />}
-                {freshness.label}
-              </span>
-              {currentMarketSession && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{currentMarketSession.exchange}: {currentMarketSession.statusText}</span>
-                </>
-              )}
-              <span aria-hidden="true">·</span>
-              <span>{quote?.provider || research?.provider || 'Verified Provider'}</span>
-              {(quote?.providerTimestamp || quote?.timestamp) && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Updated {formatRelativeAge(quote.providerTimestamp ?? quote.timestamp)}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          {metrics && (
-            <div className="flex items-center gap-5 text-xs font-mono tabular-nums flex-wrap">
-              <div>
-                <div className="text-[10px] text-slate-500">{range} Return</div>
-                <div className={`font-bold ${metrics.totalReturnPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                  {metrics.totalReturnPct >= 0 ? '+' : ''}{metrics.totalReturnPct.toFixed(2)}%
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] text-slate-500">Ann. Volatility</div>
-                <div className="font-bold text-slate-900 dark:text-white">
-                  {metrics.annualizedVolatilityPct.toFixed(1)}%
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] text-slate-500">Max Drawdown</div>
-                <div className="font-bold text-rose-600 dark:text-rose-400">
-                  -{metrics.maxDrawdownPct.toFixed(1)}%
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Inline Collapsible Price Alert / Research Note Drawer */}
-        {showToolsTab === 'alert' && (
-          <form onSubmit={handleCreateAlert} className="pt-4 border-t border-slate-100 dark:border-white/5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Condition</label>
-              <select
-                value={alertCond}
-                onChange={(e) => setAlertCond(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs"
-              >
-                <option value="price_above">Price Above</option>
-                <option value="price_below">Price Below</option>
-                <option value="pct_move_abs">Absolute Move (%)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Threshold ({currency})</label>
-              <input
-                type="number"
-                step="any"
-                required
-                value={alertVal}
-                onChange={(e) => setAlertVal(e.target.value)}
-                placeholder={quote?.price ? String(quote.price) : 'Enter target'}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs font-mono"
+        {/* WALLET HERO + CHART + HOLDING SPLIT */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Hero + Interactive Chart + Buy/Sell Actions */}
+          <div className="lg:col-span-8 space-y-5 min-w-0">
+            <InvestmentGlassCard accentTint className="p-5 sm:p-6 space-y-5">
+              <InvestmentAssetHeader
+                asset={asset}
+                sector={research?.about.sector || asset.sector}
+                currency={currency}
+                currentPrice={currentPriceVal}
+                quote={quote}
+                freshnessLabel={freshness.label}
+                freshnessTextColor={freshness.textColor}
+                currentMarketSession={currentMarketSession}
+                providerFallback={research?.provider}
+                tickSeq={tickSeq}
+                flashClass={flashClass}
+                tickColorClass={tickColorClass}
               />
-            </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--accent-foreground)] cursor-pointer"
-            >
-              Save Price Alert
-            </button>
-            {alertSavedMsg && <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{alertSavedMsg}</p>}
-          </form>
-        )}
 
-        {showToolsTab === 'note' && (
-          <form onSubmit={handleSaveNote} className="pt-4 border-t border-slate-100 dark:border-white/5 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Core Thesis</label>
-                <textarea
-                  rows={2}
-                  required
-                  value={thesis}
-                  onChange={(e) => setThesis(e.target.value)}
-                  placeholder="Document your investment thesis and key business drivers..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-500 mb-1">Key Risks &amp; Valuation Notes</label>
-                <textarea
-                  rows={2}
-                  value={risks}
-                  onChange={(e) => setRisks(e.target.value)}
-                  placeholder="Key risks, margin pressure, competitive threats..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs"
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <select
-                  value={conviction}
-                  onChange={(e) => setConviction(e.target.value as any)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs"
-                >
-                  <option value="High">High Conviction</option>
-                  <option value="Medium">Medium Conviction</option>
-                  <option value="Speculative">Speculative</option>
-                </select>
-                <input
-                  value={horizon}
-                  onChange={(e) => setHorizon(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-xs w-32"
-                  placeholder="3-5 Years"
-                />
-              </div>
-              <div className="flex items-center gap-3">
-                {noteSavedMsg && <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{noteSavedMsg}</span>}
+              {/* Prominent Buy & Sell Wallet CTA Row */}
+              <div className="relative z-10 grid grid-cols-2 gap-3">
                 <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] text-[var(--accent-foreground)] cursor-pointer"
+                  type="button"
+                  onClick={() => setTxModalOpen({ open: true, type: 'BUY' })}
+                  className="inv-btn-primary min-h-[48px] rounded-2xl text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {existingNote ? 'Update Research Note' : 'Save Private Note'}
+                  <ArrowDownLeft className="w-4 h-4" />
+                  Buy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTxModalOpen({ open: true, type: 'SELL' })}
+                  className="inv-btn-secondary min-h-[48px] rounded-2xl text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-4 h-4 text-[var(--inv-loss)]" />
+                  Sell
                 </button>
               </div>
-            </div>
-          </form>
-        )}
-      </header>
 
-      {/* SECTION 1 — PERFORMANCE */}
-      <ExpandableSection
-        id="performance"
-        title="1. Performance & Session Range"
-        subtitle="Session OHLC, volume, 52-week range, and exchange circuit / market depth status"
-      >
-        <div className="space-y-4">
-          {/* Day Range Position & 52W Range Bars */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-100 dark:border-white/5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                <span className="text-slate-500">
-                  Today&apos;s Low: <strong className="text-slate-900 dark:text-white">{formatAssetPrice(research?.performance.dayLow.value ?? quote?.low24h ?? null, currency, asset.assetClass)}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Today&apos;s High: <strong className="text-slate-900 dark:text-white">{formatAssetPrice(research?.performance.dayHigh.value ?? quote?.high24h ?? null, currency, asset.assetClass)}</strong>
-                </span>
+              {/* Essential Secondary Asset Tools (Relocated cleanly out of the Top Header) */}
+              <div className="relative z-10 flex flex-wrap items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleToggleWatchlist}
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    isWatchlisted
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300'
+                      : 'border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] text-[var(--inv-text-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                >
+                  <Star className={`w-3.5 h-3.5 ${isWatchlisted ? 'fill-amber-500 text-amber-500' : ''}`} />
+                  {isWatchlisted ? 'Saved' : 'Watchlist'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowToolsTab((t) => (t === 'alert' ? 'none' : 'alert'))}
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    showToolsTab === 'alert'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                      : 'border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] text-[var(--inv-text-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  Price Alert
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowToolsTab((t) => (t === 'note' ? 'none' : 'note'))}
+                  className={`inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                    showToolsTab === 'note'
+                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                      : 'border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] text-[var(--inv-text-secondary)] hover:border-[var(--accent-border)]'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Thesis Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/investment', { state: { compareAssetId: asset.id } })}
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] text-[var(--inv-text-secondary)] hover:border-[var(--accent-border)] cursor-pointer transition-colors"
+                >
+                  <GitCompare className="w-3.5 h-3.5" />
+                  Compare
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareLink}
+                  className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] text-[var(--inv-text-secondary)] hover:border-[var(--accent-border)] cursor-pointer transition-colors"
+                >
+                  {copiedShare ? <Check className="w-3.5 h-3.5 text-[var(--inv-gain)]" /> : <Share2 className="w-3.5 h-3.5" />}
+                  {copiedShare ? 'Copied Link' : 'Share'}
+                </button>
               </div>
-              {research?.performance.dayRangePositionPct !== null && research?.performance.dayRangePositionPct !== undefined ? (
-                <div className="space-y-1">
-                  <div className="h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden relative">
-                    <div
-                      className="h-full bg-[var(--accent)] rounded-full"
-                      style={{ width: `${research.performance.dayRangePositionPct}%` }}
+
+              {/* Inline Alert / Thesis Quick Forms */}
+              {showToolsTab === 'alert' && (
+                <form
+                  onSubmit={handleCreateAlert}
+                  className="relative z-10 rounded-2xl border border-[var(--inv-border)] bg-[var(--inv-elevated)]/80 backdrop-blur-md p-4 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
+                >
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--inv-text-muted)] mb-1">Condition</label>
+                    <select
+                      value={alertCond}
+                      onChange={(e) => setAlertCond(e.target.value as any)}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--inv-border)] text-xs"
+                    >
+                      <option value="price_above">Price Above</option>
+                      <option value="price_below">Price Below</option>
+                      <option value="pct_move_abs">Absolute Move (%)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-[var(--inv-text-muted)] mb-1">Threshold ({currency})</label>
+                    <input
+                      type="number"
+                      step="any"
+                      required
+                      value={alertVal}
+                      onChange={(e) => setAlertVal(e.target.value)}
+                      placeholder={quote?.price ? String(quote.price) : 'Enter target'}
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--inv-border)] text-xs font-mono"
                     />
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 text-right">
-                    Day Range Position: {research.performance.dayRangePositionPct}%
+                  <button
+                    type="submit"
+                    className="inv-btn-primary px-4 min-h-[38px] rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    Save Price Alert
+                  </button>
+                  {alertSavedMsg && <p className="text-xs text-[var(--inv-gain)] font-semibold">{alertSavedMsg}</p>}
+                </form>
+              )}
+
+              {showToolsTab === 'note' && (
+                <form
+                  onSubmit={handleSaveNote}
+                  className="relative z-10 rounded-2xl border border-[var(--inv-border)] bg-[var(--inv-elevated)]/80 backdrop-blur-md p-4 space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[var(--inv-text-muted)] mb-1">Core Thesis</label>
+                      <textarea
+                        rows={2}
+                        required
+                        value={thesis}
+                        onChange={(e) => setThesis(e.target.value)}
+                        placeholder="Document your investment thesis and key business drivers..."
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--inv-border)] text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[var(--inv-text-muted)] mb-1">Key Risks &amp; Valuation Notes</label>
+                      <textarea
+                        rows={2}
+                        value={risks}
+                        onChange={(e) => setRisks(e.target.value)}
+                        placeholder="Key risks, margin pressure, competitive threats..."
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--inv-border)] text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={conviction}
+                        onChange={(e) => setConviction(e.target.value as any)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--inv-border)] text-xs"
+                      >
+                        <option value="High">High Conviction</option>
+                        <option value="Medium">Medium Conviction</option>
+                        <option value="Speculative">Speculative</option>
+                      </select>
+                      <input
+                        value={horizon}
+                        onChange={(e) => setHorizon(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--inv-border)] text-xs w-32"
+                        placeholder="3-5 Years"
+                      />
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {noteSavedMsg && <span className="text-xs text-[var(--inv-gain)] font-semibold">{noteSavedMsg}</span>}
+                      <button
+                        type="submit"
+                        className="inv-btn-primary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                      >
+                        {existingNote ? 'Update Research Note' : 'Save Private Note'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {/* Interactive Chart inside Premium Glass Chart Container */}
+              <div className="relative z-10 space-y-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Chart Type Switcher (Candlestick / Area / Line) */}
+                  <div className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                    {(
+                      [
+                        ['candlestick', 'Candles'],
+                        ['area', 'Area'],
+                        ['line', 'Line'],
+                      ] as const
+                    ).map(([ct, label]) => (
+                      <button
+                        key={ct}
+                        type="button"
+                        onClick={() => setChartType(ct)}
+                        className={`px-2.5 min-h-[30px] rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                          chartType === ct
+                            ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                            : 'text-[var(--inv-text-secondary)] hover:text-[var(--inv-text)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Interval Switcher */}
+                  <div className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                    {INTERVALS_BY_TF[range].map((iv) => (
+                      <button
+                        key={iv.id}
+                        type="button"
+                        onClick={() => setInterval(iv.id)}
+                        className={`px-2 min-h-[30px] rounded-lg text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
+                          interval === iv.id
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]'
+                            : 'text-[var(--inv-text-muted)] hover:text-[var(--inv-text)]'
+                        }`}
+                      >
+                        {iv.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <InvestmentGlassChartContainer>
+                  {loadingChart ? (
+                    <div className="w-full h-[320px] rounded-xl flex items-center justify-center gap-2 text-xs text-[var(--inv-text-muted)]">
+                      <RefreshCw className="w-4 h-4 animate-spin text-[var(--accent)]" />
+                      Loading historical price bars ({range} · {interval})...
+                    </div>
+                  ) : (
+                    <InvestmentChart
+                      bars={bars}
+                      currency={currency}
+                      chartType={chartType}
+                      height={330}
+                      showVolume={asset.assetClass !== 'mutual_fund'}
+                      liveQuote={quote}
+                      interactiveToolbar
+                      onTechnicalSummaryChange={setTechSummary}
+                    />
+                  )}
+                </InvestmentGlassChartContainer>
+
+                {/* Timeframes Row */}
+                <div className="flex items-center justify-between gap-1 p-1 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)] overflow-x-auto no-scrollbar">
+                  {TIMEFRAMES.map((tf) => (
+                    <button
+                      key={tf}
+                      type="button"
+                      onClick={() => setRange(tf)}
+                      className={`flex-1 min-w-[38px] min-h-[34px] rounded-xl text-[11px] font-mono font-bold cursor-pointer transition-colors ${
+                        range === tf
+                          ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                          : 'text-[var(--inv-text-secondary)] hover:text-[var(--inv-text)]'
+                      }`}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+
+                {metrics && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs font-mono tabular-nums text-[var(--inv-text-secondary)]">
+                    <span>
+                      {range} Return:{' '}
+                      <strong className={metrics.totalReturnPct >= 0 ? 'text-[var(--inv-gain)]' : 'text-[var(--inv-loss)]'}>
+                        {metrics.totalReturnPct >= 0 ? '+' : ''}
+                        {metrics.totalReturnPct.toFixed(2)}%
+                      </strong>
+                    </span>
+                    <span>
+                      Volatility: <strong className="text-[var(--inv-text)]">{metrics.annualizedVolatilityPct.toFixed(1)}%</strong>
+                    </span>
+                    <span>
+                      Max Drawdown: <strong className="text-[var(--inv-loss)]">-{metrics.maxDrawdownPct.toFixed(1)}%</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            </InvestmentGlassCard>
+          </div>
+
+          {/* Right Column: Holding Information + 2x2 Key Performance Stats */}
+          <div className="lg:col-span-4 space-y-5 min-w-0">
+            {/* Holding Information Glass Card */}
+            <InvestmentGlassCard className="p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-[var(--accent)]" />
+                  <h2 className="text-sm font-extrabold text-[var(--inv-text)] tracking-tight">
+                    Your Holding
+                  </h2>
+                </div>
+                {activeHolding && (
+                  <span className="text-[11px] font-mono font-bold text-[var(--accent)]">
+                    {activeHolding.weightPct.toFixed(2)}% of Portfolio
+                  </span>
+                )}
+              </div>
+
+              {activeHolding ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <InvestmentGlassInfoCard
+                      label="Quantity"
+                      value={activeHolding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+                    />
+                    <InvestmentGlassInfoCard
+                      label="Current Value"
+                      value={formatCurrencyWhole(activeHolding.currentValue, defaultPortfolio.baseCurrency)}
+                    />
+                  </div>
+
+                  <div className="investment-glass-info divide-y divide-[var(--inv-border-subtle)] text-xs font-mono">
+                    <div className="px-3.5 py-2.5 flex items-center justify-between">
+                      <span className="font-sans text-[var(--inv-text-secondary)]">Avg Entry / Break-Even</span>
+                      <span className="font-bold text-[var(--inv-text)]">
+                        {formatAssetPrice(activeHolding.avgCost, currency, asset.assetClass)}
+                      </span>
+                    </div>
+                    <div className="px-3.5 py-2.5 flex items-center justify-between">
+                      <span className="font-sans text-[var(--inv-text-secondary)]">Book / Invested Value</span>
+                      <span className="font-bold text-[var(--inv-text)]">
+                        {formatCurrencyWhole(activeHolding.investedCost, defaultPortfolio.baseCurrency)}
+                      </span>
+                    </div>
+                    <div className="px-3.5 py-2.5 flex items-center justify-between">
+                      <span className="font-sans text-[var(--inv-text-secondary)]">Unrealized P&amp;L</span>
+                      <span
+                        className={`font-bold ${
+                          activeHolding.unrealizedPnl >= 0 ? 'text-[var(--inv-gain)]' : 'text-[var(--inv-loss)]'
+                        }`}
+                      >
+                        {activeHolding.unrealizedPnl >= 0 ? '+' : ''}
+                        {formatCurrencyWhole(activeHolding.unrealizedPnl, defaultPortfolio.baseCurrency)} ({activeHolding.unrealizedPnl >= 0 ? '+' : ''}
+                        {activeHolding.unrealizedPnlPct.toFixed(2)}%)
+                      </span>
+                    </div>
+                    <div className="px-3.5 py-2.5 flex items-center justify-between">
+                      <span className="font-sans text-[var(--inv-text-secondary)]">Portfolio Share</span>
+                      <span className="font-bold text-[var(--inv-text)]">
+                        {activeHolding.weightPct.toFixed(2)}%
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (
-                <div className="text-[11px] text-slate-500">
-                  Day range position available when session high exceeds session low.
+                <div className="rounded-2xl border border-dashed border-[var(--inv-border)] bg-[var(--inv-elevated)]/55 p-4 text-center space-y-2.5">
+                  <div className="text-xs font-bold text-[var(--inv-text)]">
+                    Not in your portfolio yet
+                  </div>
+                  <p className="text-[11px] text-[var(--inv-text-secondary)]">
+                    Record a Buy entry to track average cost, allocation weight, and live P&amp;L here.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTxModalOpen({ open: true, type: 'BUY' })}
+                    className="inv-btn-primary px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
+                  >
+                    + Add {asset.symbol} to Portfolio
+                  </button>
                 </div>
               )}
-            </div>
+            </InvestmentGlassCard>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-100 dark:border-white/5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono tabular-nums">
-                <span className="text-slate-500">
-                  52W Low: <strong className="text-slate-900 dark:text-white">{formatAssetPrice(research?.performance.fiftyTwoWeekLow.value ?? quote?.fiftyTwoWeekLow ?? null, currency, asset.assetClass)}</strong>
-                </span>
-                <span className="text-slate-500">
-                  52W High: <strong className="text-slate-900 dark:text-white">{formatAssetPrice(research?.performance.fiftyTwoWeekHigh.value ?? quote?.fiftyTwoWeekHigh ?? null, currency, asset.assetClass)}</strong>
-                </span>
+            {/* 2x2 Key Market Stats Glass Card */}
+            <InvestmentGlassCard className="p-5 space-y-3.5">
+              <h2 className="text-sm font-extrabold text-[var(--inv-text)] tracking-tight">
+                Key Statistics
+              </h2>
+              <div className="grid grid-cols-2 gap-2.5">
+                {[
+                  {
+                    label: '24H / Day High',
+                    val: formatAssetPrice(research?.performance.dayHigh.value ?? quote?.high24h ?? null, currency, asset.assetClass),
+                  },
+                  {
+                    label: '24H / Day Low',
+                    val: formatAssetPrice(research?.performance.dayLow.value ?? quote?.low24h ?? null, currency, asset.assetClass),
+                  },
+                  {
+                    label: 'Volume',
+                    val: formatCompactNumber(quote?.volume ?? research?.performance.volume.value ?? null),
+                  },
+                  {
+                    label: 'Market Cap',
+                    val: research?.fundamentals.marketCap.status === 'available' &&
+                      research.fundamentals.marketCap.value != null
+                      ? formatCroreOrCompact(research.fundamentals.marketCap.value, currency)
+                      : quote?.marketCap
+                        ? formatCroreOrCompact(quote.marketCap, currency)
+                        : 'Not Disclosed',
+                  },
+                  {
+                    label: 'Open Price',
+                    val: formatAssetPrice(research?.performance.open.value ?? null, currency, asset.assetClass),
+                  },
+                  {
+                    label: 'Prev Close',
+                    val: formatAssetPrice(research?.performance.previousClose.value ?? quote?.previousClose ?? null, currency, asset.assetClass),
+                  },
+                ].map((stat) => (
+                  <InvestmentGlassInfoCard key={stat.label} label={stat.label} value={stat.val} />
+                ))}
               </div>
-              {(() => {
-                const lo = research?.performance.fiftyTwoWeekLow.value ?? quote?.fiftyTwoWeekLow ?? null;
-                const hi = research?.performance.fiftyTwoWeekHigh.value ?? quote?.fiftyTwoWeekHigh ?? null;
-                const cur = quote?.price ?? research?.performance.currentPrice.value ?? null;
-                if (lo !== null && hi !== null && cur !== null && hi > lo) {
-                  const pct = Math.max(0, Math.min(100, ((cur - lo) / (hi - lo)) * 100));
-                  return (
-                    <div className="space-y-1">
-                      <div className="h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                        <div className="h-full bg-[var(--accent)] rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-500 text-right">
-                        52-Week Position: {pct.toFixed(1)}%
-                      </div>
-                    </div>
-                  );
-                }
-                return <div className="text-[11px] text-slate-500">52-week span not disclosed by current feed.</div>;
-              })()}
-            </div>
-          </div>
-
-          {/* Performance Metric Tiles */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            {[
-              { label: 'Open Price', val: formatAssetPrice(research?.performance.open.value ?? null, currency, asset.assetClass) },
-              { label: 'Previous Close', val: formatAssetPrice(research?.performance.previousClose.value ?? quote?.previousClose ?? null, currency, asset.assetClass) },
-              { label: 'Latest Traded Price', val: formatAssetPrice(quote?.price ?? research?.performance.currentPrice.value ?? null, currency, asset.assetClass) },
-              { label: 'Volume', val: formatCompactNumber(quote?.volume ?? research?.performance.volume.value ?? null) },
-              { label: 'Lower Circuit', val: 'Not Covered by Provider', muted: true, tip: research?.performance.lowerCircuit.explanation },
-              { label: 'Upper Circuit', val: 'Not Covered by Provider', muted: true, tip: research?.performance.upperCircuit.explanation },
-            ].map((item) => (
-              <div
-                key={item.label}
-                title={item.tip}
-                className="p-3 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-[#131824]/70"
-              >
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">{item.label}</div>
-                <div
-                  className={`mt-1 text-xs sm:text-sm font-mono font-bold tabular-nums ${
-                    item.muted ? 'text-slate-400 dark:text-slate-500 font-sans font-medium text-[11px]' : 'text-slate-900 dark:text-white'
-                  }`}
-                >
-                  {item.val}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>
-              Market Depth &amp; Exchange Circuit Limits: {research?.performance.marketDepthSummary.explanation || 'Requires authenticated Upstox live broker feed.'}
-            </span>
+            </InvestmentGlassCard>
           </div>
         </div>
-      </ExpandableSection>
 
-      {/* SECTION 2 — PROFESSIONAL CANDLESTICK CHART */}
-      <ExpandableSection
-        id="chart"
-        title="2. Interactive Candlestick Chart"
-        subtitle={`${historySource || 'Verified market OHLC feed'} · Genuine historical candles${quote?.dataStatus === 'live' ? ' with live active-candle updates' : ' (stable when market closed)'}`}
-        rightSlot={
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Supported Interval Selector */}
-            <div className="flex items-center gap-0.5 p-1 rounded-lg bg-slate-100 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-              {INTERVALS_BY_TF[range].map((iv) => (
-                <button
-                  key={iv.id}
-                  type="button"
-                  onClick={() => setInterval(iv.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
-                    interval === iv.id
-                      ? 'bg-white dark:bg-[#1f293d] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {iv.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Timeframe Selector (1D - MAX) */}
-            <div className="flex flex-wrap items-center gap-0.5 p-1 rounded-lg bg-slate-100 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-              {TIMEFRAMES.map((tf) => (
-                <button
-                  key={tf}
-                  type="button"
-                  onClick={() => setRange(tf)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono font-bold cursor-pointer transition-colors ${
-                    range === tf
-                      ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  {tf}
-                </button>
-              ))}
-            </div>
-          </div>
-        }
-      >
-        {loadingChart ? (
-          <div className="w-full h-[360px] rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#131824]/60 flex items-center justify-center gap-2 text-xs text-slate-500">
-            <RefreshCw className="w-4 h-4 animate-spin text-[var(--accent)]" />
-            Loading genuine OHLC candles ({range} · {interval})...
-          </div>
-        ) : (
-          <InvestmentChart
-            bars={bars}
-            currency={currency}
-            chartType={asset.assetClass === 'mutual_fund' ? 'line' : 'candlestick'}
-            height={360}
-            showVolume={asset.assetClass !== 'mutual_fund'}
-            liveQuote={quote}
-            interactiveToolbar
-            onTechnicalSummaryChange={setTechSummary}
-          />
-        )}
-      </ExpandableSection>
-
-      {/* SECTION 3 — FUNDAMENTALS (All 18 Mapped Metrics) */}
-      {isEquity && (
+        {/* FULL COLLAPSIBLE RESEARCH SECTIONS BELOW (All 11 Preserved Intact) */}
         <ExpandableSection
-          id="fundamentals"
-          title="3. Fundamental Metrics"
-          subtitle="Verified provider-mapped valuation, profitability & balance-sheet ratios with reporting period and source transparency"
+          id="performance"
+          title="1. Performance & Session Range"
+          subtitle="Session OHLC, 52-week span, and exchange circuit / market depth disclosure"
         >
-          {loadingResearch ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-              <RefreshCw className="w-4 h-4 animate-spin text-[var(--accent)]" />
-              Loading verified company fundamentals...
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {fundamentalRows.map((row) => (
-                <div
-                  key={row.label}
-                  title={row.f.sublabel}
-                  className="p-3 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-[#131824]/70 flex flex-col justify-between gap-1"
-                >
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    {row.label}
-                  </div>
-                  <div
-                    className={`text-sm font-mono font-bold tabular-nums ${
-                      row.f.available
-                        ? 'text-slate-900 dark:text-white'
-                        : 'text-slate-400 dark:text-slate-500 font-sans font-medium text-[11px]'
-                    }`}
-                  >
-                    {row.f.text}
-                  </div>
-                  <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
-                    {row.f.sublabel}
-                  </div>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-3.5 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)] space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                  <span className="text-[var(--inv-text-muted)]">
+                    Today&apos;s Low: <strong className="text-[var(--inv-text)]">{formatAssetPrice(research?.performance.dayLow.value ?? quote?.low24h ?? null, currency, asset.assetClass)}</strong>
+                  </span>
+                  <span className="text-[var(--inv-text-muted)]">
+                    Today&apos;s High: <strong className="text-[var(--inv-text)]">{formatAssetPrice(research?.performance.dayHigh.value ?? quote?.high24h ?? null, currency, asset.assetClass)}</strong>
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </ExpandableSection>
-      )}
+                {research?.performance.dayRangePositionPct !== null && research?.performance.dayRangePositionPct !== undefined ? (
+                  <div className="space-y-1">
+                    <div className="h-2 rounded-full bg-[var(--inv-border)] overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--accent)] rounded-full"
+                        style={{ width: `${research.performance.dayRangePositionPct}%` }}
+                      />
+                    </div>
+                    <div className="text-[11px] font-mono text-[var(--inv-text-muted)] text-right">
+                      Day Range Position: {research.performance.dayRangePositionPct}%
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-[var(--inv-text-muted)]">
+                    Day range position available when session high exceeds session low.
+                  </div>
+                )}
+              </div>
 
-      {/* SECTION 4 — FINANCIAL PERFORMANCE (Quarterly & Yearly + Visual Bars) */}
-      {isEquity && (
-        <ExpandableSection
-          id="financials"
-          title="4. Financial Performance"
-          subtitle={research?.financials.basisNote || 'Reported financial performance by filing period'}
-          rightSlot={
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-0.5 p-1 rounded-lg bg-slate-100 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
+              <div className="p-3.5 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)] space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                  <span className="text-[var(--inv-text-muted)]">
+                    52W Low: <strong className="text-[var(--inv-text)]">{formatAssetPrice(research?.performance.fiftyTwoWeekLow.value ?? quote?.fiftyTwoWeekLow ?? null, currency, asset.assetClass)}</strong>
+                  </span>
+                  <span className="text-[var(--inv-text-muted)]">
+                    52W High: <strong className="text-[var(--inv-text)]">{formatAssetPrice(research?.performance.fiftyTwoWeekHigh.value ?? quote?.fiftyTwoWeekHigh ?? null, currency, asset.assetClass)}</strong>
+                  </span>
+                </div>
+                {(() => {
+                  const lo = research?.performance.fiftyTwoWeekLow.value ?? quote?.fiftyTwoWeekLow ?? null;
+                  const hi = research?.performance.fiftyTwoWeekHigh.value ?? quote?.fiftyTwoWeekHigh ?? null;
+                  const cur = currentPriceVal;
+                  if (lo !== null && hi !== null && cur !== null && hi > lo) {
+                    const pct = Math.max(0, Math.min(100, ((cur - lo) / (hi - lo)) * 100));
+                    return (
+                      <div className="space-y-1">
+                        <div className="h-2 rounded-full bg-[var(--inv-border)] overflow-hidden">
+                          <div className="h-full bg-[var(--accent)] rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="text-[11px] font-mono text-[var(--inv-text-muted)] text-right">
+                          52-Week Position: {pct.toFixed(1)}%
+                        </div>
+                      </div>
+                    );
+                  }
+                  return <div className="text-[11px] text-[var(--inv-text-muted)]">52-week span not disclosed by current feed.</div>;
+                })()}
+              </div>
+            </div>
+
+            <div className="text-[11px] text-[var(--inv-text-muted)] flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                Market Depth &amp; Exchange Circuit Limits: {research?.performance.marketDepthSummary.explanation || 'Requires authenticated live broker depth feed.'}
+              </span>
+            </div>
+          </div>
+        </ExpandableSection>
+
+        {isEquity && (
+          <ExpandableSection
+            id="fundamentals"
+            title="2. Fundamental Metrics"
+            subtitle="Verified provider-mapped valuation, profitability & balance-sheet ratios"
+          >
+            {loadingResearch ? (
+              <div className="py-8 flex items-center justify-center gap-2 text-xs text-[var(--inv-text-muted)]">
+                <RefreshCw className="w-4 h-4 animate-spin text-[var(--accent)]" />
+                Loading verified company fundamentals...
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {fundamentalRows.map((row) => (
+                  <div
+                    key={row.label}
+                    title={row.f.sublabel}
+                    className="p-3 rounded-2xl border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] flex flex-col justify-between gap-1"
+                  >
+                    <div className="text-[11px] font-medium text-[var(--inv-text-muted)]">
+                      {row.label}
+                    </div>
+                    <div
+                      className={`text-sm font-mono font-bold tabular-nums ${
+                        row.f.available
+                          ? 'text-[var(--inv-text)]'
+                          : 'text-[var(--inv-text-muted)] font-sans font-medium text-[11px]'
+                      }`}
+                    >
+                      {row.f.text}
+                    </div>
+                    <div className="text-[10px] text-[var(--inv-text-muted)] truncate">
+                      {row.f.sublabel}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </ExpandableSection>
+        )}
+
+        {isEquity && (
+          <ExpandableSection
+            id="financials"
+            title="3. Financial Performance"
+            subtitle={research?.financials.basisNote || 'Reported financial performance by filing period'}
+            rightSlot={
+              <div className="flex items-center gap-0.5 p-1 rounded-xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
                 {(['quarterly', 'yearly'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setFinPeriodTab(tab)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold capitalize cursor-pointer transition-colors ${
+                    className={`px-3 py-1 rounded-lg text-xs font-bold capitalize cursor-pointer transition-colors ${
                       finPeriodTab === tab
                         ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                        : 'text-slate-600 dark:text-slate-400'
+                        : 'text-[var(--inv-text-secondary)]'
                     }`}
                   >
                     {tab}
                   </button>
                 ))}
               </div>
-            </div>
-          }
-        >
-          {activeStatements.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-white/10 rounded-xl">
-              {loadingResearch
-                ? 'Loading reported financial statements...'
-                : 'Not Covered by Provider — quarterly/annual income filings were not returned for this security.'}
-            </div>
-          ) : (
-            <div className="space-y-5">
-              {/* Metric Switcher for Real Bar Visualization */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-                  {(
-                    [
-                      ['revenue', 'Revenue Trend'],
-                      ['netProfit', 'Net Profit Trend'],
-                      ['eps', 'EPS Trend'],
-                      ['margin', 'Operating Margin %'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setFinMetricChart(id)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
-                        finMetricChart === id
-                          ? 'bg-white dark:bg-[#1f293d] text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
+            }
+          >
+            {activeStatements.length === 0 ? (
+              <div className="p-6 text-center text-xs text-[var(--inv-text-muted)] border border-dashed border-[var(--inv-border)] rounded-2xl">
+                {loadingResearch
+                  ? 'Loading reported financial statements...'
+                  : 'Not Covered by Provider — quarterly/annual income filings were not returned for this security.'}
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                    {(
+                      [
+                        ['revenue', 'Revenue Trend'],
+                        ['netProfit', 'Net Profit Trend'],
+                        ['eps', 'EPS Trend'],
+                        ['margin', 'Operating Margin %'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setFinMetricChart(id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                          finMetricChart === id
+                            ? 'bg-[var(--inv-panel)] text-[var(--inv-text)] shadow-2xs'
+                            : 'text-[var(--inv-text-muted)] hover:text-[var(--inv-text)]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-mono text-[var(--inv-text-muted)]">
+                    {research?.financials.currency} · {research?.financials.source}
+                  </span>
                 </div>
-                <span className="text-[11px] font-mono text-slate-500">
-                  Currency: {research?.financials.currency} · Consolidated Reported · Source: {research?.financials.source}
-                </span>
-              </div>
 
-              {/* Clean Genuine Period Bar Chart (zero artificial bars) */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 items-end pt-2">
-                {activeStatements.map((period) => {
-                  const val =
-                    finMetricChart === 'revenue'
-                      ? period.revenue
-                      : finMetricChart === 'netProfit'
-                        ? period.netProfit
-                        : finMetricChart === 'eps'
-                          ? period.eps
-                          : period.operatingMarginPct;
-                  const pctHeight = val !== null ? Math.max(8, Math.round((Math.abs(val) / maxChartAbsVal) * 100)) : 0;
-                  const isNeg = (val ?? 0) < 0;
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 items-end pt-2">
+                  {activeStatements.map((period) => {
+                    const val =
+                      finMetricChart === 'revenue'
+                        ? period.revenue
+                        : finMetricChart === 'netProfit'
+                          ? period.netProfit
+                          : finMetricChart === 'eps'
+                            ? period.eps
+                            : period.operatingMarginPct;
+                    const pctHeight = val !== null ? Math.max(8, Math.round((Math.abs(val) / maxChartAbsVal) * 100)) : 0;
+                    const isNeg = (val ?? 0) < 0;
 
-                  return (
-                    <div
-                      key={period.asOfDate}
-                      className="p-3 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-[#131824]/70 flex flex-col justify-between gap-2"
-                    >
-                      <div className="text-xs font-mono font-bold tabular-nums text-slate-900 dark:text-white">
-                        {val === null
-                          ? 'Not Disclosed'
-                          : finMetricChart === 'margin'
-                            ? `${val.toFixed(1)}%`
-                            : finMetricChart === 'eps'
-                              ? `${currency === 'INR' ? '₹' : '$'}${val.toFixed(2)}`
-                              : formatCroreOrCompact(val, currency)}
+                    return (
+                      <div
+                        key={period.asOfDate}
+                        className="p-3 rounded-2xl border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)] flex flex-col justify-between gap-2"
+                      >
+                        <div className="text-xs font-mono font-bold tabular-nums text-[var(--inv-text)]">
+                          {val === null
+                            ? 'Not Disclosed'
+                            : finMetricChart === 'margin'
+                              ? `${val.toFixed(1)}%`
+                              : finMetricChart === 'eps'
+                                ? `${currency === 'INR' ? '₹' : '$'}${val.toFixed(2)}`
+                                : formatCroreOrCompact(val, currency)}
+                        </div>
+                        <div className="h-24 flex items-end">
+                          <div
+                            className={`w-full rounded-t-md transition-all ${
+                              isNeg ? 'bg-rose-500/85' : 'bg-emerald-500/85'
+                            }`}
+                            style={{ height: `${pctHeight}%` }}
+                          />
+                        </div>
+                        <div className="text-[11px] font-mono text-[var(--inv-text-muted)]">
+                          {period.periodLabel}
+                        </div>
                       </div>
-                      <div className="h-24 flex items-end">
-                        <div
-                          className={`w-full rounded-t-md transition-all ${
-                            isNeg ? 'bg-rose-500/85 dark:bg-rose-400/85' : 'bg-emerald-500/85 dark:bg-emerald-400/85'
-                          }`}
-                          style={{ height: `${pctHeight}%` }}
-                        />
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        {period.periodLabel}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
 
-              {/* Complete Financial Statement Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs font-mono tabular-nums">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400">
-                      <th className="py-2 pr-4 text-left align-middle font-sans font-semibold">Metric</th>
-                      {activeStatements.map((p) => (
-                        <th key={p.asOfDate} className="py-2 px-3 text-center align-middle whitespace-nowrap">
-                          {p.periodLabel}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {[
-                      { label: 'Revenue', fn: (p: any) => formatCroreOrCompact(p.revenue, currency) },
-                      { label: 'Operating Expenses', fn: (p: any) => formatCroreOrCompact(p.operatingExpenses, currency) },
-                      { label: 'Operating Profit (EBIT)', fn: (p: any) => formatCroreOrCompact(p.operatingProfit, currency) },
-                      { label: 'EBITDA', fn: (p: any) => formatCroreOrCompact(p.ebitda, currency) },
-                      { label: 'Net Profit', fn: (p: any) => formatCroreOrCompact(p.netProfit, currency) },
-                      { label: 'Diluted EPS', fn: (p: any) => (p.eps !== null ? `${currency === 'INR' ? '₹' : '$'}${p.eps.toFixed(2)}` : 'Not Disclosed') },
-                      { label: 'Operating Margin', fn: (p: any) => (p.operatingMarginPct !== null ? `${p.operatingMarginPct.toFixed(2)}%` : 'Not Disclosed') },
-                      { label: 'Net Profit Margin', fn: (p: any) => (p.netProfitMarginPct !== null ? `${p.netProfitMarginPct.toFixed(2)}%` : 'Not Disclosed') },
-                    ].map((row) => (
-                      <tr key={row.label} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
-                        <td className="py-2.5 pr-4 text-left align-middle font-sans font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                          {row.label}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs font-mono tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[var(--inv-border)] text-[var(--inv-text-muted)]">
+                        <th className="py-2 pr-4 text-left align-middle font-sans font-semibold">Metric</th>
                         {activeStatements.map((p) => (
-                          <td key={p.asOfDate} className="py-2.5 px-3 text-center align-middle text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                            {row.fn(p)}
-                          </td>
+                          <th key={p.asOfDate} className="py-2 px-3 text-center align-middle whitespace-nowrap">
+                            {p.periodLabel}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--inv-border-subtle)]">
+                      {[
+                        { label: 'Revenue', fn: (p: any) => formatCroreOrCompact(p.revenue, currency) },
+                        { label: 'Operating Expenses', fn: (p: any) => formatCroreOrCompact(p.operatingExpenses, currency) },
+                        { label: 'Operating Profit (EBIT)', fn: (p: any) => formatCroreOrCompact(p.operatingProfit, currency) },
+                        { label: 'EBITDA', fn: (p: any) => formatCroreOrCompact(p.ebitda, currency) },
+                        { label: 'Net Profit', fn: (p: any) => formatCroreOrCompact(p.netProfit, currency) },
+                        { label: 'Diluted EPS', fn: (p: any) => (p.eps !== null ? `${currency === 'INR' ? '₹' : '$'}${p.eps.toFixed(2)}` : 'Not Disclosed') },
+                        { label: 'Operating Margin', fn: (p: any) => (p.operatingMarginPct !== null ? `${p.operatingMarginPct.toFixed(2)}%` : 'Not Disclosed') },
+                        { label: 'Net Profit Margin', fn: (p: any) => (p.netProfitMarginPct !== null ? `${p.netProfitMarginPct.toFixed(2)}%` : 'Not Disclosed') },
+                      ].map((row) => (
+                        <tr key={row.label}>
+                          <td className="py-2.5 pr-4 text-left align-middle font-sans font-semibold text-[var(--inv-text)] whitespace-nowrap">
+                            {row.label}
+                          </td>
+                          {activeStatements.map((p) => (
+                            <td key={p.asOfDate} className="py-2.5 px-3 text-center align-middle text-[var(--inv-text-secondary)] whitespace-nowrap">
+                              {row.fn(p)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
+            )}
+          </ExpandableSection>
+        )}
+
+        {isEquity && research && (
+          <ExpandableSection
+            id="growth"
+            title="4. Growth Analysis (YoY & Multi-Year CAGR)"
+            subtitle="Calculated strictly from comparable positive filings"
+            defaultOpen={false}
+          >
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              {[
+                { label: 'Revenue Growth (YoY)', field: research.growth.revenueGrowthYoY },
+                { label: 'Net Profit Growth (YoY)', field: research.growth.netProfitGrowthYoY },
+                { label: 'EPS Growth (YoY)', field: research.growth.epsGrowthYoY },
+                { label: 'Revenue 1Y Growth', field: research.growth.revenue1YGrowth },
+                { label: 'Revenue 3Y CAGR', field: research.growth.revenue3YCagr },
+                { label: 'Revenue 5Y CAGR', field: research.growth.revenue5YCagr },
+                { label: 'Profit 1Y Growth', field: research.growth.profit1YGrowth },
+                { label: 'Profit 3Y CAGR', field: research.growth.profit3YCagr },
+                { label: 'Profit 5Y CAGR', field: research.growth.profit5YCagr },
+              ].map(({ label, field }) => {
+                const formatted = formatFieldDisplay(field, currency, 'percent');
+                const isPos = (field.value ?? 0) >= 0;
+                return (
+                  <div
+                    key={label}
+                    title={formatted.sublabel}
+                    className="p-3 rounded-2xl border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)]"
+                  >
+                    <div className="text-[11px] text-[var(--inv-text-muted)]">{label}</div>
+                    <div
+                      className={`mt-1 text-sm font-mono font-bold tabular-nums ${
+                        formatted.available
+                          ? isPos
+                            ? 'text-[var(--inv-gain)]'
+                            : 'text-[var(--inv-loss)]'
+                          : 'text-[var(--inv-text-muted)] font-sans font-medium text-[11px]'
+                      }`}
+                    >
+                      {formatted.available && isPos ? '+' : ''}
+                      {formatted.text}
+                    </div>
+                    <div className="text-[10px] text-[var(--inv-text-muted)] truncate mt-0.5">{formatted.sublabel}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </ExpandableSection>
+        )}
+
+        <ExpandableSection
+          id="technical-analysis"
+          title="5. Technical Analysis Summary"
+          subtitle="Calculated directly from loaded historical OHLCV candles"
+        >
+          {!techSummary ? (
+            <div className="text-xs text-[var(--inv-text-muted)]">
+              Insufficient historical candles in current timeframe to calculate trend &amp; momentum indicators. Switch to 1Y or 5Y for full SMA 50/200 coverage.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  { label: 'Short-Term Trend (EMA 9/20)', val: techSummary.shortTrend },
+                  { label: 'Medium-Term Trend (SMA 50)', val: techSummary.mediumTrend },
+                  { label: 'Long-Term Trend (SMA 200)', val: techSummary.longTrend },
+                  {
+                    label: 'RSI (14)',
+                    val:
+                      techSummary.rsi14 !== null
+                        ? `RSI 14 = ${techSummary.rsi14.toFixed(1)} (${techSummary.rsi14 > 70 ? 'Overbought zone' : techSummary.rsi14 < 30 ? 'Oversold zone' : 'Neutral zone'})`
+                        : 'Insufficient bars (<16)',
+                  },
+                  {
+                    label: 'MACD (12, 26, 9)',
+                    val: techSummary.macd
+                      ? `${techSummary.macd.histogram >= 0 ? 'Positive' : 'Negative'} MACD spread (${techSummary.macd.macd.toFixed(2)} vs ${techSummary.macd.signal.toFixed(2)})`
+                      : 'Insufficient bars (<35)',
+                  },
+                  {
+                    label: 'ATR (14)',
+                    val: techSummary.atr14 !== null ? `${currency === 'INR' ? '₹' : '$'}${techSummary.atr14.toFixed(2)}` : 'Insufficient bars',
+                  },
+                  {
+                    label: 'Supertrend (10, 3)',
+                    val: techSummary.supertrend
+                      ? `${techSummary.supertrend.direction === 'up' ? 'Bullish support' : 'Bearish resistance'} @ ${techSummary.supertrend.value.toFixed(2)}`
+                      : 'Insufficient bars',
+                  },
+                  {
+                    label: 'Volume vs 20-Bar Avg',
+                    val: techSummary.volumeVsAvg20 !== null ? `${techSummary.volumeVsAvg20}% of 20-bar avg` : 'Volume not disclosed',
+                  },
+                ].map((row) => (
+                  <div key={row.label} className="p-3 rounded-2xl border border-[var(--inv-border-subtle)] bg-[var(--inv-elevated)]">
+                    <div className="text-[11px] text-[var(--inv-text-muted)]">{row.label}</div>
+                    <div className="mt-1 text-xs font-mono font-semibold text-[var(--inv-text)]">
+                      {row.val}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-[var(--inv-text-muted)]">
+                Descriptive technical readings derived mathematically from the active timeframe&apos;s OHLCV bars. Educational research only, not a Buy/Sell recommendation.
+              </p>
             </div>
           )}
         </ExpandableSection>
-      )}
 
-      {/* SECTION 5 — GROWTH ANALYSIS */}
-      {isEquity && research && (
         <ExpandableSection
-          id="growth"
-          title="5. Growth Analysis (YoY & Multi-Year CAGR)"
-          subtitle="Calculated strictly from comparable positive filings; negative or zero starting bases are flagged honestly"
+          id="about-company"
+          title="6. About Security / Issuer"
+          subtitle={`Verified profile · Source: ${research?.about.source || 'Exchange Master'}`}
+          defaultOpen={false}
         >
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {[
-              { label: 'Revenue Growth (YoY)', field: research.growth.revenueGrowthYoY },
-              { label: 'Net Profit Growth (YoY)', field: research.growth.netProfitGrowthYoY },
-              { label: 'EPS Growth (YoY)', field: research.growth.epsGrowthYoY },
-              { label: 'Revenue 1Y Growth', field: research.growth.revenue1YGrowth },
-              { label: 'Revenue 3Y CAGR', field: research.growth.revenue3YCagr },
-              { label: 'Revenue 5Y CAGR', field: research.growth.revenue5YCagr },
-              { label: 'Profit 1Y Growth', field: research.growth.profit1YGrowth },
-              { label: 'Profit 3Y CAGR', field: research.growth.profit3YCagr },
-              { label: 'Profit 5Y CAGR', field: research.growth.profit5YCagr },
-            ].map(({ label, field }) => {
-              const formatted = formatFieldDisplay(field, currency, 'percent');
-              const isPos = (field.value ?? 0) >= 0;
-              return (
-                <div
-                  key={label}
-                  title={formatted.sublabel}
-                  className="p-3 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-[#131824]/70"
-                >
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{label}</div>
-                  <div
-                    className={`mt-1 text-sm font-mono font-bold tabular-nums ${
-                      formatted.available
-                        ? isPos
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                        : 'text-slate-400 dark:text-slate-500 font-sans font-medium text-[11px]'
-                    }`}
-                  >
-                    {formatted.available && isPos ? '+' : ''}
-                    {formatted.text}
-                  </div>
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">{formatted.sublabel}</div>
-                </div>
-              );
-            })}
-          </div>
-        </ExpandableSection>
-      )}
-
-      {/* SECTION 6 — TECHNICAL ANALYSIS SUMMARY */}
-      <ExpandableSection
-        id="technical-analysis"
-        title="6. Technical Analysis Summary"
-        subtitle="Calculated directly from loaded historical OHLCV candles · Informational technical analysis only, not investment advice"
-      >
-        {!techSummary ? (
-          <div className="text-xs text-slate-500">
-            Insufficient historical candles in current timeframe to calculate trend &amp; momentum indicators. Switch to 1Y or 5Y for full SMA 50/200 coverage.
-          </div>
-        ) : (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <p className="text-xs sm:text-sm text-[var(--inv-text-secondary)] leading-relaxed">
+              {research?.about.description ||
+                asset.description ||
+                'Detailed corporate description is not disclosed by the current data provider for this listing.'}
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
               {[
-                { label: 'Short-Term Trend (EMA 9/20)', val: techSummary.shortTrend },
-                { label: 'Medium-Term Trend (SMA 50)', val: techSummary.mediumTrend },
-                { label: 'Long-Term Trend (SMA 200)', val: techSummary.longTrend },
-                {
-                  label: 'RSI (14)',
-                  val:
-                    techSummary.rsi14 !== null
-                      ? `RSI 14 = ${techSummary.rsi14.toFixed(1)} (${techSummary.rsi14 > 70 ? 'Overbought zone' : techSummary.rsi14 < 30 ? 'Oversold zone' : 'Neutral zone'})`
-                      : 'Insufficient bars (<16)',
-                },
-                {
-                  label: 'MACD (12, 26, 9)',
-                  val: techSummary.macd
-                    ? `${techSummary.macd.histogram >= 0 ? 'Positive' : 'Negative'} MACD spread (${techSummary.macd.macd.toFixed(2)} vs ${techSummary.macd.signal.toFixed(2)})`
-                    : 'Insufficient bars (<35)',
-                },
-                {
-                  label: 'ATR (14)',
-                  val: techSummary.atr14 !== null ? `${currency === 'INR' ? '₹' : '$'}${techSummary.atr14.toFixed(2)}` : 'Insufficient bars',
-                },
-                {
-                  label: 'Supertrend (10, 3)',
-                  val: techSummary.supertrend
-                    ? `${techSummary.supertrend.direction === 'up' ? 'Bullish support' : 'Bearish resistance'} @ ${techSummary.supertrend.value.toFixed(2)}`
-                    : 'Insufficient bars',
-                },
-                {
-                  label: 'Volume vs 20-Bar Avg',
-                  val: techSummary.volumeVsAvg20 !== null ? `${techSummary.volumeVsAvg20}% of 20-bar avg` : 'Volume not disclosed',
-                },
-              ].map((row) => (
-                <div key={row.label} className="p-3 rounded-xl border border-slate-100 dark:border-white/5 bg-slate-50/70 dark:bg-[#131824]/70">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{row.label}</div>
-                  <div className="mt-1 text-xs font-mono font-semibold text-slate-900 dark:text-white">
-                    {row.val}
+                { label: 'CEO / Managing Director', val: research?.about.ceo || 'Not Disclosed' },
+                { label: 'Listing / Incorporation', val: research?.about.foundedOrListed || 'Not Disclosed' },
+                { label: 'Sector', val: research?.about.sector || asset.sector || 'Not Disclosed' },
+                { label: 'Industry', val: research?.about.industry || asset.industry || 'Not Disclosed' },
+                { label: 'Headquarters', val: research?.about.headquarters || 'Not Disclosed' },
+                { label: 'NSE Symbol', val: research?.nseSymbol || (asset.exchange === 'NSE' ? asset.symbol : 'Not Applicable') },
+                { label: 'BSE Scrip Code', val: research?.bseCode || asset.bseCode || 'Not Disclosed' },
+                { label: 'ISIN', val: research?.isin || asset.isin || 'Not Disclosed' },
+                { label: 'Market Lot / Tick', val: `${asset.lotSize ?? 1} sh · ${asset.tickSize ? `₹${asset.tickSize}` : 'Standard'}` },
+              ].map((item) => (
+                <div key={item.label} className="p-2.5 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                  <div className="text-[10px] text-[var(--inv-text-muted)]">{item.label}</div>
+                  <div className="mt-0.5 font-semibold text-[var(--inv-text)] break-words">
+                    {item.val}
                   </div>
                 </div>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Descriptive technical readings derived mathematically from the active timeframe&apos;s OHLCV bars. This is technical analysis for educational research, not a Buy/Sell recommendation or investment advice.
-            </p>
+            {(research?.about.website || asset.website) && (
+              <a
+                href={research?.about.website || asset.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                Official Website: {research?.about.website || asset.website}
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+        </ExpandableSection>
+
+        {isEquity && research && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <ExpandableSection
+              id="shareholding"
+              title="7. Shareholding Pattern"
+              subtitle={`As of ${research.shareholding.asOfDate || 'Latest available filing'} · ${research.shareholding.source}`}
+              defaultOpen={false}
+            >
+              {research.shareholding.available ? (
+                <div className="space-y-4">
+                  <div className="h-4 rounded-full overflow-hidden flex bg-[var(--inv-elevated)] border border-[var(--inv-border)]">
+                    {research.shareholding.promotersPct !== null && (
+                      <div
+                        className="bg-blue-600 h-full"
+                        style={{ width: `${research.shareholding.promotersPct}%` }}
+                        title={`Promoters / Insiders: ${research.shareholding.promotersPct}%`}
+                      />
+                    )}
+                    {research.shareholding.institutionsPct !== null && (
+                      <div
+                        className="bg-violet-600 h-full"
+                        style={{ width: `${research.shareholding.institutionsPct}%` }}
+                        title={`Institutions: ${research.shareholding.institutionsPct}%`}
+                      />
+                    )}
+                    {research.shareholding.publicPct !== null && (
+                      <div
+                        className="bg-teal-500 h-full"
+                        style={{ width: `${research.shareholding.publicPct}%` }}
+                        title={`Public & Others: ${research.shareholding.publicPct}%`}
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
+                    <div className="p-3 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                      <div className="text-[11px] font-sans text-[var(--inv-text-muted)]">Promoters</div>
+                      <div className="mt-1 text-base font-bold text-[var(--inv-text)]">
+                        {research.shareholding.promotersPct !== null ? `${research.shareholding.promotersPct}%` : '—'}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                      <div className="text-[11px] font-sans text-[var(--inv-text-muted)]">Institutions</div>
+                      <div className="mt-1 text-base font-bold text-[var(--inv-text)]">
+                        {research.shareholding.institutionsPct !== null ? `${research.shareholding.institutionsPct}%` : '—'}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)]">
+                      <div className="text-[11px] font-sans text-[var(--inv-text-muted)]">Public</div>
+                      <div className="mt-1 text-base font-bold text-[var(--inv-text)]">
+                        {research.shareholding.publicPct !== null ? `${research.shareholding.publicPct}%` : '—'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 text-xs text-[var(--inv-text-muted)]">
+                  {research.shareholding.explanation || 'Shareholding breakdown is not disclosed by the current provider.'}
+                </div>
+              )}
+            </ExpandableSection>
+
+            <ExpandableSection
+              id="mutual-funds-invested"
+              title="8. Institutional Holdings"
+              subtitle="Disclosed fund-level holdings only"
+              defaultOpen={false}
+            >
+              {research.institutionalHoldings.available && research.institutionalHoldings.rows.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--inv-border)] text-[var(--inv-text-muted)] text-left">
+                        <th className="py-2 pr-3 align-middle">Fund / Institution</th>
+                        <th className="py-2 px-2 text-center align-middle font-mono">Holding %</th>
+                        <th className="py-2 px-2 text-center align-middle font-mono">Shares</th>
+                        <th className="py-2 pl-2 text-center align-middle font-mono">Reported</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--inv-border-subtle)]">
+                      {research.institutionalHoldings.rows.slice(0, 8).map((row) => (
+                        <tr key={row.holderName}>
+                          <td className="py-2 pr-3 align-middle font-semibold text-[var(--inv-text)]">
+                            {row.holderName}
+                          </td>
+                          <td className="py-2 px-2 text-center align-middle font-mono tabular-nums">
+                            {row.portfolioWeightPct !== null ? `${row.portfolioWeightPct}%` : '—'}
+                          </td>
+                          <td className="py-2 px-2 text-center align-middle font-mono tabular-nums">
+                            {formatCompactNumber(row.sharesHeld)}
+                          </td>
+                          <td className="py-2 pl-2 text-center align-middle font-mono text-[var(--inv-text-muted)]">
+                            {row.reportDate || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-[var(--inv-elevated)] border border-[var(--inv-border-subtle)] space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--inv-text)]">
+                    <PieChart className="w-4 h-4 text-[var(--accent)]" />
+                    Aggregate Institutional Ownership:{' '}
+                    {research.institutionalHoldings.aggregateInstitutionsPct !== null
+                      ? `${research.institutionalHoldings.aggregateInstitutionsPct}%`
+                      : 'Not Disclosed'}
+                  </div>
+                  <p className="text-[11px] text-[var(--inv-text-muted)] leading-relaxed">
+                    {research.institutionalHoldings.explanation}
+                  </p>
+                </div>
+              )}
+            </ExpandableSection>
           </div>
         )}
-      </ExpandableSection>
 
-      {/* SECTION 7 — ABOUT COMPANY */}
-      <ExpandableSection
-        id="about-company"
-        title="7. About Company"
-        subtitle={`Verified corporate profile · Source: ${research?.about.source || 'Exchange Master'}`}
-      >
-        <div className="space-y-4">
-          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-            {research?.about.description ||
-              asset.description ||
-              'Detailed corporate description is not disclosed by the current data provider for this listing.'}
+        {isEquity && research && research.similarStocks.length > 0 && (
+          <ExpandableSection
+            id="similar-stocks"
+            title="9. Similar Stocks (Same-Sector Peers)"
+            subtitle={`Verified ${research.about.sector || asset.sector || 'same-sector'} listings`}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {research.similarStocks.map((peer) => {
+                const pq = peerQuotes[peer.assetId];
+                const pct = pq?.changePercent ?? null;
+                return (
+                  <button
+                    key={peer.assetId}
+                    type="button"
+                    onClick={() => navigateToAsset(peer.assetId, 'indian_equity')}
+                    className="p-3.5 rounded-2xl border border-[var(--inv-border)] bg-[var(--inv-elevated)]/65 hover:border-[var(--accent-border)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AssetLogo
+                        assetId={peer.assetId}
+                        symbol={peer.symbol}
+                        name={peer.name}
+                        assetClass="indian_equity"
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--inv-text)] truncate">
+                          {peer.name}
+                        </div>
+                        <div className="text-[11px] font-mono text-[var(--inv-text-muted)]">
+                          {peer.symbol} · {peer.exchange}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <div className="text-xs font-bold text-[var(--inv-text)]">
+                        {formatAssetPrice(pq?.price ?? null, pq?.currency || 'INR', 'indian_equity')}
+                      </div>
+                      {pct !== null && (
+                        <div className={`text-[11px] font-semibold ${pct >= 0 ? 'text-[var(--inv-gain)]' : 'text-[var(--inv-loss)]'}`}>
+                          {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </ExpandableSection>
+        )}
+
+        {recentlyViewed.length > 0 && (
+          <ExpandableSection
+            id="recently-viewed"
+            title="10. Recently Viewed Securities"
+            subtitle="Synced to your TradeVault account"
+            defaultOpen={false}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {recentlyViewed.slice(0, 8).map((item) => {
+                const rq = liveQuoteStore.getEntry(item.assetId)?.quote || recentQuotes[item.assetId];
+                const pct = rq?.changePercent ?? null;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateToAsset(item.assetId, item.assetClass)}
+                    className="p-3 rounded-2xl border border-[var(--inv-border)] bg-[var(--inv-elevated)]/65 hover:border-[var(--accent-border)] transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AssetLogo
+                        assetId={item.assetId}
+                        symbol={item.symbol}
+                        name={item.name}
+                        assetClass={item.assetClass}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--inv-text)] truncate">
+                          {item.symbol}
+                        </div>
+                        <div className="text-[11px] text-[var(--inv-text-muted)] truncate">{item.name}</div>
+                      </div>
+                    </div>
+                    <div className="text-right font-mono tabular-nums shrink-0">
+                      <div className="text-xs font-bold text-[var(--inv-text)]">
+                        {formatAssetPrice(rq?.price ?? null, rq?.currency || 'INR', item.assetClass)}
+                      </div>
+                      {pct !== null && (
+                        <div className={`text-[10px] font-semibold ${pct >= 0 ? 'text-[var(--inv-gain)]' : 'text-[var(--inv-loss)]'}`}>
+                          {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </ExpandableSection>
+        )}
+
+        <footer className="investment-glass-card p-4 text-[11px] text-[var(--inv-text-secondary)] flex items-start gap-2.5">
+          <ShieldAlert className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            All displayed market prices, financial statements, shareholding figures, and technical readings are retrieved directly from verified exchange/market data feeds for educational research. TradeVault does not offer SEBI/SEC registered investment advice or trade execution.
           </p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-            {[
-              { label: 'CEO / Managing Director', val: research?.about.ceo || 'Not Disclosed' },
-              { label: 'Listing / Incorporation', val: research?.about.foundedOrListed || 'Not Disclosed' },
-              { label: 'Sector', val: research?.about.sector || asset.sector || 'Not Disclosed' },
-              { label: 'Industry', val: research?.about.industry || asset.industry || 'Not Disclosed' },
-              { label: 'Headquarters', val: research?.about.headquarters || 'Not Disclosed' },
-              { label: 'NSE Symbol', val: research?.nseSymbol || (asset.exchange === 'NSE' ? asset.symbol : 'Not Applicable') },
-              { label: 'BSE Scrip Code', val: research?.bseCode || asset.bseCode || 'Not Disclosed' },
-              { label: 'ISIN', val: research?.isin || asset.isin || 'Not Disclosed' },
-              { label: 'Market Lot / Tick', val: `${asset.lotSize ?? 1} sh · ${asset.tickSize ? `₹${asset.tickSize}` : 'Standard'}` },
-            ].map((item) => (
-              <div key={item.label} className="p-2.5 rounded-xl bg-slate-50/70 dark:bg-[#131824]/70 border border-slate-100 dark:border-white/5">
-                <div className="text-[10px] text-slate-500">{item.label}</div>
-                <div className="mt-0.5 font-semibold text-slate-900 dark:text-white break-words">
-                  {item.val}
-                </div>
-              </div>
-            ))}
-          </div>
-          {(research?.about.website || asset.website) && (
-            <a
-              href={research?.about.website || asset.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              Official Website: {research?.about.website || asset.website}
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          )}
-        </div>
-      </ExpandableSection>
-
-      {/* SECTION 8 & 9 — SHAREHOLDING PATTERN + TOP MUTUAL FUNDS INVESTED */}
-      {isEquity && research && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <ExpandableSection
-            id="shareholding"
-            title="8. Shareholding Pattern"
-            subtitle={`As of ${research.shareholding.asOfDate || 'Latest available filing'} · ${research.shareholding.source}`}
-          >
-            {research.shareholding.available ? (
-              <div className="space-y-4">
-                {/* Stacked Ownership Bar */}
-                <div className="h-4 rounded-full overflow-hidden flex bg-slate-100 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-                  {research.shareholding.promotersPct !== null && (
-                    <div
-                      className="bg-blue-600 dark:bg-blue-500 h-full"
-                      style={{ width: `${research.shareholding.promotersPct}%` }}
-                      title={`Promoters / Insiders: ${research.shareholding.promotersPct}%`}
-                    />
-                  )}
-                  {research.shareholding.institutionsPct !== null && (
-                    <div
-                      className="bg-violet-600 dark:bg-violet-500 h-full"
-                      style={{ width: `${research.shareholding.institutionsPct}%` }}
-                      title={`Institutions: ${research.shareholding.institutionsPct}%`}
-                    />
-                  )}
-                  {research.shareholding.publicPct !== null && (
-                    <div
-                      className="bg-teal-500 dark:bg-teal-400 h-full"
-                      style={{ width: `${research.shareholding.publicPct}%` }}
-                      title={`Public & Others: ${research.shareholding.publicPct}%`}
-                    />
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-3 text-xs font-mono tabular-nums">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-                    <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-500" /> Promoters / Insiders
-                    </div>
-                    <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                      {research.shareholding.promotersPct !== null ? `${research.shareholding.promotersPct}%` : 'Not Disclosed'}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-                    <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-violet-600 dark:bg-violet-500" /> Institutions (Total)
-                    </div>
-                    <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                      {research.shareholding.institutionsPct !== null ? `${research.shareholding.institutionsPct}%` : 'Not Disclosed'}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-200 dark:border-white/10">
-                    <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-teal-500 dark:bg-teal-400" /> Public &amp; Others
-                    </div>
-                    <div className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                      {research.shareholding.publicPct !== null ? `${research.shareholding.publicPct}%` : 'Not Disclosed'}
-                    </div>
-                  </div>
-                </div>
-
-                {research.shareholding.explanation && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    {research.shareholding.explanation}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="p-4 text-xs text-slate-500 dark:text-slate-400">
-                {research.shareholding.explanation || 'Shareholding breakdown is not disclosed by the current provider.'}
-              </div>
-            )}
-          </ExpandableSection>
-
-          <ExpandableSection
-            id="mutual-funds-invested"
-            title="9. Top Mutual Funds & Institutional Holdings"
-            subtitle="Disclosed fund-level holdings only — never inferred from aggregate DII percentages"
-          >
-            {research.institutionalHoldings.available && research.institutionalHoldings.rows.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-white/10 text-slate-500 text-left">
-                      <th className="py-2 pr-3 align-middle">Fund / Institution</th>
-                      <th className="py-2 px-2 text-center align-middle font-mono">Holding %</th>
-                      <th className="py-2 px-2 text-center align-middle font-mono">Shares</th>
-                      <th className="py-2 pl-2 text-center align-middle font-mono">Reported</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                    {research.institutionalHoldings.rows.slice(0, 8).map((row) => (
-                      <tr key={row.holderName}>
-                        <td className="py-2 pr-3 align-middle font-semibold text-slate-800 dark:text-slate-200">
-                          {row.holderName}
-                        </td>
-                        <td className="py-2 px-2 text-center align-middle font-mono tabular-nums">
-                          {row.portfolioWeightPct !== null ? `${row.portfolioWeightPct}%` : '—'}
-                        </td>
-                        <td className="py-2 px-2 text-center align-middle font-mono tabular-nums">
-                          {formatCompactNumber(row.sharesHeld)}
-                        </td>
-                        <td className="py-2 pl-2 text-center align-middle font-mono text-slate-500">
-                          {row.reportDate || '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#131824] border border-slate-100 dark:border-white/5 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-                  <PieChart className="w-4 h-4 text-[var(--accent)]" />
-                  Aggregate Institutional Ownership:{' '}
-                  {research.institutionalHoldings.aggregateInstitutionsPct !== null
-                    ? `${research.institutionalHoldings.aggregateInstitutionsPct}%`
-                    : 'Not Disclosed'}
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {research.institutionalHoldings.explanation}
-                </p>
-              </div>
-            )}
-          </ExpandableSection>
-        </div>
-      )}
-
-      {/* SECTION 10 — SIMILAR STOCKS (Verified Same-Sector Peers) */}
-      {isEquity && research && research.similarStocks.length > 0 && (
-        <ExpandableSection
-          id="similar-stocks"
-          title="10. Similar Stocks (Same-Sector Peers)"
-          subtitle={`Verified ${research.about.sector || asset.sector || 'same-sector'} listings on ${asset.exchange}`}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {research.similarStocks.map((peer) => {
-              const pq = peerQuotes[peer.assetId];
-              const pct = pq?.changePercent ?? null;
-              return (
-                <button
-                  key={peer.assetId}
-                  type="button"
-                  onClick={() => navigateToAsset(peer.assetId, 'indian_equity')}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#131824]/70 hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <AssetLogo
-                      assetId={peer.assetId}
-                      symbol={peer.symbol}
-                      name={peer.name}
-                      assetClass="indian_equity"
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {peer.name}
-                      </div>
-                      <div className="text-[11px] font-mono text-slate-500">
-                        {peer.symbol} · {peer.exchange}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {formatAssetPrice(pq?.price ?? null, pq?.currency || 'INR', 'indian_equity')}
-                    </div>
-                    {pct !== null && (
-                      <div className={`text-[11px] font-semibold ${pct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                        {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </ExpandableSection>
-      )}
-
-      {/* SECTION 11 — RECENTLY VIEWED */}
-      {recentlyViewed.length > 0 && (
-        <ExpandableSection
-          id="recently-viewed"
-          title="11. Recently Viewed Securities"
-          subtitle="Synced privately to your authenticated TradeVault account"
-          defaultOpen={false}
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {recentlyViewed.slice(0, 8).map((item) => {
-              const rq = liveQuoteStore.getEntry(item.assetId)?.quote || recentQuotes[item.assetId];
-              const pct = rq?.changePercent ?? null;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => navigateToAsset(item.assetId, item.assetClass)}
-                  className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-[#131824]/70 hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-2.5 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <AssetLogo
-                      assetId={item.assetId}
-                      symbol={item.symbol}
-                      name={item.name}
-                      assetClass={item.assetClass}
-                      size="sm"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {item.symbol}
-                      </div>
-                      <div className="text-[11px] text-slate-500 truncate">{item.name}</div>
-                    </div>
-                  </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {formatAssetPrice(rq?.price ?? null, rq?.currency || 'INR', item.assetClass)}
-                    </div>
-                    {pct !== null && (
-                      <div className={`text-[10px] font-semibold ${pct >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {pct >= 0 ? '+' : ''}{pct.toFixed(2)}%
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </ExpandableSection>
-      )}
-
-      {/* Disclaimer Footer */}
-      <footer className="p-4 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131824] text-[11px] text-slate-600 dark:text-slate-400 flex items-start gap-2.5">
-        <ShieldAlert className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          All displayed market prices, financial statements, shareholding figures, and technical readings are retrieved directly from verified exchange/market data feeds for educational research. TradeVault does not offer SEBI/SEC registered investment advice or trade execution.
-        </p>
-      </footer>
+        </footer>
       </div>
+
+      {/* Investment-Only Bottom Navigation Dock */}
+      <InvestmentBottomNav
+        activeTab="explore"
+        onSelectTab={(tab) => navigate(tab === 'home' ? '/investment' : `/investment?tab=${tab}`)}
+      />
+
+      {/* Buy / Sell Portfolio Transaction Modal Pre-Selected for This Asset */}
+      <PortfolioTransactionModal
+        open={txModalOpen.open}
+        initialType={txModalOpen.type}
+        initialAssetId={asset.id}
+        portfolioId={defaultPortfolio.id}
+        portfolioName={defaultPortfolio.name}
+        holdings={portfolioAnalytics.holdings}
+        quotesMap={combinedQuotesMap}
+        onSaveTransaction={async (txData) => {
+          const item: InvestmentTransaction = {
+            ...txData,
+            id: `tx-${Date.now()}`,
+            userId: uid || 'guest',
+            createdAt: Date.now(),
+          };
+          if (uid) await saveInvestmentTransaction(uid, item);
+          else setTransactions((p) => [item, ...p]);
+        }}
+        onClose={() => setTxModalOpen((s) => ({ ...s, open: false }))}
+      />
     </div>
   );
 }

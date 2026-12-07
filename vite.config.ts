@@ -58,9 +58,11 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'react-router-dom'],
     },
     optimizeDeps: {
+      entries: ['index.html', 'src/App.tsx', 'src/pages/**/*.tsx'],
+      holdUntilCrawlEnd: true,
       include: [
         'react',
         'react-dom',
@@ -68,6 +70,7 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         'react-router-dom',
+        '@tanstack/react-table',
         'lucide-react',
         'date-fns',
         'clsx',
@@ -87,7 +90,7 @@ export default defineConfig(() => {
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      watch: process.env.DISABLE_HMR === 'true' ? null : undefined,
     },
   };
 });

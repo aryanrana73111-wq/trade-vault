@@ -158,22 +158,31 @@ async function startServer() {
       res.sendFile(distIndexPath);
     });
   } else {
-    const vite = await createViteServer({
-      server: { 
+    const vitePromise = createViteServer({
+      server: {
         middlewareMode: true,
         hmr: false,
-        watch: null
+        ws: false,
+        watch: null,
       },
-      appType: 'custom'
+      appType: 'custom',
     });
-    app.use(vite.middlewares);
 
-    // Guaranteed SPA fallback for all sub-routes in dev mode
+    app.use(async (req: Request, res: Response, next) => {
+      try {
+        const vite = await vitePromise;
+        return vite.middlewares(req, res, next);
+      } catch (err) {
+        return next(err);
+      }
+    });
+
+    // Guaranteed SPA fallback for all sub-routes in dev mode (supports GET and HEAD probes)
     app.use('*', async (req: Request, res: Response, next) => {
       // Never intercept API, WebSocket, Vite internals, module paths, or static asset extensions
       const reqPath = (req.originalUrl || '').split('?')[0];
       if (
-        req.method !== 'GET' ||
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
         reqPath.startsWith('/api') ||
         reqPath.startsWith('/ws') ||
         reqPath.startsWith('/src/') ||
@@ -184,15 +193,30 @@ async function startServer() {
         return next();
       }
       try {
+        const vite = await vitePromise;
+        if (req.method === 'HEAD') {
+          res.status(200).set({ 'Content-Type': 'text/html' }).end();
+          return;
+        }
         const url = req.originalUrl;
         const templatePath = path.resolve(__dirname, 'index.html');
         let template = fs.readFileSync(templatePath, 'utf-8');
         template = await vite.transformIndexHtml(url, template);
         res.status(200).set({ 'Content-Type': 'text/html' }).end(template);
       } catch (e: any) {
-        vite.ssrFixStacktrace(e);
+        try {
+          const vite = await vitePromise;
+          vite.ssrFixStacktrace(e);
+        } catch {
+          // ignore if vite initialization itself failed
+        }
         next(e);
       }
+    });
+
+    vitePromise.catch((err) => {
+      console.error('Fatal Vite dev middleware initialization error:', err);
+      process.exit(1);
     });
   }
 

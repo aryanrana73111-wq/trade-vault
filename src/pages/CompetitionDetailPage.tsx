@@ -66,6 +66,8 @@ import {
   CompetitionImageUploader,
   type UploadedCompetitionImageValue
 } from '@/components/arena/CompetitionImageUploader';
+import { CompetitionGlassShell } from '@/components/arena/CompetitionGlassPrimitives';
+import { CompetitionFloatingBottomNav } from '@/components/arena/CompetitionFloatingBottomNav';
 import {
   ArrowLeft,
   Ban,
@@ -431,11 +433,15 @@ export default function CompetitionDetailPage() {
     ? 'performance'
     : 'overview';
 
-  const rankedMembers = useMemo(() => {
+  const officialEntries = useMemo(() => {
     if (!arena) return [];
-    const entries = computeOfficialLeaderboardRanks(arena, Object.values(arena.members || {}), trades);
-    return entries.map((e) => e.member);
+    return computeOfficialLeaderboardRanks(arena, Object.values(arena.members || {}), trades);
   }, [arena, trades]);
+
+  const rankedMembers = useMemo(
+    () => officialEntries.map((e) => e.member),
+    [officialEntries]
+  );
 
   useEffect(() => {
     if (rankedMembers.length > 0 && !headAId) {
@@ -488,16 +494,18 @@ export default function CompetitionDetailPage() {
 
   if (loadingArena) {
     return (
-      <div className="max-w-7xl mx-auto py-16 text-center text-slate-500">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mx-auto mb-3" />
-        <p className="text-sm font-medium">Loading competition workspace...</p>
-      </div>
+      <CompetitionGlassShell>
+        <div className="max-w-7xl mx-auto py-16 text-center text-slate-500 dark:text-slate-400">
+          <Loader2 className="w-8 h-8 animate-spin text-[var(--accent)] mx-auto mb-3" />
+          <p className="text-sm font-medium">Loading competition workspace...</p>
+        </div>
+      </CompetitionGlassShell>
     );
   }
 
   const handleRestrictedJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user?.uid || !joinCodeInput.trim()) return;
+    if (joiningRestricted || !user?.uid || !joinCodeInput.trim()) return;
     setJoiningRestricted(true);
     setJoinRestrictedError(null);
     try {
@@ -524,6 +532,9 @@ export default function CompetitionDetailPage() {
         navigate(`/competitions/${joined.id}/overview`);
       }
     } catch (err: any) {
+      if (err?.diagnostics) {
+        console.warn('[CompetitionRestrictedJoinError]', err.diagnostics);
+      }
       setJoinRestrictedError(err?.message || 'Unable to join with that invitation code.');
     } finally {
       setJoiningRestricted(false);
@@ -532,51 +543,53 @@ export default function CompetitionDetailPage() {
 
   if (!arena || accessDenied || !canViewCompetition(arena, user?.uid)) {
     return (
-      <div className="max-w-lg mx-auto py-12 px-4">
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#1e1e1e] p-6 sm:p-8 text-center space-y-5 shadow-xs">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-              Private Competition or Unavailable
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              This competition is private to the creator and authorized joined participants, or it may have been removed. Enter an invitation code to join.
-            </p>
-          </div>
-
-          <form onSubmit={handleRestrictedJoin} className="space-y-3 text-left">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={joinCodeInput}
-                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                placeholder="Enter 4-digit invite code"
-                maxLength={8}
-                className="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#242424] text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-              />
-              <Button
-                type="submit"
-                disabled={joiningRestricted || !joinCodeInput.trim()}
-                className="h-10 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold text-xs px-4"
-              >
-                {joiningRestricted ? 'Joining...' : 'Join'}
-              </Button>
+      <CompetitionGlassShell>
+        <div className="max-w-lg mx-auto py-12 px-4">
+          <div className="competition-glass-card p-6 sm:p-8 text-center space-y-5">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-500 flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6" />
             </div>
-            {joinRestrictedError && (
-              <p className="text-xs text-rose-600 dark:text-rose-400">
-                {joinRestrictedError}
+            <div className="space-y-1.5">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                Private Competition or Unavailable
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                This competition is private to the creator and authorized joined participants, or it may have been removed. Enter an invitation code to join.
               </p>
-            )}
-          </form>
+            </div>
 
-          <Button onClick={() => navigate('/arena')} variant="outline" className="gap-1.5 text-xs">
-            <ArrowLeft className="w-4 h-4" />
-            Back to Competition Arena
-          </Button>
+            <form onSubmit={handleRestrictedJoin} className="space-y-3 text-left">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={joinCodeInput}
+                  onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase().replace(/\s+/g, ''))}
+                  placeholder="Enter 4-digit invite code"
+                  maxLength={12}
+                  className="flex-1 h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                />
+                <Button
+                  type="submit"
+                  disabled={joiningRestricted || !joinCodeInput.trim()}
+                  className="h-10 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] font-bold text-xs px-4"
+                >
+                  {joiningRestricted ? 'Joining...' : 'Join'}
+                </Button>
+              </div>
+              {joinRestrictedError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400">
+                  {joinRestrictedError}
+                </p>
+              )}
+            </form>
+
+            <Button onClick={() => navigate('/arena')} variant="outline" className="gap-1.5 text-xs">
+              <ArrowLeft className="w-4 h-4" />
+              Back to Competition Arena
+            </Button>
+          </div>
         </div>
-      </div>
+      </CompetitionGlassShell>
     );
   }
 
@@ -854,12 +867,41 @@ export default function CompetitionDetailPage() {
 
   const visibility = resolveCompetitionVisibility(arena);
 
+  const isAnyModalOpen = Boolean(
+    isLogTradeOpen ||
+      isRulesModalOpen ||
+      isCompareModalOpen ||
+      selectedTradeForDetail ||
+      editingTrade ||
+      selectedMemberForDetail ||
+      isFilterModalOpen ||
+      isEditPrizePoolOpen ||
+      isEditPosterOpen ||
+      (isDisqualificationModalOpen && userMember && isUserDisqualified) ||
+      isWinnerModalOpen ||
+      isEndConfirmOpen ||
+      isDeleteModalOpen ||
+      removingMember ||
+      disqualifyingMember ||
+      pendingVisibility ||
+      deletingTradeTarget
+  );
+
   return (
+    <CompetitionGlassShell withDockClearance>
     <div className="max-w-7xl mx-auto space-y-5">
       {/* Compact Header with Optional Poster & Back Arrow */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+      <div className="competition-glass-card relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-32"
+          style={{
+            background:
+              'radial-gradient(ellipse 85% 90% at 50% -20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 78%)',
+          }}
+        />
         {resolvedPosterUrl && !resolvedPosterUrl.startsWith('blob:') && !posterFailed && (
-          <div className="relative h-36 sm:h-48 w-full bg-slate-950 overflow-hidden border-b border-slate-200 dark:border-slate-800">
+          <div className="relative z-10 h-36 sm:h-48 w-full bg-slate-950/60 overflow-hidden border-b border-[var(--comp-glass-border-subtle)]">
             <img
               src={resolvedPosterUrl}
               alt={arena.name}
@@ -871,7 +913,7 @@ export default function CompetitionDetailPage() {
               <button
                 type="button"
                 onClick={handleOpenEditPoster}
-                className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 hover:bg-black/80 text-white border border-white/20 text-xs font-semibold backdrop-blur-sm cursor-pointer transition-colors"
+                className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/55 hover:bg-black/75 text-white border border-white/20 text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Edit Poster</span>
@@ -880,7 +922,7 @@ export default function CompetitionDetailPage() {
           </div>
         )}
 
-        <div className="p-4 sm:p-5 space-y-3">
+        <div className="relative z-10 p-4 sm:p-5 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <Button
@@ -892,7 +934,7 @@ export default function CompetitionDetailPage() {
                   ? navigate('/arena')
                   : navigate(`/competitions/${arena.id}/overview`)
               }
-              className="gap-1.5 text-xs shrink-0 h-9"
+              className="gap-1.5 text-xs shrink-0 h-9 border-[var(--comp-glass-border)] bg-[var(--comp-glass-elevated)] backdrop-blur-md"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden sm:inline">
@@ -907,13 +949,13 @@ export default function CompetitionDetailPage() {
                 </h1>
                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                   isCompleted
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                    : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
+                    ? 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-400/25'
+                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
                 }`}>
                   {isCompleted ? 'Completed' : 'Live Battle'}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {visibility === 'public' ? <Globe className="w-3 h-3 text-sky-500" /> : <Lock className="w-3 h-3 text-amber-500" />}
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--comp-glass-elevated)] border border-[var(--comp-glass-border-subtle)] text-slate-700 dark:text-slate-300">
+                  {visibility === 'public' ? <Globe className="w-3 h-3 text-[var(--accent)]" /> : <Lock className="w-3 h-3 text-amber-500" />}
                   {visibility === 'public' ? 'Public' : 'Private'}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)]">
@@ -935,7 +977,7 @@ export default function CompetitionDetailPage() {
               type="button"
               onClick={copyInviteCode}
               title="Copy competition join code"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs font-mono font-bold hover:border-[var(--accent-border)] cursor-pointer"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] backdrop-blur-md text-xs font-mono font-bold hover:border-[var(--accent-border)] cursor-pointer transition-colors"
             >
               <span className="text-slate-400 font-sans text-[10px] uppercase">Code</span>
               <span>{arena.code}</span>
@@ -949,7 +991,7 @@ export default function CompetitionDetailPage() {
                   variant="outline"
                   size="sm"
                   onClick={handleOpenEditPoster}
-                  className="text-xs h-9 gap-1.5"
+                  className="text-xs h-9 gap-1.5 border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
                   title="Upload or change competition poster"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
@@ -960,21 +1002,31 @@ export default function CompetitionDetailPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setPendingVisibility(visibility === 'public' ? 'private' : 'public')}
-                  className="text-xs h-9 gap-1.5"
+                  className="text-xs h-9 gap-1.5 border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
                   title="Change competition visibility"
                 >
-                  {visibility === 'public' ? <Globe className="w-3.5 h-3.5 text-sky-500" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
+                  {visibility === 'public' ? <Globe className="w-3.5 h-3.5 text-[var(--accent)]" /> : <Lock className="w-3.5 h-3.5 text-amber-500" />}
                   <span>Make {visibility === 'public' ? 'Private' : 'Public'}</span>
                 </Button>
               </>
             )}
 
-            <Button variant="outline" size="sm" onClick={() => setIsRulesModalOpen(true)} className="text-xs h-9 gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsRulesModalOpen(true)}
+              className="text-xs h-9 gap-1.5 border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
+            >
               <Scale className="w-3.5 h-3.5" /> Rules
             </Button>
 
             {isOwner && !isCompleted && (
-              <Button variant="outline" size="sm" onClick={() => setIsEndConfirmOpen(true)} className="text-xs h-9">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEndConfirmOpen(true)}
+                className="text-xs h-9 border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
+              >
                 End Competition
               </Button>
             )}
@@ -984,7 +1036,7 @@ export default function CompetitionDetailPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="text-xs h-9 text-rose-600 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                className="text-xs h-9 text-rose-600 border-rose-200/80 dark:border-rose-900/50 bg-[var(--comp-glass-elevated)] hover:bg-rose-50 dark:hover:bg-rose-950/30"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </Button>
@@ -995,7 +1047,7 @@ export default function CompetitionDetailPage() {
                 size="sm"
                 onClick={handleJoinPublicArena}
                 disabled={joiningRestricted}
-                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5"
+                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5 shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{joiningRestricted ? 'Joining...' : 'Join Competition'}</span>
@@ -1007,7 +1059,7 @@ export default function CompetitionDetailPage() {
                 size="sm"
                 onClick={() => setIsLogTradeOpen(true)}
                 disabled={isUserDisqualified}
-                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5"
+                className="bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-foreground)] text-xs font-bold h-9 gap-1.5 shadow-sm"
               >
                 {isUserDisqualified ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                 <span>{isUserDisqualified ? 'Locked' : 'Add Trade'}</span>
@@ -1017,14 +1069,14 @@ export default function CompetitionDetailPage() {
         </div>
 
         {actionError && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
+          <div className="p-3 rounded-xl bg-rose-50/90 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
             {actionError}
           </div>
         )}
         </div>
       </div>
 
-      {/* Main 2-Column Dedicated Workspace (Vertical Navigation — Zero Horizontal Scrolling Tabs) */}
+      {/* Main 2-Column Dedicated Workspace (Desktop Vertical Sidebar; Mobile/Tablet uses Floating Glass Dock) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Desktop Vertical Sidebar Navigation */}
         <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 space-y-2">
@@ -1041,24 +1093,6 @@ export default function CompetitionDetailPage() {
             />
           ))}
         </aside>
-
-        {/* Mobile Compact Feature Selector (Clean vertical select/button grid — no horizontal tabs) */}
-        <div className="block lg:hidden col-span-1 space-y-2">
-          <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-            Competition Section
-          </label>
-          <select
-            value={activeSection}
-            onChange={(e) => navigateToSection(e.target.value as CompetitionRouteSection)}
-            className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-slate-100"
-          >
-            {FEATURE_NAV.map((feat) => (
-              <option key={feat.slug} value={feat.slug}>
-                {feat.title}
-              </option>
-            ))}
-          </select>
-        </div>
 
         {/* Dedicated Route Content Panel */}
         <div className="lg:col-span-8 xl:col-span-9 min-w-0 space-y-5">
@@ -1172,8 +1206,8 @@ export default function CompetitionDetailPage() {
               />
 
               {/* Capital & Winning Rules Summary */}
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="competition-glass-card p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--comp-glass-border-subtle)] pb-3">
                   <div>
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       Competition Parameters & Capital Rules
@@ -1187,26 +1221,26 @@ export default function CompetitionDetailPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => navigateToSection('rules')}
-                    className="text-xs"
+                    className="text-xs border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
                   >
                     Manage Rules →
                   </Button>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                  <div className="competition-glass-info p-3">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Profit Target</span>
                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm mt-0.5 block">
                       {arena.profitTargetPercent ?? 5}% ({formatCurrencyWithSymbol(arena.profitTargetAmount ?? ((baseCap * (arena.profitTargetPercent ?? 5)) / 100), currency)})
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                  <div className="competition-glass-info p-3">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Max Drawdown</span>
                     <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-sm mt-0.5 block">
                       {arena.maxDrawdownPercent ?? 5}% ({formatCurrencyWithSymbol(arena.maxDrawdownAmount ?? ((baseCap * (arena.maxDrawdownPercent ?? 5)) / 100), currency)})
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                  <div className="competition-glass-info p-3">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Daily Drawdown</span>
                     <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm mt-0.5 block">
                       {arena.dailyDrawdownEnabled === false
@@ -1214,7 +1248,7 @@ export default function CompetitionDetailPage() {
                         : `${arena.dailyDrawdownPercent ?? 2}% (${formatCurrencyWithSymbol(arena.dailyDrawdownAmount ?? ((baseCap * (arena.dailyDrawdownPercent ?? 2)) / 100), currency)})`}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
+                  <div className="competition-glass-info p-3">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Winning Criteria</span>
                     <span className="font-bold text-slate-900 dark:text-slate-100 text-xs mt-0.5 block truncate">
                       {arena.winningCriteria || 'Profit Target'}
@@ -1264,55 +1298,78 @@ export default function CompetitionDetailPage() {
 
           {/* 4. PARTICIPANTS ROUTE */}
           {activeSection === 'participants' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-5">
+            <div className="competition-glass-card p-4 sm:p-6 space-y-5">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                   Participants ({rankedMembers.length})
                 </h2>
-                <p className="text-xs text-slate-500">Select a trader card to inspect detailed competition analytics.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Select a trader card to inspect detailed competition analytics.</p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {rankedMembers.map((member, idx) => {
-                  const elig = evaluateParticipantEligibility(arena, member, trades);
+                {officialEntries.map((entry) => {
+                  const member = entry.member;
                   const canHostManage = Boolean(isOwner && member.userId !== arena.ownerId);
+                  const signedNet =
+                    entry.netPnl >= 0
+                      ? `+${formatCurrencyWithSymbol(entry.netPnl, currency, 2)}`
+                      : `-${formatCurrencyWithSymbol(Math.abs(entry.netPnl), currency, 2)}`;
                   return (
                     <div
                       key={member.userId}
                       onClick={() => setSelectedMemberForDetail(member)}
-                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] cursor-pointer transition-all space-y-3"
+                      className="competition-glass-info p-4 hover:border-[var(--accent-border)] cursor-pointer transition-all space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                             {member.displayName || 'Trader'}
                             {member.userId === arena.ownerId && (
-                              <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">HOST</span>
+                              <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--comp-glass-elevated)] border border-[var(--comp-glass-border-subtle)] text-slate-500 dark:text-slate-300">HOST</span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {elig.eligibilityStatus}
-                            {minDaysRule.enabled && ` • ${elig.tradingDays.completedTradingDays}/${minDaysRule.requiredDays} days`}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {entry.statusLabel === 'Active / No Trades Yet'
+                              ? 'Active / No Trades Yet'
+                              : entry.eligibility.eligibilityStatus}
+                            {minDaysRule.enabled && ` • ${entry.tradingDays.completedTradingDays}/${minDaysRule.requiredDays} days`}
                           </div>
                         </div>
-                        <span className="text-xs font-bold text-[var(--accent)] shrink-0">Rank #{idx + 1}</span>
+                        <span
+                          className={`text-xs font-bold shrink-0 px-2 py-0.5 rounded-full ${
+                            entry.isDisqualified
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                              : 'text-[var(--accent)] bg-[var(--accent-soft)]'
+                          }`}
+                        >
+                          {entry.isDisqualified ? 'DQ' : `Rank ${entry.officialRankLabel}`}
+                        </span>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl">
+                      <div className="grid grid-cols-4 gap-2 text-center text-xs bg-[var(--comp-glass-bg)] border border-[var(--comp-glass-border-subtle)] p-2.5 rounded-xl tabular-nums">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block">Net P&L</span>
+                          <strong className={entry.netPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
+                            {signedNet}
+                          </strong>
+                        </div>
                         <div>
                           <span className="text-[10px] text-slate-400 block">Total R</span>
-                          <strong>{member.stats?.totalR || 0}R</strong>
+                          <strong>{entry.totalR >= 0 ? `+${entry.totalR}R` : `${entry.totalR}R`}</strong>
                         </div>
                         <div>
                           <span className="text-[10px] text-slate-400 block">Win Rate</span>
-                          <strong>{member.stats?.winRate || 0}%</strong>
+                          <strong>{entry.winRate}%</strong>
+                          {entry.tradeCount === 0 && (
+                            <span className="text-[9px] text-slate-400 block">Not enough data</span>
+                          )}
                         </div>
                         <div>
                           <span className="text-[10px] text-slate-400 block">Trades</span>
-                          <strong>{member.stats?.tradeCount || 0}</strong>
+                          <strong>{entry.tradeCount}</strong>
                         </div>
                       </div>
                       {canHostManage && (
                         <div
-                          className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+                          className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--comp-glass-border-subtle)]"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {!member.isDisqualified && (
@@ -1348,15 +1405,20 @@ export default function CompetitionDetailPage() {
 
           {/* 5. TRADEBOOK ROUTE */}
           {activeSection === 'tradebook' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-6 space-y-5">
+            <div className="competition-glass-card p-4 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                     Competition Tradebook
                   </h2>
-                  <p className="text-xs text-slate-500">{filteredTrades.length} verified trades shown</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{filteredTrades.length} verified trades shown</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => setIsFilterModalOpen(true)} className="text-xs gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFilterModalOpen(true)}
+                  className="text-xs gap-1.5 border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)]"
+                >
                   <Filter className="w-3.5 h-3.5" /> Filters {appliedFilterCount > 0 && `(${appliedFilterCount})`}
                 </Button>
               </div>
@@ -1369,13 +1431,13 @@ export default function CompetitionDetailPage() {
                     value={tradebookSearch}
                     onChange={(e) => setTradebookSearch(e.target.value)}
                     placeholder="Search trader/market..."
-                    className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                    className="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                   />
                 </div>
                 <select
                   value={filterTraderId}
                   onChange={(e) => setFilterTraderId(e.target.value)}
-                  className="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  className="text-xs px-3 py-2 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 >
                   <option value="ALL">All Traders</option>
                   {rankedMembers.map((m) => (
@@ -1385,7 +1447,7 @@ export default function CompetitionDetailPage() {
                 <select
                   value={filterMarket}
                   onChange={(e) => setFilterMarket(e.target.value)}
-                  className="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  className="text-xs px-3 py-2 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 >
                   <option value="ALL">All Markets</option>
                   {Array.from(new Set(trades.map((t) => t.market).filter(Boolean))).map((mk) => (
@@ -1395,7 +1457,7 @@ export default function CompetitionDetailPage() {
                 <select
                   value={filterResult}
                   onChange={(e) => setFilterResult(e.target.value)}
-                  className="text-xs px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                  className="text-xs px-3 py-2 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 >
                   <option value="ALL">All Outcomes</option>
                   <option value="WIN">WIN</option>
@@ -1421,13 +1483,13 @@ export default function CompetitionDetailPage() {
                     <div
                       key={trade.id}
                       onClick={() => setSelectedTradeForDetail(trade)}
-                      className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer text-xs relative"
+                      className="competition-glass-info p-3.5 hover:border-[var(--accent-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer text-xs relative transition-colors"
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="font-bold text-slate-900 dark:text-slate-100 truncate">
                           {trade.userDisplayName || 'Trader'} • {trade.market} ({trade.direction})
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {format(new Date(trade.date || trade.createdAt), 'MMM d, yyyy')} {trade.time || ''} • {trade.session || 'Session'}
                         </div>
                       </div>
@@ -1458,7 +1520,7 @@ export default function CompetitionDetailPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedTradeForDetail(trade)}
-                            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                            className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--comp-glass-border-subtle)] text-slate-600 dark:text-slate-300 hover:bg-[var(--comp-glass-hover)] font-semibold"
                           >
                             <Eye className="w-3 h-3" />
                             <span>View Trade</span>
@@ -1492,19 +1554,19 @@ export default function CompetitionDetailPage() {
                               type="button"
                               aria-label="Trade actions"
                               onClick={() => setOpenTradeMenuId(menuOpen ? null : trade.id)}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="p-1.5 rounded-lg border border-[var(--comp-glass-border-subtle)] text-slate-600 dark:text-slate-300 hover:bg-[var(--comp-glass-hover)]"
                             >
                               <MoreVertical className="w-4 h-4" />
                             </button>
                             {menuOpen && (
-                              <div className="absolute right-0 mt-1 w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl z-30 py-1">
+                              <div className="absolute right-0 mt-1 w-48 rounded-xl border border-[var(--comp-glass-border)] bg-[var(--comp-glass-bg-strong)] backdrop-blur-xl shadow-xl z-30 py-1">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenTradeMenuId(null);
                                     setSelectedTradeForDetail(trade);
                                   }}
-                                  className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                                  className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-[var(--comp-glass-hover)] flex items-center gap-2"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   View Trade
@@ -1516,7 +1578,7 @@ export default function CompetitionDetailPage() {
                                       setOpenTradeMenuId(null);
                                       setEditingTrade(trade);
                                     }}
-                                    className="w-full px-3 py-2 text-left text-xs font-semibold text-[var(--accent)] hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                                    className="w-full px-3 py-2 text-left text-xs font-semibold text-[var(--accent)] hover:bg-[var(--comp-glass-hover)] flex items-center gap-2"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     Edit Tradebook
@@ -1565,13 +1627,13 @@ export default function CompetitionDetailPage() {
 
           {/* 7. HEAD-TO-HEAD ROUTE */}
           {activeSection === 'head-to-head' && (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+            <div className="competition-glass-card p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                     Head-to-Head Comparison
                   </h2>
-                  <p className="text-xs text-slate-500">Compare real participant performance directly side-by-side.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Compare real participant performance directly side-by-side.</p>
                 </div>
                 <Button
                   size="sm"
@@ -1592,7 +1654,7 @@ export default function CompetitionDetailPage() {
                     <select
                       value={headAId}
                       onChange={(e) => setHeadAId(e.target.value)}
-                      className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                      className="h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                     >
                       {rankedMembers.map((m) => (
                         <option key={m.userId} value={m.userId}>{m.displayName || 'Trader'}</option>
@@ -1601,7 +1663,7 @@ export default function CompetitionDetailPage() {
                     <select
                       value={headBId}
                       onChange={(e) => setHeadBId(e.target.value)}
-                      className="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                      className="h-10 px-3 rounded-xl border border-[var(--comp-glass-border-subtle)] bg-[var(--comp-glass-elevated)] text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                     >
                       {rankedMembers.map((m) => (
                         <option key={m.userId} value={m.userId}>{m.displayName || 'Trader'}</option>
@@ -1612,7 +1674,7 @@ export default function CompetitionDetailPage() {
                   {traderA && traderB && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                       {[traderA, traderB].map((t, idx) => (
-                        <div key={`${t.userId}_${idx}`} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                        <div key={`${t.userId}_${idx}`} className="competition-glass-info p-4 space-y-2">
                           <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{t.displayName || 'Trader'}</div>
                           <div className="flex justify-between"><span>Total R:</span><strong>{t.stats?.totalR || 0}R</strong></div>
                           <div className="flex justify-between"><span>Net P&L:</span><strong>{formatCurrencyWithSymbol(t.stats?.netPnl || 0, currency)}</strong></div>
@@ -2005,5 +2067,14 @@ export default function CompetitionDetailPage() {
         }
       />
     </div>
+
+    {/* Five-Icon Curved Glass Bottom Navigation — rendered strictly inside authorized Competition Detail view */}
+    <CompetitionFloatingBottomNav
+      competitionId={arena.id}
+      activeSection={activeSection}
+      onSelectSection={navigateToSection}
+      hidden={isAnyModalOpen}
+    />
+    </CompetitionGlassShell>
   );
 }

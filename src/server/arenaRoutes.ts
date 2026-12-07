@@ -330,22 +330,78 @@ const joinCodeAttempts = new Map<string, { failedCount: number; windowStart: num
 const JOIN_MAX_ATTEMPTS = 5;
 const JOIN_WINDOW_MS = 5 * 60 * 1000;
 
-export function createArenaRouter(): express.Router {
+export function normalizeInvitationCode(raw: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  return String(raw).trim().toUpperCase().replace(/\s+/g, '');
+}
+
+export function isValidInvitationCodeFormat(code: string): boolean {
+  return Boolean(code && code.length >= 4 && code.length <= 16 && /^[A-Z0-9_-]+$/.test(code));
+}
+
+export function clearServerJoinRateLimitForTests(): void {
+  joinCodeAttempts.clear();
+}
+
+export interface ArenaRouterDeps {
+  verifyIdToken?: (token: string) => Promise<{ uid: string; name?: string; email?: string; picture?: string } | null>;
+  firestoreDb?: any;
+}
+
+export function createArenaRouter(deps?: ArenaRouterDeps): express.Router {
   const router = express.Router();
+  const verifyToken =
+    deps?.verifyIdToken ||
+    (async (token: string) => adminAuth.verifyIdToken(token).catch(() => null));
+  const activeAdminDb = deps && 'firestoreDb' in deps ? deps.firestoreDb : adminDb;
 
   /**
    * POST /api/arena/join-by-code
-   * Server-side format validation and rate-limiting for competition invite code lookups.
+   * Authenticated server-side invitation code validation, rate-limiting, and
+   * authoritative Admin SDK transaction (with clean Starter-Tier client-transaction fallback).
    */
-  router.post('/join-by-code', (req: Request, res: Response) => {
+  router.post('/join-by-code', async (req: Request, res: Response) => {
     try {
-      const { code, userId, reportOutcome } = req.body as {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!token) {
+        res.status(401).json({
+          success: false,
+          code: 'UNAUTHENTICATED',
+          error: 'Please sign in to join a competition.',
+        });
+        return;
+      }
+
+      const decoded = await verifyToken(token).catch(() => null);
+      if (!decoded?.uid) {
+        res.status(401).json({
+          success: false,
+          code: 'UNAUTHENTICATED',
+          error: 'Your session has expired. Please sign in again.',
+        });
+        return;
+      }
+
+      const authenticatedUid = decoded.uid;
+      const { code, userId, reportOutcome, permissions, userProfile } = (req.body || {}) as {
         code?: string;
         userId?: string;
         reportOutcome?: 'failed' | 'succeeded';
+        permissions?: Record<string, boolean>;
+        userProfile?: { fullName?: string; name?: string; avatarUrl?: string };
       };
 
-      const clientKey = `${userId || req.ip || 'anon'}_join`;
+      if (userId && userId !== authenticatedUid) {
+        res.status(403).json({
+          success: false,
+          code: 'UID_MISMATCH',
+          error: 'Authenticated user mismatch.',
+        });
+        return;
+      }
+
+      const clientKey = `${authenticatedUid}_join`;
       const now = Date.now();
       let record = joinCodeAttempts.get(clientKey);
       if (record && now - record.windowStart > JOIN_WINDOW_MS) {
@@ -355,7 +411,7 @@ export function createArenaRouter(): express.Router {
 
       if (reportOutcome === 'succeeded') {
         joinCodeAttempts.delete(clientKey);
-        res.json({ success: true });
+        res.json({ success: true, authenticatedUid });
         return;
       }
 
@@ -363,6 +419,7 @@ export function createArenaRouter(): express.Router {
         const minutesLeft = Math.max(1, Math.ceil((record.lockedUntil - now) / 60000));
         res.status(429).json({
           success: false,
+          code: 'RATE_LIMITED',
           error: `Too many invalid invite code attempts. Please wait ${minutesLeft} minute${minutesLeft > 1 ? 's' : ''} before trying again.`,
         });
         return;
@@ -377,24 +434,270 @@ export function createArenaRouter(): express.Router {
         return;
       }
 
-      const normalizedCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
-      if (!normalizedCode || normalizedCode.length < 4 || normalizedCode.length > 16 || !/^[A-Z0-9_-]+$/.test(normalizedCode)) {
+      const normalizedCode = normalizeInvitationCode(code);
+      if (!isValidInvitationCodeFormat(normalizedCode)) {
         const nextCount = (record?.failedCount || 0) + 1;
         const windowStart = record?.windowStart || now;
         const lockedUntil = nextCount >= JOIN_MAX_ATTEMPTS ? now + JOIN_WINDOW_MS : 0;
         joinCodeAttempts.set(clientKey, { failedCount: nextCount, windowStart, lockedUntil });
         res.status(400).json({
           success: false,
+          code: 'INVALID_CODE_FORMAT',
           error: 'Please enter a valid 4-digit competition invitation code.',
         });
         return;
       }
 
-      res.json({ success: true, normalizedCode });
+      if (!activeAdminDb) {
+        res.json({
+          success: true,
+          mode: 'client_transaction',
+          authenticatedUid,
+          normalizedCode,
+        });
+        return;
+      }
+
+      try {
+        let targetArenaId: string | null = null;
+        const inviteSnap = await activeAdminDb.collection('arena_invites').doc(normalizedCode).get();
+        if (inviteSnap.exists) {
+          const inviteData = inviteSnap.data() as any;
+          if (inviteData?.arenaId) {
+            targetArenaId = String(inviteData.arenaId);
+          }
+        }
+
+        if (!targetArenaId) {
+          const publicSnap = await activeAdminDb
+            .collection('arenas')
+            .where('code', '==', normalizedCode)
+            .where('visibility', '==', 'public')
+            .limit(1)
+            .get();
+          if (!publicSnap.empty) {
+            targetArenaId = publicSnap.docs[0].id;
+          }
+        }
+
+        if (!targetArenaId) {
+          const nextCount = (record?.failedCount || 0) + 1;
+          const windowStart = record?.windowStart || now;
+          const lockedUntil = nextCount >= JOIN_MAX_ATTEMPTS ? now + JOIN_WINDOW_MS : 0;
+          joinCodeAttempts.set(clientKey, { failedCount: nextCount, windowStart, lockedUntil });
+          res.status(404).json({
+            success: false,
+            code: 'INVALID_CODE',
+            error: 'This invitation code is incorrect or does not exist.',
+          });
+          return;
+        }
+
+        const arenaRef = activeAdminDb.collection('arenas').doc(targetArenaId);
+        const { FieldValue } = await import('firebase-admin/firestore');
+
+        const txResult = await activeAdminDb.runTransaction(async (tx: any) => {
+          const arenaSnap = await tx.get(arenaRef);
+          if (!arenaSnap.exists) {
+            return {
+              status: 404,
+              code: 'INVALID_CODE',
+              error: 'This invitation code is incorrect or does not exist.',
+            };
+          }
+
+          const arenaData = { ...(arenaSnap.data() as Arena), id: arenaSnap.id };
+          const statusStr = String(arenaData.status || '').toLowerCase();
+          const stateStr = String(arenaData.state || '').toUpperCase();
+          if (
+            statusStr === 'completed' ||
+            statusStr === 'closed' ||
+            stateStr === 'ENDED' ||
+            stateStr === 'CANCELLED' ||
+            stateStr === 'ARCHIVED' ||
+            (arenaData.endDate && arenaData.endDate < now)
+          ) {
+            return {
+              status: 409,
+              code: 'COMPETITION_ENDED',
+              error: 'This competition has already ended.',
+            };
+          }
+
+          if ((arenaData as any).registrationClosed === true) {
+            return {
+              status: 403,
+              code: 'NOT_JOINABLE',
+              error: 'This competition is not accepting participants currently.',
+            };
+          }
+
+          const existingMember = arenaData.members?.[authenticatedUid];
+          const inMemberIds = Array.isArray(arenaData.memberIds) && arenaData.memberIds.includes(authenticatedUid);
+          if (existingMember?.status === 'accepted' || inMemberIds) {
+            return {
+              status: 409,
+              code: 'ALREADY_JOINED',
+              error: 'You have already joined this competition.',
+            };
+          }
+
+          const existingMemberStatus = String(existingMember?.status || '');
+          if (existingMemberStatus === 'removed' || existingMemberStatus === 'banned') {
+            return {
+              status: 403,
+              code: 'REMOVED',
+              error: 'You were removed from this competition and cannot rejoin.',
+            };
+          }
+
+          if (existingMember?.isDisqualified || existingMember?.complianceStatus === 'DISQUALIFIED') {
+            return {
+              status: 403,
+              code: 'DISQUALIFIED',
+              error: 'You have been disqualified from this competition and cannot rejoin.',
+            };
+          }
+
+          const currentCount = Array.isArray(arenaData.memberIds) ? arenaData.memberIds.length : 0;
+          if (arenaData.maxMembers && arenaData.maxMembers > 0 && currentCount >= arenaData.maxMembers) {
+            return {
+              status: 409,
+              code: 'COMPETITION_FULL',
+              error: `This competition has reached its participant limit (${arenaData.maxMembers}).`,
+            };
+          }
+
+          const displayName = userProfile?.fullName || userProfile?.name || decoded.name || 'Trader';
+          const photoURL = userProfile?.avatarUrl || decoded.picture;
+          const memberPayload: Record<string, any> = {
+            userId: authenticatedUid,
+            joinedAt: now,
+            status: 'accepted',
+            role: 'member',
+            displayName,
+            sharingPermissions: permissions || {
+              profile: true,
+              performance: true,
+              tradeDetails: true,
+              research: true,
+              psychology: true,
+              screenshots: true,
+            },
+            complianceStatus: 'ACTIVE',
+            isDisqualified: false,
+            ruleVersionAccepted: arenaData.rulesVersion || 1,
+            ruleAcceptedAt: now,
+            stats: {
+              netPnl: 0,
+              roi: 0,
+              totalR: 0,
+              avgR: 0,
+              winRate: 0,
+              profitFactor: 0,
+              maxDrawdown: 0,
+              tradeCount: 0,
+              winCount: 0,
+              lossCount: 0,
+              breakEvenCount: 0,
+              highestSingleTrade: 0,
+              worstSingleLoss: 0,
+              avgWin: 0,
+              avgLoss: 0,
+              winStreak: 0,
+              maxWinStreak: 0,
+              ruleAdherenceAvg: 100,
+              journalCompletionRate: 100,
+              score: 0,
+              qualified: false,
+            },
+          };
+          if (photoURL) memberPayload.photoURL = photoURL;
+
+          const joinActivity = {
+            id: uuidv4(),
+            timestamp: now,
+            userId: authenticatedUid,
+            userName: displayName,
+            type: 'system',
+            message: `${displayName} joined the competition.`,
+          };
+
+          const nextMemberIds = Array.from(new Set([...(arenaData.memberIds || []), authenticatedUid]));
+          const nextActivities = [joinActivity, ...(arenaData.activities || [])].slice(0, 50);
+
+          tx.update(arenaRef, {
+            [`members.${authenticatedUid}`]: memberPayload,
+            memberIds: FieldValue.arrayUnion(authenticatedUid),
+            activities: nextActivities,
+            updatedAt: now,
+          });
+
+          const updatedArena: Arena = {
+            ...arenaData,
+            members: {
+              ...(arenaData.members || {}),
+              [authenticatedUid]: memberPayload as ArenaMember,
+            },
+            memberIds: nextMemberIds,
+            activities: nextActivities as any,
+            updatedAt: now,
+          };
+
+          return {
+            status: 200,
+            arena: updatedArena,
+          };
+        });
+
+        if (txResult.status !== 200) {
+          if (txResult.code === 'INVALID_CODE') {
+            const nextCount = (record?.failedCount || 0) + 1;
+            const windowStart = record?.windowStart || now;
+            const lockedUntil = nextCount >= JOIN_MAX_ATTEMPTS ? now + JOIN_WINDOW_MS : 0;
+            joinCodeAttempts.set(clientKey, { failedCount: nextCount, windowStart, lockedUntil });
+          }
+          res.status(txResult.status).json({
+            success: false,
+            code: txResult.code,
+            error: txResult.error,
+          });
+          return;
+        }
+
+        joinCodeAttempts.delete(clientKey);
+        res.json({
+          success: true,
+          mode: 'server_transaction',
+          joined: true,
+          authenticatedUid,
+          normalizedCode,
+          arena: txResult.arena,
+        });
+        return;
+      } catch (dbErr: any) {
+        const dbMsg = String(dbErr?.message || '');
+        if (
+          dbMsg.includes('PERMISSION_DENIED') ||
+          dbErr?.code === 7 ||
+          dbMsg.includes('UNAVAILABLE') ||
+          dbMsg.includes('Could not load the default credentials')
+        ) {
+          res.json({
+            success: true,
+            mode: 'client_transaction',
+            authenticatedUid,
+            normalizedCode,
+          });
+          return;
+        }
+        throw dbErr;
+      }
     } catch (err: any) {
       res.status(500).json({
         success: false,
-        error: err?.message || 'Unable to validate invitation code request.',
+        code: 'INTERNAL_ERROR',
+        error: err?.message || 'Unable to process competition join request.',
       });
     }
   });

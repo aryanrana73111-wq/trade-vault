@@ -201,7 +201,7 @@ export function CompetitionFeatureCard({
         active
           ? `${t.activeBorderLight} ${t.activeBorderDark} shadow-[0_0_24px_rgba(${t.rgb},0.22)] ring-1 ring-[rgba(${t.rgb},0.4)]`
           : `${t.borderLight} ${t.borderDark} hover:border-[rgba(${t.rgb},0.55)] hover:shadow-[0_4px_16px_rgba(${t.rgb},0.12)]`
-      } bg-gradient-to-br from-white/95 via-slate-50/90 to-blue-50/20 dark:from-[#131d36]/95 dark:via-[#0c142b]/95 dark:to-[#171b38]/95 backdrop-blur-md ${className}`}
+      } bg-[var(--comp-glass-bg)] backdrop-blur-xl ${className}`}
       style={{
         boxShadow: active
           ? `0 0 24px rgba(${t.rgb}, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12)`
